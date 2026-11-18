@@ -491,6 +491,15 @@ export default function Bookings() {
     return chain;
   };
 
+  const queryClient = useQueryClient();
+  // Completion dialog
+  const [completionDialog, setCompletionDialog] = useState(null);
+  const [completionData, setCompletionData] = useState(emptyCompletionData);
+
+  // Start ride dialog
+  const [startRideDialog, setStartRideDialog] = useState(null);
+  const [startRideData, setStartRideData] = useState({ fuel_out_liters: "" });
+
   // const handleExport = () => {
   //   if (!bookings || bookings.length === 0) {
   //     toast.error("No data to export");
@@ -4305,11 +4314,10 @@ export default function Bookings() {
                     return (
                       <div
                         key={leg._id}
-                        className={`p-3.5 rounded-xl border transition-all ${
-                          isRoot
+                        className={`p-3.5 rounded-xl border transition-all ${isRoot
                             ? "bg-card border-border/80"
                             : "bg-indigo-500/5 border-indigo-500/30"
-                        }`}
+                          }`}
                       >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                           <div className="space-y-1">
@@ -4324,11 +4332,10 @@ export default function Bookings() {
                                 {leg.status}
                               </Badge>
                               <Badge
-                                className={`${
-                                  isPaid
+                                className={`${isPaid
                                     ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
                                     : "bg-amber-500/15 text-amber-400 border-amber-500/30"
-                                } border text-[10px] font-semibold`}
+                                  } border text-[10px] font-semibold`}
                               >
                                 {isPaid ? "Paid" : `Due: ₹${due.toLocaleString()}`}
                               </Badge>
