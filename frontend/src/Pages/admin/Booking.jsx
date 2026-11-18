@@ -354,6 +354,64 @@ export default function Bookings() {
   const [extendMessage, setExtendMessage] = useState("");
   const [isExtendAvailable, setIsExtendAvailable] = useState(null);
 
+  // 🎯 State for Unified Extensions List Modal
+  const [selectedExtensionChain, setSelectedExtensionChain] = useState(null);
+
+  // 🎯 Resolve full sequential extension chain for any booking in the hierarchy
+  const getExtensionChain = (targetBooking) => {
+    if (!targetBooking) return [];
+    const allBookingsList = bookings || [];
+
+    // 1. Traverse up to root/original parent booking
+    let root = targetBooking;
+    const visitedUp = new Set([String(root._id)]);
+    while (root.is_extension || root.parent_booking_id) {
+      const parentId = root.parent_booking_id?._id || root.parent_booking_id;
+      if (!parentId || visitedUp.has(String(parentId))) break;
+      const parentDoc = (typeof root.parent_booking_id === "object" && root.parent_booking_id?._id)
+        ? root.parent_booking_id
+        : allBookingsList.find((b) => String(b._id) === String(parentId));
+      if (!parentDoc) break;
+      visitedUp.add(String(parentDoc._id));
+      root = parentDoc;
+    }
+
+    // 2. Traverse down from root to collect all legs in sequential order
+    const chain = [root];
+    const visitedDown = new Set([String(root._id)]);
+    let current = root;
+
+    while (current.has_extension || current.extension_booking_id) {
+      const childId = current.extension_booking_id?._id || current.extension_booking_id;
+      if (!childId || visitedDown.has(String(childId))) break;
+      const childDoc = (typeof current.extension_booking_id === "object" && current.extension_booking_id?._id)
+        ? current.extension_booking_id
+        : allBookingsList.find((b) => String(b._id) === String(childId));
+      if (!childDoc) break;
+      visitedDown.add(String(childDoc._id));
+      chain.push(childDoc);
+      current = childDoc;
+    }
+
+    // Check if any other bookings in list point to the last item as parent
+    let foundMore = true;
+    while (foundMore) {
+      foundMore = false;
+      const lastLeg = chain[chain.length - 1];
+      const nextChild = allBookingsList.find((b) => {
+        const pid = b.parent_booking_id?._id || b.parent_booking_id;
+        return pid && String(pid) === String(lastLeg._id) && !visitedDown.has(String(b._id));
+      });
+      if (nextChild) {
+        visitedDown.add(String(nextChild._id));
+        chain.push(nextChild);
+        foundMore = true;
+      }
+    }
+
+    return chain;
+  };
+
   const queryClient = useQueryClient();
   // Completion dialog
   const [completionDialog, setCompletionDialog] = useState(null);
@@ -4100,6 +4158,193 @@ export default function Bookings() {
         </DialogContent>
       </Dialog>
 
+      {/* 🔁 UNIFIED EXTENSION HISTORY DIALOG */}
+      <Dialog
+        open={!!selectedExtensionChain}
+        onOpenChange={(open) => {
+          if (!open) setSelectedExtensionChain(null);
+        }}
+      >
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg font-bold text-foreground">
+              <Repeat className="w-5 h-5 text-indigo-400" />
+              <span>Rental Extension History</span>
+              {selectedExtensionChain && (
+                <Badge className="bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 text-xs ml-auto">
+                  {selectedExtensionChain.length - 1} Extension{selectedExtensionChain.length - 1 > 1 ? "s" : ""}
+                </Badge>
+              )}
+            </DialogTitle>
+            <DialogDescription>
+              All linked bookings and extensions for{" "}
+              <span className="font-semibold text-foreground">
+                {selectedExtensionChain?.[0]?.customer_name || selectedExtensionChain?.[0]?.customers?.name || "Customer"}
+              </span>{" "}
+              · {selectedExtensionChain?.[0]?.vehicle_make_model || selectedExtensionChain?.[0]?.bikes?.model || "Vehicle"}
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedExtensionChain && (() => {
+            const rootBooking = selectedExtensionChain[0];
+            const totalTripAmount = selectedExtensionChain.reduce(
+              (acc, b) => acc + (Number(b.total_amount) || 0),
+              0
+            );
+            const totalTripPaid = selectedExtensionChain.reduce(
+              (acc, b) => acc + (Number(b.paid_amount) || (b.payment_status === "paid" ? Number(b.total_amount) || 0 : 0)),
+              0
+            );
+            const remainingDue = Math.max(0, totalTripAmount - totalTripPaid);
+
+            return (
+              <div className="space-y-4 py-2">
+                {/* 📊 Summary Stats Bar */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-xl bg-muted/40 border border-border/70 text-xs">
+                  <div>
+                    <span className="text-muted-foreground">Original Fee:</span>
+                    <p className="font-bold text-sm text-foreground">₹{Number(rootBooking.total_amount || 0).toLocaleString()}</p>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Trip Total:</span>
+                    <p className="font-bold text-sm text-foreground">₹{totalTripAmount.toLocaleString()}</p>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Total Paid:</span>
+                    <p className="font-bold text-sm text-emerald-400">₹{totalTripPaid.toLocaleString()}</p>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Security Deposit:</span>
+                    <p className="font-bold text-sm text-indigo-400">
+                      ₹{Number(rootBooking.deposit_amount || 0).toLocaleString()} (Held)
+                    </p>
+                  </div>
+                </div>
+
+                {/* 📋 Chronological Extension Legs List */}
+                <div className="space-y-2.5">
+                  {selectedExtensionChain.map((leg, index) => {
+                    const isRoot = index === 0;
+                    const legFinancials = getBookingFinancials(leg);
+                    const isLegPaid = leg.payment_status === "paid" || legFinancials.pendingAmount === 0;
+
+                    return (
+                      <div
+                        key={leg._id}
+                        className={`p-3.5 rounded-xl border transition-all ${
+                          isRoot
+                            ? "bg-card border-border/80"
+                            : "bg-indigo-500/5 border-indigo-500/30"
+                        }`}
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-xs font-bold text-foreground">
+                                {isRoot ? "📌 Original Booking" : `↳ Extension #${index}`}
+                              </span>
+                              <span className="font-mono text-[11px] text-muted-foreground">
+                                #{leg._id?.slice(-6).toUpperCase()}
+                              </span>
+                              <Badge className={`${statusColors[leg.status]} border text-[10px]`}>
+                                {leg.status}
+                              </Badge>
+                              <Badge
+                                className={`${
+                                  isLegPaid
+                                    ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                                    : "bg-amber-500/15 text-amber-400 border-amber-500/30"
+                                } border text-[10px]`}
+                              >
+                                {isLegPaid ? "Paid" : `Due: ₹${legFinancials.pendingAmount.toLocaleString()}`}
+                              </Badge>
+                            </div>
+
+                            <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                              <Calendar className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                              <span>
+                                {leg.start_datetime ? format(new Date(leg.start_datetime), "dd MMM yyyy, h:mm a") : "—"}{" "}
+                                →{" "}
+                                {leg.end_datetime ? format(new Date(leg.end_datetime), "dd MMM yyyy, h:mm a") : "—"}
+                              </span>
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+                            <div className="text-right mr-1">
+                              <p className="text-sm font-bold text-foreground">
+                                ₹{Number(leg.total_amount || 0).toLocaleString()}
+                              </p>
+                              <p className="text-[10px] text-muted-foreground">
+                                {isRoot ? "Base Rental" : "Extension Fee"}
+                              </p>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                const snippet = leg._id.slice(-6);
+                                setSearchQuery(snippet);
+                                setDebouncedSearch(snippet);
+                                setActiveTab("all");
+                                setSelectedExtensionChain(null);
+                              }}
+                              className="h-8 px-2.5 text-xs text-primary hover:text-primary hover:bg-primary/10 gap-1 rounded-lg cursor-pointer"
+                              title="Filter to view this booking card"
+                            >
+                              <span>View Card</span>
+                              <ArrowRight className="w-3 h-3" />
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* 💳 Footer Action: Consolidated Bill */}
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-border/60">
+                  <div className="text-xs text-muted-foreground">
+                    {remainingDue > 0 ? (
+                      <span className="text-amber-400 font-semibold">
+                        ⚠️ Total Pending Balance: ₹{remainingDue.toLocaleString()}
+                      </span>
+                    ) : (
+                      <span className="text-emerald-400 font-semibold">
+                        ✓ All extensions fully paid
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={isGeneratingBill}
+                      onClick={() => {
+                        handleTripBillClick(rootBooking);
+                      }}
+                      className="h-8 sm:h-9 px-3 rounded-xl text-xs font-semibold border-purple-500/40 text-purple-400 bg-purple-500/5 hover:bg-purple-500/15 gap-1.5 cursor-pointer w-full sm:w-auto"
+                      title="Download combined receipt for original + all extensions"
+                    >
+                      <Download className="w-3.5 h-3.5 text-purple-400" />
+                      <span>Download Trip Bill</span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setSelectedExtensionChain(null)}
+                      className="h-8 sm:h-9 px-3 rounded-xl text-xs cursor-pointer"
+                    >
+                      Close
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
+
 
 
 
@@ -4315,47 +4560,31 @@ export default function Bookings() {
                           {booking.status}
                         </Badge>
 
-                        {/* Child Extension Badge */}
-                        {booking.is_extension && (
-                          <Badge
-                            className="bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 text-[11px] gap-1 cursor-pointer hover:bg-indigo-500/25"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              const pid = booking.parent_booking_id?._id || booking.parent_booking_id;
-                              if (pid) {
-                                const snippet = pid.slice(-6);
-                                setSearchQuery(snippet);
-                                setDebouncedSearch(snippet);
-                                setActiveTab("all");
-                              }
-                            }}
-                            title="Click to search parent booking"
-                          >
-                            <Repeat className="w-3 h-3" />
-                            <span>Ext of #{((booking.parent_booking_id?._id || booking.parent_booking_id) || "").slice(-6)}</span>
-                          </Badge>
-                        )}
+                        {/* 🔁 Unified Single Extension Badge */}
+                        {(() => {
+                          const chain = getExtensionChain(booking);
+                          if (!chain || chain.length <= 1) return null;
+                          const isChild = booking.is_extension;
+                          const legIndex = chain.findIndex((b) => String(b._id) === String(booking._id));
 
-                        {/* Parent Extended Badge */}
-                        {(booking.has_extension || booking.status === "extended") && (
-                          <Badge
-                            className="bg-blue-500/15 text-blue-400 border border-blue-500/30 text-[11px] gap-1 cursor-pointer hover:bg-blue-500/25"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              const cid = booking.extension_booking_id?._id || booking.extension_booking_id;
-                              if (cid) {
-                                const snippet = cid.slice(-6);
-                                setSearchQuery(snippet);
-                                setDebouncedSearch(snippet);
-                                setActiveTab("all");
-                              }
-                            }}
-                            title="Click to search extension booking"
-                          >
-                            <ArrowRight className="w-3 h-3" />
-                            <span>Ext to #{((booking.extension_booking_id?._id || booking.extension_booking_id) || "").slice(-6)}</span>
-                          </Badge>
-                        )}
+                          return (
+                            <Badge
+                              className="bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 text-[11px] gap-1 cursor-pointer hover:bg-indigo-500/25 transition-all shadow-sm"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedExtensionChain(chain);
+                              }}
+                              title="Click to view all extensions in this rental"
+                            >
+                              <Repeat className="w-3 h-3 text-indigo-400" />
+                              <span>
+                                {isChild
+                                  ? `Ext Leg ${legIndex > 0 ? legIndex : 1}/${chain.length - 1}`
+                                  : `${chain.length - 1} Extension${chain.length - 1 > 1 ? "s" : ""}`}
+                              </span>
+                            </Badge>
+                          );
+                        })()}
 
                         {/* Legacy extended badge */}
                         {!booking.is_extension && !booking.has_extension && booking.is_extended && (
@@ -4617,25 +4846,25 @@ export default function Bookings() {
                                 </Button>
                               )}
 
-                            {(booking.status === "extended" || booking.has_extension) && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-medium border-indigo-500/40 text-indigo-400 bg-indigo-500/5 hover:bg-indigo-500/15 gap-1.5 cursor-pointer"
-                                onClick={() => {
-                                  const cid = booking.extension_booking_id?._id || booking.extension_booking_id;
-                                  if (cid) {
-                                    const snippet = cid.slice(-6);
-                                    setSearchQuery(snippet);
-                                    setDebouncedSearch(snippet);
-                                    setActiveTab("all");
-                                  }
-                                }}
-                              >
-                                <ArrowRight className="w-3.5 h-3.5 text-indigo-400" />
-                                <span>View Ext</span>
-                              </Button>
-                            )}
+                            {/* 🔁 Single Unified Extensions Button */}
+                            {(() => {
+                              const chain = getExtensionChain(booking);
+                              if (!chain || chain.length <= 1) return null;
+                              const extCount = chain.length - 1;
+
+                              return (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-semibold border-indigo-500/40 text-indigo-400 bg-indigo-500/5 hover:bg-indigo-500/15 gap-1.5 cursor-pointer shadow-sm"
+                                  onClick={() => setSelectedExtensionChain(chain)}
+                                  title={`View all ${extCount} extension(s) in a single list`}
+                                >
+                                  <Repeat className="w-3.5 h-3.5 text-indigo-400" />
+                                  <span>Extensions ({extCount})</span>
+                                </Button>
+                              );
+                            })()}
 
                             {(booking.is_extension || booking.has_extension) && (
                               <Button

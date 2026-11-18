@@ -24,10 +24,21 @@ import {
   Timer,
   MapPin,
   Phone,
+  ChevronDown,
+  ChevronUp,
+  Repeat,
+  ArrowRight,
+  ArrowLeft,
+  Search,
+  ExternalLink,
+  CalendarDays,
+  CreditCard,
+  IndianRupee,
 } from "lucide-react";
 import { format } from "date-fns";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
 import {
   LineChart,
   Line,
@@ -39,15 +50,17 @@ import {
 } from "recharts";
 import { useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useAuth } from "../../lib/AuthProvider";
+import { getBookingFinancials } from "../../lib/bookingFinancials";
 
 const statusColors = {
-  pending: "bg-yellow-100 text-yellow-800",
-  confirmed: "bg-blue-100 text-blue-800",
-  active: "bg-green-100 text-green-800",
-  completed: "bg-gray-100 text-gray-800",
-  cancelled: "bg-red-100 text-red-800",
+  pending: "bg-yellow-100 dark:bg-yellow-950/40 text-yellow-800 dark:text-yellow-400 border border-yellow-300 dark:border-yellow-700/40",
+  confirmed: "bg-blue-100 dark:bg-blue-950/40 text-blue-800 dark:text-blue-400 border border-blue-300 dark:border-blue-700/40",
+  active: "bg-green-100 dark:bg-green-950/40 text-green-800 dark:text-green-400 border border-green-300 dark:border-green-700/40",
+  completed: "bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-300 border border-gray-300 dark:border-gray-700/40",
+  cancelled: "bg-red-100 dark:bg-red-950/40 text-red-800 dark:text-red-400 border border-red-300 dark:border-red-700/40",
+  extended: "bg-indigo-100 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-400 border border-indigo-300 dark:border-indigo-700/40",
 };
 
 export default function Dashboard() {
@@ -56,6 +69,26 @@ export default function Dashboard() {
 
   const [selectedFleet, setSelectedFleet] = useState(null);
   const [fleetSearch, setFleetSearch] = useState("");
+
+  // 🎯 State for Monthly Parent & Extensions Tracker
+  const [selectedMonth, setSelectedMonth] = useState(new Date());
+  const [monthlySearch, setMonthlySearch] = useState("");
+  const [monthlyFilter, setMonthlyFilter] = useState("all"); // "all" | "extended_only" | "active"
+  const [expandedParents, setExpandedParents] = useState(new Set());
+  const [monthlyPage, setMonthlyPage] = useState(1);
+  const MONTHLY_PAGE_SIZE = 8;
+
+  const toggleParentExpand = (parentId) => {
+    setExpandedParents((prev) => {
+      const next = new Set(prev);
+      if (next.has(parentId)) {
+        next.delete(parentId);
+      } else {
+        next.add(parentId);
+      }
+      return next;
+    });
+  };
 
   const isStaff = role === "staff";
 
@@ -67,6 +100,115 @@ export default function Dashboard() {
   const { data: idleBikes } = useIdleBikesReport({ enabled: !isStaff });
   const { data: dailyRevenue } = useDailyRevenueReport(14, { enabled: !isStaff });
   const { data: expiringBookings } = useActiveBookingsEndingSoon();
+
+  // Group all bookings of the selected month into Parents and their linked Child Extensions
+  const monthlyData = useMemo(() => {
+    if (!recentBookings || !Array.isArray(recentBookings)) {
+      return {
+        parents: [],
+        childrenByParentId: new Map(),
+        stats: { totalParents: 0, totalExtensions: 0, totalRevenue: 0, activeCount: 0 },
+      };
+    }
+
+    const selYear = selectedMonth.getFullYear();
+    const selMonth = selectedMonth.getMonth();
+
+    // Group child extensions by parent ID
+    const childrenByParentId = new Map();
+    recentBookings.forEach((b) => {
+      if (b.is_extension || b.parent_booking_id) {
+        const parentId = String(b.parent_booking_id?._id || b.parent_booking_id);
+        if (parentId) {
+          if (!childrenByParentId.has(parentId)) {
+            childrenByParentId.set(parentId, []);
+          }
+          childrenByParentId.get(parentId).push(b);
+        }
+      }
+    });
+
+    // Sort child extensions chronologically
+    childrenByParentId.forEach((children) => {
+      children.sort((a, b) => new Date(a.start_datetime) - new Date(b.start_datetime));
+    });
+
+    // Parent bookings for the selected month
+    const parents = recentBookings.filter((b) => {
+      if (b.is_extension) return false;
+
+      const bDate = b.createdAt ? new Date(b.createdAt) : new Date(b.start_datetime);
+      const isCreatedThisMonth = bDate.getFullYear() === selYear && bDate.getMonth() === selMonth;
+
+      const children = childrenByParentId.get(String(b._id)) || [];
+      const hasChildThisMonth = children.some((c) => {
+        const cDate = c.createdAt ? new Date(c.createdAt) : new Date(c.start_datetime);
+        return cDate.getFullYear() === selYear && cDate.getMonth() === selMonth;
+      });
+
+      return isCreatedThisMonth || hasChildThisMonth;
+    });
+
+    // Sort parents newest first
+    parents.sort((a, b) => {
+      const dateA = a.createdAt ? new Date(a.createdAt) : new Date(a.start_datetime);
+      const dateB = b.createdAt ? new Date(b.createdAt) : new Date(b.start_datetime);
+      return dateB - dateA;
+    });
+
+    // Calculate monthly KPIs
+    let totalExtensions = 0;
+    let totalRevenue = 0;
+    let activeCount = 0;
+
+    parents.forEach((p) => {
+      totalRevenue += Number(p.total_amount || 0);
+      if (p.status === "active" || p.status === "extended") activeCount++;
+
+      const children = childrenByParentId.get(String(p._id)) || [];
+      totalExtensions += children.length;
+      children.forEach((c) => {
+        totalRevenue += Number(c.total_amount || 0);
+        if (c.status === "active") activeCount++;
+      });
+    });
+
+    return {
+      parents,
+      childrenByParentId,
+      stats: {
+        totalParents: parents.length,
+        totalExtensions,
+        totalRevenue,
+        activeCount,
+      },
+    };
+  }, [recentBookings, selectedMonth]);
+
+  const filteredParents = useMemo(() => {
+    return monthlyData.parents.filter((p) => {
+      const children = monthlyData.childrenByParentId.get(String(p._id)) || [];
+
+      // Filter tabs: "all" | "extended_only" | "active"
+      if (monthlyFilter === "extended_only" && children.length === 0 && !p.has_extension) {
+        return false;
+      }
+      if (monthlyFilter === "active" && p.status !== "active" && p.status !== "extended") {
+        return false;
+      }
+
+      // Search query
+      if (!monthlySearch.trim()) return true;
+      const q = monthlySearch.toLowerCase().trim();
+      const cName = (p.customer_name || p.customers?.name || "").toLowerCase();
+      const cPhone = (p.contact_number || p.customers?.phone || "").toLowerCase();
+      const bModel = (p.vehicle_make_model || p.bikes?.model || "").toLowerCase();
+      const bPlate = (p.bikes?.number_plate || "").toLowerCase();
+      const idMatch = p._id?.toLowerCase().includes(q);
+
+      return cName.includes(q) || cPhone.includes(q) || bModel.includes(q) || bPlate.includes(q) || idMatch;
+    });
+  }, [monthlyData, monthlyFilter, monthlySearch]);
 
   // Special Staff Dashboard View: Only show "Bookings Ending Soon" for staff's assigned area
   if (isStaff) {
@@ -1136,6 +1278,410 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* 🎯 Monthly Parent Bookings & Extension Chain Tracker */}
+      {role !== "staff" && (
+        <Card className="bg-card border-border shadow-lg">
+          <CardHeader className="pb-3 border-b border-border/50">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <CardTitle className="flex items-center gap-2.5 text-foreground text-lg sm:text-xl font-bold">
+                  <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                    <Repeat className="w-5 h-5 text-indigo-400" />
+                  </div>
+                  <span>Monthly Rentals & Linked Extensions</span>
+                </CardTitle>
+                <p className="text-xs sm:text-sm text-muted-foreground mt-1">
+                  Hierarchical overview of all parent bookings and their linked extension legs for the month.
+                </p>
+              </div>
+
+              {/* Month Navigator */}
+              <div className="flex items-center gap-2 self-start sm:self-auto bg-muted/60 p-1.5 rounded-xl border border-border/70">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setSelectedMonth(new Date(selectedMonth.getFullYear(), selectedMonth.getMonth() - 1, 1));
+                    setMonthlyPage(1);
+                  }}
+                  className="h-8 w-8 p-0 rounded-lg hover:bg-background cursor-pointer"
+                  title="Previous Month"
+                >
+                  <ArrowLeft className="w-4 h-4 text-foreground" />
+                </Button>
+                <div className="px-2.5 py-1 text-xs font-bold text-foreground min-w-[130px] text-center flex items-center justify-center gap-1.5">
+                  <CalendarDays className="w-3.5 h-3.5 text-primary" />
+                  <span>{format(selectedMonth, "MMMM yyyy")}</span>
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setSelectedMonth(new Date(selectedMonth.getFullYear(), selectedMonth.getMonth() + 1, 1));
+                    setMonthlyPage(1);
+                  }}
+                  className="h-8 w-8 p-0 rounded-lg hover:bg-background cursor-pointer"
+                  title="Next Month"
+                >
+                  <ArrowRight className="w-4 h-4 text-foreground" />
+                </Button>
+              </div>
+            </div>
+
+            {/* Monthly KPI Stats Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3">
+              <div className="p-3 rounded-xl bg-blue-500/5 border border-blue-500/20">
+                <span className="text-[11px] font-medium text-blue-400/80 uppercase tracking-wider">
+                  Parent Bookings
+                </span>
+                <p className="text-xl sm:text-2xl font-bold text-foreground mt-0.5">
+                  {monthlyData.stats.totalParents}
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-indigo-500/5 border border-indigo-500/20">
+                <span className="text-[11px] font-medium text-indigo-400/80 uppercase tracking-wider">
+                  Child Extensions
+                </span>
+                <p className="text-xl sm:text-2xl font-bold text-indigo-400 mt-0.5">
+                  {monthlyData.stats.totalExtensions}
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-amber-500/5 border border-amber-500/20">
+                <span className="text-[11px] font-medium text-amber-400/80 uppercase tracking-wider">
+                  Active Rentals
+                </span>
+                <p className="text-xl sm:text-2xl font-bold text-amber-400 mt-0.5">
+                  {monthlyData.stats.activeCount}
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20">
+                <span className="text-[11px] font-medium text-emerald-400/80 uppercase tracking-wider">
+                  Combined Revenue
+                </span>
+                <p className="text-xl sm:text-2xl font-bold text-emerald-400 mt-0.5">
+                  ₹{monthlyData.stats.totalRevenue.toLocaleString()}
+                </p>
+              </div>
+            </div>
+          </CardHeader>
+
+          <CardContent className="pt-4 space-y-4">
+            {/* Filter and Search Bar */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <div className="relative w-full max-w-sm">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+                <Input
+                  placeholder="Search customer, phone, bike, plate..."
+                  value={monthlySearch}
+                  onChange={(e) => {
+                    setMonthlySearch(e.target.value);
+                    setMonthlyPage(1);
+                  }}
+                  className="pl-9 text-xs"
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+                <Button
+                  size="sm"
+                  variant={monthlyFilter === "all" ? "default" : "outline"}
+                  onClick={() => {
+                    setMonthlyFilter("all");
+                    setMonthlyPage(1);
+                  }}
+                  className="h-8 text-xs rounded-xl cursor-pointer shrink-0"
+                >
+                  All ({monthlyData.parents.length})
+                </Button>
+                <Button
+                  size="sm"
+                  variant={monthlyFilter === "extended_only" ? "default" : "outline"}
+                  onClick={() => {
+                    setMonthlyFilter("extended_only");
+                    setMonthlyPage(1);
+                  }}
+                  className={`h-8 text-xs rounded-xl cursor-pointer shrink-0 ${
+                    monthlyFilter === "extended_only"
+                      ? "bg-indigo-600 hover:bg-indigo-700 text-white"
+                      : "border-indigo-500/30 text-indigo-400 hover:bg-indigo-500/10"
+                  }`}
+                >
+                  <Repeat className="w-3 h-3 mr-1" />
+                  With Extensions (
+                  {
+                    monthlyData.parents.filter(
+                      (p) => (monthlyData.childrenByParentId.get(String(p._id)) || []).length > 0
+                    ).length
+                  }
+                  )
+                </Button>
+                <Button
+                  size="sm"
+                  variant={monthlyFilter === "active" ? "default" : "outline"}
+                  onClick={() => {
+                    setMonthlyFilter("active");
+                    setMonthlyPage(1);
+                  }}
+                  className="h-8 text-xs rounded-xl cursor-pointer shrink-0"
+                >
+                  Active Rentals
+                </Button>
+              </div>
+            </div>
+
+            {/* Parents & Extensions List */}
+            {filteredParents.length > 0 ? (
+              <div className="space-y-3">
+                {filteredParents
+                  .slice((monthlyPage - 1) * MONTHLY_PAGE_SIZE, monthlyPage * MONTHLY_PAGE_SIZE)
+                  .map((parent) => {
+                    const children = monthlyData.childrenByParentId.get(String(parent._id)) || [];
+                    const hasExtensions = children.length > 0 || parent.has_extension;
+                    const isExpanded = expandedParents.has(String(parent._id));
+                    const parentFinancials = getBookingFinancials(parent);
+
+                    const totalTripRevenue =
+                      (Number(parent.total_amount) || 0) +
+                      children.reduce((sum, c) => sum + (Number(c.total_amount) || 0), 0);
+
+                    return (
+                      <div
+                        key={parent._id}
+                        className={`rounded-2xl border transition-all duration-200 overflow-hidden ${
+                          hasExtensions
+                            ? "border-indigo-500/30 bg-card hover:border-indigo-500/60 shadow-sm"
+                            : "border-border/70 bg-card hover:border-border"
+                        }`}
+                      >
+                        {/* Parent Row */}
+                        <div className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                          <div className="flex items-start sm:items-center gap-3">
+                            <div className="p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
+                              <Bike className="w-5 h-5 text-primary" />
+                            </div>
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-bold text-foreground text-sm sm:text-base">
+                                  {parent.customer_name || parent.customers?.name || "Customer"}
+                                </span>
+                                <span className="font-mono text-xs text-muted-foreground">
+                                  #{parent._id?.slice(-6).toUpperCase()}
+                                </span>
+                                <Badge className={`${statusColors[parent.status] || "bg-muted"} text-[10px] py-0.5`}>
+                                  {parent.status}
+                                </Badge>
+                                <Badge
+                                  className={`text-[10px] py-0.5 ${
+                                    parent.payment_status === "paid"
+                                      ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                                      : "bg-amber-500/15 text-amber-400 border border-amber-500/30"
+                                  }`}
+                                >
+                                  {parent.payment_status === "paid"
+                                    ? "Paid"
+                                    : `Due: ₹${parentFinancials.pendingAmount.toLocaleString()}`}
+                                </Badge>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                                <span className="text-foreground font-medium">
+                                  {parent.vehicle_make_model || parent.bikes?.model || "Vehicle"}
+                                  {parent.bikes?.number_plate ? ` (${parent.bikes.number_plate})` : ""}
+                                </span>
+                                <span className="flex items-center gap-1">
+                                  <Calendar className="w-3 h-3 text-muted-foreground" />
+                                  {parent.start_datetime ? format(new Date(parent.start_datetime), "dd MMM, h:mm a") : "—"}{" "}
+                                  →{" "}
+                                  {parent.end_datetime ? format(new Date(parent.end_datetime), "dd MMM, h:mm a") : "—"}
+                                </span>
+                                {parent.contact_number && (
+                                  <span className="flex items-center gap-1">
+                                    <Phone className="w-3 h-3 text-muted-foreground" />
+                                    {parent.contact_number}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between lg:justify-end gap-3 pt-2 lg:pt-0 border-t lg:border-t-0 border-border/50">
+                            <div className="text-left lg:text-right">
+                              <p className="text-sm sm:text-base font-bold text-foreground">
+                                ₹{Number(parent.total_amount || 0).toLocaleString()}
+                              </p>
+                              {children.length > 0 && (
+                                <p className="text-[11px] text-indigo-400 font-medium">
+                                  Trip Total: ₹{totalTripRevenue.toLocaleString()}
+                                </p>
+                              )}
+                            </div>
+
+                            {/* Extension Toggle Button */}
+                            {children.length > 0 ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => toggleParentExpand(String(parent._id))}
+                                className="h-8 px-3 rounded-xl text-xs font-semibold border-indigo-500/40 text-indigo-400 bg-indigo-500/10 hover:bg-indigo-500/20 gap-1.5 cursor-pointer"
+                              >
+                                <Repeat className="w-3.5 h-3.5 text-indigo-400" />
+                                <span>
+                                  {children.length} Extension{children.length > 1 ? "s" : ""}
+                                </span>
+                                {isExpanded ? (
+                                  <ChevronUp className="w-3.5 h-3.5 ml-0.5 text-indigo-400" />
+                                ) : (
+                                  <ChevronDown className="w-3.5 h-3.5 ml-0.5 text-indigo-400" />
+                                )}
+                              </Button>
+                            ) : (
+                              <span className="text-[11px] text-muted-foreground px-2 py-1 bg-muted/30 rounded-lg">
+                                No Extensions
+                              </span>
+                            )}
+
+                            {/* Jump to Bookings Page Button */}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                navigate(`/admin/panel/bookings?search=${parent._id?.slice(-6)}`);
+                              }}
+                              className="h-8 w-8 p-0 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
+                              title="Inspect in Bookings Manager"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+
+                        {/* Indented Child Extensions Sub-panel */}
+                        {hasExtensions && isExpanded && (
+                          <div className="bg-indigo-500/[0.03] border-t border-indigo-500/20 p-3 sm:p-4 space-y-2.5 animate-in fade-in slide-in-from-top-1">
+                            <div className="flex items-center justify-between text-xs font-semibold text-indigo-400 px-1">
+                              <span className="flex items-center gap-1.5">
+                                <Repeat className="w-3.5 h-3.5" />
+                                Linked Extension Leg(s)
+                              </span>
+                              <span>Combined Trip: ₹{totalTripRevenue.toLocaleString()}</span>
+                            </div>
+
+                            <div className="space-y-2">
+                              {children.map((child, cIdx) => {
+                                const cFin = getBookingFinancials(child);
+                                const isChildPaid = child.payment_status === "paid" || cFin.pendingAmount === 0;
+
+                                return (
+                                  <div
+                                    key={child._id}
+                                    className="p-3 rounded-xl bg-card border border-indigo-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-sm"
+                                  >
+                                    <div className="flex items-center gap-2.5">
+                                      <div className="w-6 h-6 rounded-full bg-indigo-500/10 text-indigo-400 flex items-center justify-center text-xs font-bold shrink-0">
+                                        {cIdx + 1}
+                                      </div>
+                                      <div className="space-y-0.5">
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                          <span className="text-xs font-bold text-foreground">
+                                            Extension Leg #{cIdx + 1}
+                                          </span>
+                                          <span className="font-mono text-[10px] text-muted-foreground">
+                                            #{child._id?.slice(-6).toUpperCase()}
+                                          </span>
+                                          <Badge className={`${statusColors[child.status] || "bg-muted"} text-[9px] py-0`}>
+                                            {child.status}
+                                          </Badge>
+                                          <Badge
+                                            className={`text-[9px] py-0 ${
+                                              isChildPaid
+                                                ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                                                : "bg-amber-500/15 text-amber-400 border border-amber-500/30"
+                                            }`}
+                                          >
+                                            {isChildPaid ? "Paid" : `Due: ₹${cFin.pendingAmount.toLocaleString()}`}
+                                          </Badge>
+                                        </div>
+                                        <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                                          <Calendar className="w-3 h-3 text-muted-foreground" />
+                                          {child.start_datetime ? format(new Date(child.start_datetime), "dd MMM, h:mm a") : "—"}{" "}
+                                          →{" "}
+                                          {child.end_datetime ? format(new Date(child.end_datetime), "dd MMM, h:mm a") : "—"}
+                                        </p>
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-3 self-end sm:self-auto">
+                                      <div className="text-right">
+                                        <p className="text-xs font-bold text-foreground">
+                                          +₹{Number(child.total_amount || 0).toLocaleString()}
+                                        </p>
+                                        <p className="text-[10px] text-muted-foreground">Extension Fee</p>
+                                      </div>
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        onClick={() => {
+                                          navigate(`/admin/panel/bookings?search=${child._id?.slice(-6)}`);
+                                        }}
+                                        className="h-7 px-2 text-[11px] text-primary hover:bg-primary/10 rounded-lg cursor-pointer"
+                                        title="View extension in bookings"
+                                      >
+                                        View
+                                      </Button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                {/* Pagination Controls */}
+                {filteredParents.length > MONTHLY_PAGE_SIZE && (
+                  <div className="flex items-center justify-between pt-2 px-1 text-xs text-muted-foreground">
+                    <span>
+                      Showing {(monthlyPage - 1) * MONTHLY_PAGE_SIZE + 1} to{" "}
+                      {Math.min(monthlyPage * MONTHLY_PAGE_SIZE, filteredParents.length)} of {filteredParents.length} bookings
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={monthlyPage === 1}
+                        onClick={() => setMonthlyPage((p) => Math.max(1, p - 1))}
+                        className="h-7 px-2.5 text-xs rounded-lg cursor-pointer"
+                      >
+                        Previous
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={monthlyPage * MONTHLY_PAGE_SIZE >= filteredParents.length}
+                        onClick={() => setMonthlyPage((p) => p + 1)}
+                        className="h-7 px-2.5 text-xs rounded-lg cursor-pointer"
+                      >
+                        Next
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center py-12 text-center border border-dashed border-border/80 rounded-2xl bg-muted/20">
+                <CalendarDays className="w-10 h-10 text-muted-foreground/40 mb-2.5" />
+                <p className="text-sm font-semibold text-foreground">No Bookings Found</p>
+                <p className="text-xs text-muted-foreground mt-0.5 max-w-sm">
+                  No rentals recorded for {format(selectedMonth, "MMMM yyyy")} matching the selected filters.
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
