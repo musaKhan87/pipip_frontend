@@ -65,6 +65,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Bike,
+  Repeat,
 } from "lucide-react";
 import { Badge } from "../../components/ui/badge";
 
@@ -4124,8 +4125,8 @@ export default function Bookings() {
                 size="sm"
                 onClick={() => setPaymentFilter(paymentFilter === "pending_due" ? "all" : "pending_due")}
                 className={`h-9 px-3 text-xs font-semibold rounded-xl border transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${paymentFilter === "pending_due"
-                    ? "bg-amber-500 text-white border-amber-500 shadow-sm shadow-amber-500/30 font-bold"
-                    : "bg-amber-500/10 text-amber-400 border-amber-500/30 hover:bg-amber-500/20"
+                  ? "bg-amber-500 text-white border-amber-500 shadow-sm shadow-amber-500/30 font-bold"
+                  : "bg-amber-500/10 text-amber-400 border-amber-500/30 hover:bg-amber-500/20"
                   }`}
               >
                 <span>⚠️ {pendingDuesCount} Due</span>
@@ -4222,8 +4223,8 @@ export default function Bookings() {
                             <Badge
                               variant="outline"
                               className={`text-[11px] font-semibold gap-1 px-2.5 py-0.5 rounded-full shadow-sm transition-all ${isMultiArea
-                                  ? "bg-amber-500/25 text-amber-300 border-amber-500/70 ring-2 ring-amber-500/40 font-bold"
-                                  : "bg-amber-500/10 text-amber-400 border-amber-500/30"
+                                ? "bg-amber-500/25 text-amber-300 border-amber-500/70 ring-2 ring-amber-500/40 font-bold"
+                                : "bg-amber-500/10 text-amber-400 border-amber-500/30"
                                 }`}
                             >
                               <MapPin className="w-3 h-3 text-amber-400 shrink-0" />
@@ -4503,30 +4504,30 @@ export default function Bookings() {
                             {(booking.status === "active" ||
                               booking.status === "confirmed" ||
                               booking.status === "pending") && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleEditBooking(booking)}
-                                className="h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-medium border-border/80 text-muted-foreground hover:text-foreground hover:bg-muted/50 gap-1.5 cursor-pointer"
-                              >
-                                <Edit className="w-3.5 h-3.5" />
-                                <span>Edit</span>
-                              </Button>
-                            )}
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleEditBooking(booking)}
+                                  className="h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-medium border-border/80 text-muted-foreground hover:text-foreground hover:bg-muted/50 gap-1.5 cursor-pointer"
+                                >
+                                  <Edit className="w-3.5 h-3.5" />
+                                  <span>Edit</span>
+                                </Button>
+                              )}
 
                             {(booking.status === "active" ||
                               booking.status === "confirmed" ||
                               booking.status === "pending") && !booking.has_extension && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-medium border-blue-500/40 text-blue-400 bg-blue-500/5 hover:bg-blue-500/15 gap-1.5 cursor-pointer"
-                                onClick={() => handleOpenExtend(booking)}
-                              >
-                                <Clock className="w-3.5 h-3.5 text-blue-400" />
-                                <span>Extend</span>
-                              </Button>
-                            )}
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-medium border-blue-500/40 text-blue-400 bg-blue-500/5 hover:bg-blue-500/15 gap-1.5 cursor-pointer"
+                                  onClick={() => handleOpenExtend(booking)}
+                                >
+                                  <Clock className="w-3.5 h-3.5 text-blue-400" />
+                                  <span>Extend</span>
+                                </Button>
+                              )}
 
                             {(booking.status === "extended" || booking.has_extension) && (
                               <Button
@@ -4668,7 +4669,7 @@ export default function Bookings() {
                           </div>
                         );
                       })()}
-                    <AnimatePresence>
+                      <AnimatePresence>
                         {isExpanded && (
                           <motion.div
                             initial={{ height: 0, opacity: 0 }}
@@ -5031,11 +5032,10 @@ export default function Bookings() {
                   <button
                     type="button"
                     onClick={() => setExtendData({ ...extendData, payment_status: "pending" })}
-                    className={`px-3 py-2 text-xs rounded-lg border font-medium transition-all text-left ${
-                      extendData.payment_status === "pending"
+                    className={`px-3 py-2 text-xs rounded-lg border font-medium transition-all text-left ${extendData.payment_status === "pending"
                         ? "border-amber-500 bg-amber-500/10 text-amber-300"
                         : "border-border bg-card/50 text-muted-foreground hover:bg-muted/40"
-                    }`}
+                      }`}
                   >
                     <div className="font-semibold">Collect Later</div>
                     <div className="text-[11px] opacity-80">Pending payment</div>
@@ -5044,11 +5044,10 @@ export default function Bookings() {
                   <button
                     type="button"
                     onClick={() => setExtendData({ ...extendData, payment_status: "paid" })}
-                    className={`px-3 py-2 text-xs rounded-lg border font-medium transition-all text-left ${
-                      extendData.payment_status === "paid"
+                    className={`px-3 py-2 text-xs rounded-lg border font-medium transition-all text-left ${extendData.payment_status === "paid"
                         ? "border-emerald-500 bg-emerald-500/10 text-emerald-300"
                         : "border-border bg-card/50 text-muted-foreground hover:bg-muted/40"
-                    }`}
+                      }`}
                   >
                     <div className="font-semibold">Paid Upfront</div>
                     <div className="text-[11px] opacity-80">Collect immediately</div>
