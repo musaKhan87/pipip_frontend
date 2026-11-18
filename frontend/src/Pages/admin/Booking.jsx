@@ -357,74 +357,139 @@ export default function Bookings() {
   // 🎯 State for Unified Extensions List Modal
   const [selectedExtensionChain, setSelectedExtensionChain] = useState(null);
 
+  const { data: bookings, isLoading } = useBookings(activeTab);
+
+  // 🎯 Calculate exact financials for any booking leg
+  const calculateLegFinancials = (legBooking) => {
+    if (!legBooking) return { fee: 0, paid: 0, due: 0, isPaid: false };
+    const baseFee = Number(legBooking.total_amount) || 0;
+    const fee = (!legBooking.is_extension && !legBooking.has_extension && Number(legBooking.extended_amount) > 0)
+      ? baseFee + Number(legBooking.extended_amount)
+      : baseFee;
+
+    // Check recorded payments in ledger
+    let paymentsTotal = 0;
+    if (Array.isArray(legBooking.payments) && legBooking.payments.length > 0) {
+      paymentsTotal = legBooking.payments.reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
+    }
+
+    let paid = 0;
+    if (legBooking.payment_status === "paid") {
+      paid = fee;
+    } else {
+      const directPaid = Number(legBooking.paid_amount) || 0;
+      paid = Math.max(directPaid, paymentsTotal);
+      if (fee > 0 && paid > fee) paid = fee;
+    }
+
+    const due = legBooking.payment_status === "paid" ? 0 : Math.max(0, fee - paid);
+    const isPaid = legBooking.payment_status === "paid" || due === 0;
+
+    return { fee, paid, due, isPaid };
+  };
+
   // 🎯 Resolve full sequential extension chain for any booking in the hierarchy
   const getExtensionChain = (targetBooking) => {
     if (!targetBooking) return [];
     const allBookingsList = bookings || [];
 
-    // 1. Traverse up to root/original parent booking
-    let root = targetBooking;
-    const visitedUp = new Set([String(root._id)]);
-    while (root.is_extension || root.parent_booking_id) {
-      const parentId = root.parent_booking_id?._id || root.parent_booking_id;
-      if (!parentId || visitedUp.has(String(parentId))) break;
-      const parentDoc = (typeof root.parent_booking_id === "object" && root.parent_booking_id?._id)
-        ? root.parent_booking_id
-        : allBookingsList.find((b) => String(b._id) === String(parentId));
-      if (!parentDoc) break;
-      visitedUp.add(String(parentDoc._id));
-      root = parentDoc;
-    }
+    const chainMap = new Map();
+    chainMap.set(String(targetBooking._id), targetBooking);
 
-    // 2. Traverse down from root to collect all legs in sequential order
-    const chain = [root];
-    const visitedDown = new Set([String(root._id)]);
-    let current = root;
-
-    while (current.has_extension || current.extension_booking_id) {
-      const childId = current.extension_booking_id?._id || current.extension_booking_id;
-      if (!childId || visitedDown.has(String(childId))) break;
-      const childDoc = (typeof current.extension_booking_id === "object" && current.extension_booking_id?._id)
-        ? current.extension_booking_id
-        : allBookingsList.find((b) => String(b._id) === String(childId));
-      if (!childDoc) break;
-      visitedDown.add(String(childDoc._id));
-      chain.push(childDoc);
-      current = childDoc;
-    }
-
-    // Check if any other bookings in list point to the last item as parent
-    let foundMore = true;
-    while (foundMore) {
-      foundMore = false;
-      const lastLeg = chain[chain.length - 1];
-      const nextChild = allBookingsList.find((b) => {
-        const pid = b.parent_booking_id?._id || b.parent_booking_id;
-        return pid && String(pid) === String(lastLeg._id) && !visitedDown.has(String(b._id));
-      });
-      if (nextChild) {
-        visitedDown.add(String(nextChild._id));
-        chain.push(nextChild);
-        foundMore = true;
+    // 1. Resolve Root ID: In our model, every child extension stores the original booking ID in deposit_held_in
+    let rootId = null;
+    if (targetBooking.deposit_held_in) {
+      rootId = String(targetBooking.deposit_held_in?._id || targetBooking.deposit_held_in);
+      if (typeof targetBooking.deposit_held_in === "object" && targetBooking.deposit_held_in?._id) {
+        chainMap.set(rootId, targetBooking.deposit_held_in);
       }
+    }
+
+    // Traverse upwards via parent_booking_id
+    let currUp = targetBooking;
+    const visitedUp = new Set([String(currUp._id)]);
+
+    while (currUp && (currUp.is_extension || currUp.parent_booking_id)) {
+      const parentId = String(currUp.parent_booking_id?._id || currUp.parent_booking_id || "");
+      if (!parentId || visitedUp.has(parentId)) break;
+      visitedUp.add(parentId);
+
+      const parentDoc = allBookingsList.find((b) => String(b._id) === parentId) ||
+        (typeof currUp.parent_booking_id === "object" && currUp.parent_booking_id?._id ? currUp.parent_booking_id : null);
+
+      if (parentDoc) {
+        chainMap.set(parentId, parentDoc);
+        if (!rootId && parentDoc.deposit_held_in) {
+          rootId = String(parentDoc.deposit_held_in?._id || parentDoc.deposit_held_in);
+        }
+        if (typeof parentDoc.deposit_held_in === "object" && parentDoc.deposit_held_in?._id) {
+          chainMap.set(String(parentDoc.deposit_held_in._id), parentDoc.deposit_held_in);
+        }
+        currUp = parentDoc;
+      } else {
+        if (!rootId) rootId = parentId;
+        break;
+      }
+    }
+
+    if (currUp && (!currUp.is_extension && !currUp.parent_booking_id)) {
+      rootId = String(currUp._id);
+    }
+    if (!rootId && currUp?._id) {
+      rootId = String(currUp._id);
+    }
+
+    // 2. Add full root from allBookingsList if available
+    if (rootId) {
+      const fullRoot = allBookingsList.find((b) => String(b._id) === rootId);
+      if (fullRoot) chainMap.set(rootId, fullRoot);
+    }
+
+    // Collect any siblings/children in allBookingsList that reference the root
+    allBookingsList.forEach((b) => {
+      const bDepositRoot = String(b.deposit_held_in?._id || b.deposit_held_in || "");
+      const bParent = String(b.parent_booking_id?._id || b.parent_booking_id || "");
+      if ((rootId && bDepositRoot === rootId) || (rootId && bParent === rootId) || String(b._id) === rootId) {
+        chainMap.set(String(b._id), b);
+      }
+    });
+
+    // Traverse downwards via extension_booking_id
+    let current = (rootId ? chainMap.get(rootId) : null) || currUp || targetBooking;
+    const visitedDown = new Set();
+    while (current && (current.has_extension || current.extension_booking_id)) {
+      const childId = String(current.extension_booking_id?._id || current.extension_booking_id || "");
+      if (!childId || visitedDown.has(childId)) break;
+      visitedDown.add(childId);
+      const childDoc = allBookingsList.find((b) => String(b._id) === childId) ||
+        (typeof current.extension_booking_id === "object" && current.extension_booking_id?._id ? current.extension_booking_id : null);
+      if (childDoc) {
+        chainMap.set(childId, childDoc);
+        current = childDoc;
+      } else {
+        break;
+      }
+    }
+
+    chainMap.set(String(targetBooking._id), targetBooking);
+
+    // Convert to array and deduplicate by _id
+    const chain = Array.from(chainMap.values()).filter((item, idx, arr) =>
+      arr.findIndex((x) => String(x._id) === String(item._id)) === idx
+    );
+
+    // Sort chronologically by start_datetime
+    chain.sort((a, b) => new Date(a.start_datetime || 0) - new Date(b.start_datetime || 0));
+
+    // Ensure the very first item is strictly the true root parent (!is_extension || _id === rootId)
+    const trueRootIndex = chain.findIndex((b) => String(b._id) === rootId || (!b.is_extension && !b.parent_booking_id));
+    if (trueRootIndex > 0) {
+      const [trueRoot] = chain.splice(trueRootIndex, 1);
+      chain.unshift(trueRoot);
     }
 
     return chain;
   };
-
-  const queryClient = useQueryClient();
-  // Completion dialog
-  const [completionDialog, setCompletionDialog] = useState(null);
-  const [completionData, setCompletionData] = useState(emptyCompletionData);
-
-  // Start ride dialog
-  const [startRideDialog, setStartRideDialog] = useState(null);
-  const [startRideData, setStartRideData] = useState({ fuel_out_liters: "" });
-
-  // State to hold the actively targeted booking data for the background downloader
-
-
-  const { data: bookings, isLoading } = useBookings(activeTab);
 
   // const handleExport = () => {
   //   if (!bookings || bookings.length === 0) {
@@ -4187,23 +4252,27 @@ export default function Bookings() {
 
           {selectedExtensionChain && (() => {
             const rootBooking = selectedExtensionChain[0];
+            const originalFee = calculateLegFinancials(rootBooking).fee;
             const totalTripAmount = selectedExtensionChain.reduce(
-              (acc, b) => acc + (Number(b.total_amount) || 0),
+              (acc, b) => acc + calculateLegFinancials(b).fee,
               0
             );
             const totalTripPaid = selectedExtensionChain.reduce(
-              (acc, b) => acc + (Number(b.paid_amount) || (b.payment_status === "paid" ? Number(b.total_amount) || 0 : 0)),
+              (acc, b) => acc + calculateLegFinancials(b).paid,
               0
             );
-            const remainingDue = Math.max(0, totalTripAmount - totalTripPaid);
+            const remainingDue = selectedExtensionChain.reduce(
+              (acc, b) => acc + calculateLegFinancials(b).due,
+              0
+            );
 
             return (
               <div className="space-y-4 py-2">
                 {/* 📊 Summary Stats Bar */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-xl bg-muted/40 border border-border/70 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 p-3 rounded-xl bg-muted/40 border border-border/70 text-xs">
                   <div>
                     <span className="text-muted-foreground">Original Fee:</span>
-                    <p className="font-bold text-sm text-foreground">₹{Number(rootBooking.total_amount || 0).toLocaleString()}</p>
+                    <p className="font-bold text-sm text-foreground">₹{originalFee.toLocaleString()}</p>
                   </div>
                   <div>
                     <span className="text-muted-foreground">Trip Total:</span>
@@ -4212,6 +4281,12 @@ export default function Bookings() {
                   <div>
                     <span className="text-muted-foreground">Total Paid:</span>
                     <p className="font-bold text-sm text-emerald-400">₹{totalTripPaid.toLocaleString()}</p>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Trip Due:</span>
+                    <p className={`font-bold text-sm ${remainingDue > 0 ? "text-amber-400" : "text-emerald-400"}`}>
+                      {remainingDue > 0 ? `₹${remainingDue.toLocaleString()}` : "₹0"}
+                    </p>
                   </div>
                   <div>
                     <span className="text-muted-foreground">Security Deposit:</span>
@@ -4225,8 +4300,7 @@ export default function Bookings() {
                 <div className="space-y-2.5">
                   {selectedExtensionChain.map((leg, index) => {
                     const isRoot = index === 0;
-                    const legFinancials = getBookingFinancials(leg);
-                    const isLegPaid = leg.payment_status === "paid" || legFinancials.pendingAmount === 0;
+                    const { fee, paid, due, isPaid } = calculateLegFinancials(leg);
 
                     return (
                       <div
@@ -4251,12 +4325,12 @@ export default function Bookings() {
                               </Badge>
                               <Badge
                                 className={`${
-                                  isLegPaid
+                                  isPaid
                                     ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
                                     : "bg-amber-500/15 text-amber-400 border-amber-500/30"
-                                } border text-[10px]`}
+                                } border text-[10px] font-semibold`}
                               >
-                                {isLegPaid ? "Paid" : `Due: ₹${legFinancials.pendingAmount.toLocaleString()}`}
+                                {isPaid ? "Paid" : `Due: ₹${due.toLocaleString()}`}
                               </Badge>
                             </div>
 
@@ -4273,10 +4347,11 @@ export default function Bookings() {
                           <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
                             <div className="text-right mr-1">
                               <p className="text-sm font-bold text-foreground">
-                                ₹{Number(leg.total_amount || 0).toLocaleString()}
+                                ₹{fee.toLocaleString()}
                               </p>
                               <p className="text-[10px] text-muted-foreground">
-                                {isRoot ? "Base Rental" : "Extension Fee"}
+                                {isRoot ? "Original Rental Fee" : "Extension Fee"}
+                                {paid > 0 && !isPaid && ` (Paid: ₹${paid.toLocaleString()})`}
                               </p>
                             </div>
                             <Button
@@ -4845,26 +4920,6 @@ export default function Bookings() {
                                   <span>Extend</span>
                                 </Button>
                               )}
-
-                            {/* 🔁 Single Unified Extensions Button */}
-                            {(() => {
-                              const chain = getExtensionChain(booking);
-                              if (!chain || chain.length <= 1) return null;
-                              const extCount = chain.length - 1;
-
-                              return (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-semibold border-indigo-500/40 text-indigo-400 bg-indigo-500/5 hover:bg-indigo-500/15 gap-1.5 cursor-pointer shadow-sm"
-                                  onClick={() => setSelectedExtensionChain(chain)}
-                                  title={`View all ${extCount} extension(s) in a single list`}
-                                >
-                                  <Repeat className="w-3.5 h-3.5 text-indigo-400" />
-                                  <span>Extensions ({extCount})</span>
-                                </Button>
-                              );
-                            })()}
 
                             {(booking.is_extension || booking.has_extension) && (
                               <Button

@@ -1103,15 +1103,15 @@ exports.getAllBookings = async (req, res) => {
       })
       .populate({
         path: "parent_booking_id",
-        select: "_id customer_name total_amount deposit_amount start_datetime end_datetime status",
+        select: "_id customer_name contact_number total_amount deposit_amount start_datetime end_datetime status is_extension has_extension parent_booking_id extension_booking_id deposit_held_in paid_amount payment_status payments vehicle_make_model",
       })
       .populate({
         path: "extension_booking_id",
-        select: "_id customer_name total_amount start_datetime end_datetime status",
+        select: "_id customer_name contact_number total_amount start_datetime end_datetime status is_extension has_extension parent_booking_id extension_booking_id deposit_held_in paid_amount payment_status payments vehicle_make_model",
       })
       .populate({
         path: "deposit_held_in",
-        select: "_id customer_name deposit_amount status",
+        select: "_id customer_name contact_number total_amount deposit_amount start_datetime end_datetime status is_extension has_extension parent_booking_id extension_booking_id deposit_held_in paid_amount payment_status payments vehicle_make_model",
       })
       .sort({ createdAt: -1 });
 
@@ -1221,15 +1221,15 @@ exports.getBookingById = async (req, res) => {
       })
       .populate({
         path: "parent_booking_id",
-        select: "_id customer_name total_amount deposit_amount start_datetime end_datetime status",
+        select: "_id customer_name contact_number total_amount deposit_amount start_datetime end_datetime status is_extension has_extension parent_booking_id extension_booking_id deposit_held_in paid_amount payment_status payments vehicle_make_model",
       })
       .populate({
         path: "extension_booking_id",
-        select: "_id customer_name total_amount start_datetime end_datetime status",
+        select: "_id customer_name contact_number total_amount start_datetime end_datetime status is_extension has_extension parent_booking_id extension_booking_id deposit_held_in paid_amount payment_status payments vehicle_make_model",
       })
       .populate({
         path: "deposit_held_in",
-        select: "_id customer_name deposit_amount status",
+        select: "_id customer_name contact_number total_amount deposit_amount start_datetime end_datetime status is_extension has_extension parent_booking_id extension_booking_id deposit_held_in paid_amount payment_status payments vehicle_make_model",
       });
 
     if (!booking) {
