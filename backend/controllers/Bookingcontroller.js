@@ -1430,6 +1430,17 @@ exports.updateBooking = async (req, res) => {
             }
           }
 
+          // If a child extension is cancelled, revert the parent booking back to "active"
+          if (newStatus === "cancelled" && booking.parent_booking_id) {
+            const parent = await Booking.findById(booking.parent_booking_id);
+            if (parent && parent.status === "extended") {
+              parent.has_extension = false;
+              parent.extension_booking_id = null;
+              parent.status = "active";
+              await parent.save();
+            }
+          }
+
           // Check if any active booking remains for this bike
           const activeRemaining = await Booking.exists({
             bike_id: bikeToUpdate,
