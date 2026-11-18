@@ -1101,6 +1101,18 @@ exports.getAllBookings = async (req, res) => {
         select: "name area_id",
         populate: { path: "area_id", select: "name city" },
       })
+      .populate({
+        path: "parent_booking_id",
+        select: "_id customer_name total_amount deposit_amount start_datetime end_datetime status",
+      })
+      .populate({
+        path: "extension_booking_id",
+        select: "_id customer_name total_amount start_datetime end_datetime status",
+      })
+      .populate({
+        path: "deposit_held_in",
+        select: "_id customer_name deposit_amount status",
+      })
       .sort({ createdAt: -1 });
 
     if (isPaginated) {
@@ -1206,6 +1218,18 @@ exports.getBookingById = async (req, res) => {
         path: "cluster_id",
         select: "name area_id",
         populate: { path: "area_id", select: "name city" },
+      })
+      .populate({
+        path: "parent_booking_id",
+        select: "_id customer_name total_amount deposit_amount start_datetime end_datetime status",
+      })
+      .populate({
+        path: "extension_booking_id",
+        select: "_id customer_name total_amount start_datetime end_datetime status",
+      })
+      .populate({
+        path: "deposit_held_in",
+        select: "_id customer_name deposit_amount status",
       });
 
     if (!booking) {
@@ -1304,6 +1328,19 @@ exports.updateBooking = async (req, res) => {
 
     const body = req.body || {}; // ✅ SAFE FIX
 
+    // Guard against completing or cancelling parent booking while active child extension exists
+    if (body.status && body.status !== booking.status && (body.status === "completed" || body.status === "cancelled") && booking.has_extension) {
+      const activeChild = await Booking.findOne({
+        parent_booking_id: booking._id,
+        status: { $nin: ["completed", "cancelled"] },
+      });
+      if (activeChild) {
+        return res.status(400).json({
+          message: `Cannot ${body.status} a booking with an active extension. Please ${body.status} the extension booking instead.`,
+        });
+      }
+    }
+
     if (
       (body.total_amount !== undefined && Number(body.total_amount) < 0) ||
       (body.deposit_amount !== undefined && Number(body.deposit_amount) < 0) ||
@@ -1378,8 +1415,32 @@ exports.updateBooking = async (req, res) => {
       const bikeToUpdate = newBikeId || oldBikeId;
       if (bikeToUpdate) {
         if (newStatus === "completed" || newStatus === "cancelled") {
-          await Bike.findByIdAndUpdate(bikeToUpdate, { status: "available" });
-        } else if (newStatus === "confirmed" || newStatus === "active") {
+          // If this is a child extension being completed, complete any parent bookings in the chain
+          if (newStatus === "completed" && booking.parent_booking_id) {
+            let currentParentId = booking.parent_booking_id;
+            while (currentParentId) {
+              const parent = await Booking.findById(currentParentId);
+              if (parent && parent.status !== "completed") {
+                parent.status = "completed";
+                await parent.save();
+                currentParentId = parent.parent_booking_id;
+              } else {
+                break;
+              }
+            }
+          }
+
+          // Check if any active booking remains for this bike
+          const activeRemaining = await Booking.exists({
+            bike_id: bikeToUpdate,
+            _id: { $ne: booking._id },
+            status: { $in: ["active", "confirmed", "extended"] },
+          });
+
+          if (!activeRemaining) {
+            await Bike.findByIdAndUpdate(bikeToUpdate, { status: "available" });
+          }
+        } else if (newStatus === "confirmed" || newStatus === "active" || newStatus === "extended") {
           await Bike.findByIdAndUpdate(bikeToUpdate, { status: "booked" });
         }
       }
@@ -1483,23 +1544,66 @@ exports.updateBookingStatus = async (req, res) => {
         return res.status(403).json({ message: "Access denied: You do not have access to this area's bookings" });
       }
     }
+    // Prevent completing or cancelling a parent booking while an active child extension exists
+    if ((status === "completed" || status === "cancelled") && booking.has_extension) {
+      const activeChild = await Booking.findOne({
+        parent_booking_id: booking._id,
+        status: { $nin: ["completed", "cancelled"] },
+      });
+      if (activeChild) {
+        return res.status(400).json({
+          message: `Cannot ${status} a booking with an active extension. Please ${status} the extension booking instead.`,
+        });
+      }
+    }
+
     const updatedBooking = await Booking.findByIdAndUpdate(
       req.params.id,
       { status, updated_by_admin: true },
       { new: true },
     );
 
-    // if (!booking) {
-    //   return res.status(404).json({ message: "Booking not found" });
-    // }
-
-    // If the status is completed or cancelled, make the bike available
+    // If the status is completed or cancelled, handle bike availability & linked extensions
     if (status === "completed" || status === "cancelled") {
-      if (booking.bike_id) {
-        await Bike.findByIdAndUpdate(booking.bike_id, { status: "available" });
+      // If completing a child extension, mark parent bookings in chain as completed
+      if (status === "completed" && booking.parent_booking_id) {
+        let currentParentId = booking.parent_booking_id;
+        while (currentParentId) {
+          const parent = await Booking.findById(currentParentId);
+          if (parent && parent.status !== "completed") {
+            parent.status = "completed";
+            await parent.save();
+            currentParentId = parent.parent_booking_id;
+          } else {
+            break;
+          }
+        }
       }
-    } else if (status === "active" || status === "confirmed") {
-      // If active or confirmed, ensure the bike status is "booked"
+
+      // If cancelling a child extension, revert parent booking back to active
+      if (status === "cancelled" && booking.parent_booking_id) {
+        const parent = await Booking.findById(booking.parent_booking_id);
+        if (parent && parent.status === "extended") {
+          parent.has_extension = false;
+          parent.extension_booking_id = null;
+          parent.status = "active";
+          await parent.save();
+        }
+      }
+
+      if (booking.bike_id) {
+        const activeRemaining = await Booking.exists({
+          bike_id: booking.bike_id,
+          _id: { $ne: booking._id },
+          status: { $in: ["active", "confirmed", "extended"] },
+        });
+
+        if (!activeRemaining) {
+          await Bike.findByIdAndUpdate(booking.bike_id, { status: "available" });
+        }
+      }
+    } else if (status === "active" || status === "confirmed" || status === "extended") {
+      // If active, confirmed, or extended, ensure the bike status is "booked"
       if (booking.bike_id) {
         await Bike.findByIdAndUpdate(booking.bike_id, { status: "booked" });
       }
@@ -1541,8 +1645,26 @@ exports.deleteBooking = async (req, res) => {
 
     await booking.deleteOne();
 
+    // If deleting a child extension, revert parent booking back to active
+    if (booking.parent_booking_id) {
+      const parent = await Booking.findById(booking.parent_booking_id);
+      if (parent && parent.status === "extended") {
+        parent.has_extension = false;
+        parent.extension_booking_id = null;
+        parent.status = "active";
+        await parent.save();
+      }
+    }
+
     if (booking.bike_id) {
-      await Bike.findByIdAndUpdate(booking.bike_id, { status: "available" });
+      const activeRemaining = await Booking.exists({
+        bike_id: booking.bike_id,
+        _id: { $ne: booking._id },
+        status: { $in: ["active", "confirmed", "extended"] },
+      });
+      if (!activeRemaining) {
+        await Bike.findByIdAndUpdate(booking.bike_id, { status: "available" });
+      }
     }
 
     await logAudit({
@@ -1567,23 +1689,20 @@ exports.deleteBooking = async (req, res) => {
 };
 
 exports.extendBooking = async (req, res) => {
-
   try {
-
     const { id } = req.params;
-
     const {
       new_end_datetime,
-      extra_amount
+      extra_amount,
+      payment_status,
+      payment_method,
+      notes,
     } = req.body;
 
-    const booking =
-      await Booking.findById(id);
+    const booking = await Booking.findById(id);
 
     if (!booking) {
-      return res.status(404).json({
-        message: "Booking not found"
-      });
+      return res.status(404).json({ message: "Booking not found" });
     }
 
     if (req.user && req.user.role === "staff") {
@@ -1595,8 +1714,13 @@ exports.extendBooking = async (req, res) => {
 
     // 🚨 Allow extend only if active
     if (booking.status !== "active") {
+      if (booking.status === "extended" || booking.has_extension) {
+        return res.status(400).json({
+          message: "This booking has already been extended. Please extend the active child extension booking instead.",
+        });
+      }
       return res.status(400).json({
-        message: "Only active bookings can be extended"
+        message: "Only active bookings can be extended",
       });
     }
 
@@ -1610,72 +1734,96 @@ exports.extendBooking = async (req, res) => {
 
     if (!new_end_datetime || isNaN(newEnd.getTime()) || newEnd <= new Date(oldEnd)) {
       return res.status(400).json({
-        message: "New end date must be valid and after the current end date"
+        message: "New end date must be valid and after the current end date",
       });
     }
 
-    // 🚨 Check availability
-    const conflict = await Booking.findOne({
+    // 🚨 Check bike availability conflict between [oldEnd, newEnd] (if bike is assigned)
+    if (booking.bike_id) {
+      const conflict = await Booking.findOne({
+        bike_id: booking.bike_id,
+        status: {
+          $nin: ["cancelled", "completed"],
+        },
+        _id: { $ne: booking._id },
+        start_datetime: {
+          $lt: newEnd,
+        },
+        end_datetime: {
+          $gt: oldEnd,
+        },
+      });
+
+      if (conflict) {
+        return res.status(400).json({
+          message: "Bike already booked in extended time",
+          bookedFrom: conflict.start_datetime,
+          bookedTo: conflict.end_datetime,
+        });
+      }
+    }
+
+    // ⭐ LINKED EXTENSION (PARENT-CHILD MODEL)
+    // Deposit carryover: reference root deposit holder
+    const rootDepositHeldIn = booking.deposit_held_in || booking._id;
+    const isPaidUpfront = payment_status === "paid";
+    const paymentMethodChoice = payment_method || booking.payment_method || "cash";
+    const recordedBy = req.user?.fullName || req.user?.name || req.user?.email || "Admin";
+
+    // 1. Create brand-new child booking document
+    const childBooking = new Booking({
+      customer_id: booking.customer_id,
       bike_id: booking.bike_id,
-      status: {
-        $nin: ["cancelled", "completed"]
-      },
-      _id: { $ne: booking._id },
-      start_datetime: {
-        $lt: newEnd
-      },
-      end_datetime: {
-        $gt: oldEnd
-      },
+      cluster_id: booking.cluster_id || null,
+      customer_name: booking.customer_name,
+      contact_number: booking.contact_number,
+      customer_email: booking.customer_email,
+      customer_location: booking.customer_location,
+      lead_source: booking.lead_source || "other",
+      source_name: booking.source_name || "direct",
+      vehicle_make_model: booking.vehicle_make_model,
+      rental_type: booking.rental_type || "daily",
+      start_datetime: oldEnd,
+      end_datetime: newEnd,
+      total_amount: extraNum,
+      deposit_amount: 0,
+      deposit_held_in: rootDepositHeldIn,
+      reference_partner_share: 0,
+      provider_partner_share: 0,
+      fuel_quantity: booking.fuel_quantity || 0,
+      account_manager: booking.account_manager || "system",
+      customer_license_files: booking.customer_license_files || [],
+      customer_id_proof_files: booking.customer_id_proof_files || [],
+      remarks: notes || `Extension of booking #${booking._id.toString().slice(-6)}`,
+      payment_method: paymentMethodChoice,
+      payment_status: isPaidUpfront ? "paid" : "pending",
+      paid_amount: isPaidUpfront ? extraNum : 0,
+      supports_partial_payments: true,
+      payments: isPaidUpfront && extraNum > 0 ? [
+        {
+          amount: extraNum,
+          payment_method: paymentMethodChoice,
+          paid_at: new Date(),
+          notes: "Extension fee paid upfront",
+          recorded_by: recordedBy,
+        }
+      ] : [],
+      fuel_out_liters: booking.fuel_out_liters,
+      booking_source: "admin",
+      status: "active",
+      parent_booking_id: booking._id,
+      is_extension: true,
+      has_extension: false,
+      updated_by_admin: true,
     });
 
-    if (conflict) {
-      return res.status(400).json({
-        message: "Bike already booked in extended time",
-        bookedFrom: conflict.start_datetime,
-        bookedTo: conflict.end_datetime,
-      });
-    }
+    await childBooking.save();
 
-    booking.end_datetime = newEnd;
-
-    const isNew = isNewFlowBooking(booking);
-
-    if (!isNew) {
-      // Old booking logic:
-      // total_amount already includes extensions in legacy system.
-      // Increment both total_amount and extended_amount.
-      // Preserve legacy payment workflow without partial payments.
-      const oldTotal = Number(booking.total_amount) || 0;
-      booking.total_amount = oldTotal + extraNum;
-      booking.extended_amount = (Number(booking.extended_amount) || 0) + extraNum;
-      booking.is_extended = true;
-      // Do not touch payment_status or supports_partial_payments for old bookings
-    } else {
-      // New booking logic (>= Nov 9, 2026):
-      // total_amount stores original rental amount; extended_amount stores extensions separately.
-      booking.extended_amount = (Number(booking.extended_amount) || 0) + extraNum;
-      booking.is_extended = true;
-      booking.supports_partial_payments = true;
-
-      const newTotalDue = (Number(booking.total_amount) || 0) + booking.extended_amount;
-      let currentPaid = Number(booking.paid_amount || 0);
-      if (booking.payment_status === "paid" && (currentPaid === 0 || currentPaid < (Number(booking.total_amount) || 0))) {
-        currentPaid = Number(booking.total_amount) || 0;
-        booking.paid_amount = currentPaid;
-      }
-
-      if (extraNum > 0) {
-        if (currentPaid >= newTotalDue) {
-          booking.payment_status = "paid";
-        } else if (currentPaid > 0) {
-          booking.payment_status = "partial";
-        } else {
-          booking.payment_status = "pending";
-        }
-      }
-    }
-
+    // 2. Freeze Parent Booking without mutating its original dates or base rental amount
+    booking.has_extension = true;
+    booking.extension_booking_id = childBooking._id;
+    booking.status = "extended";
+    booking.updated_by_admin = true;
     await booking.save();
 
     await logAudit({
@@ -1684,43 +1832,49 @@ exports.extendBooking = async (req, res) => {
       performed_by: req.user?._id || req.user?.id,
       user_email: req.user?.email,
       ip_address: getClientIp(req),
-      target_id: booking._id,
-      target_name: booking.customer_name,
+      target_id: childBooking._id,
+      target_name: childBooking.customer_name,
       details: {
-        previous_end_datetime: oldEnd,
-        new_end_datetime: newEnd,
+        parent_booking_id: booking._id,
+        extension_booking_id: childBooking._id,
+        start_datetime: oldEnd,
+        end_datetime: newEnd,
         extra_amount: extraNum,
-        extended_amount: booking.extended_amount,
-        total_amount: booking.total_amount,
-        total_due: newTotalDue,
-        paid_amount: booking.paid_amount,
-        payment_status: booking.payment_status,
+        payment_status: childBooking.payment_status,
       },
     });
 
-    const fin = getBookingFinancials(booking);
+    const populatedChild = await Booking.findById(childBooking._id)
+      .populate("customer_id", "name phone email")
+      .populate({
+        path: "bike_id",
+        select: "bike_name model number_plate bike_owner area_id",
+        populate: { path: "area_id", select: "name city" },
+      })
+      .populate("cluster_id")
+      .populate("parent_booking_id", "_id customer_name total_amount deposit_amount start_datetime end_datetime status")
+      .populate("deposit_held_in", "_id customer_name deposit_amount status");
+
+    const fin = getBookingFinancials(populatedChild.toObject());
+
     res.json({
-      message: "Booking extended successfully",
+      message: "Booking extended successfully as a new linked extension",
       booking: {
-        ...booking.toObject(),
+        ...populatedChild.toObject(),
         totalDue: fin.totalDue,
         paid_amount: fin.paidAmount,
         pending_amount: fin.pendingAmount,
         supports_partial_payments: fin.isNew,
       },
+      parentBooking: booking,
     });
   } catch (error) {
     res.status(500).json({
-      message: error.message
+      message: error.message,
     });
   }
-
 };
 
-
-/**
- * ASSIGN BIKE TO SCOOTER POOL BOOKING (ADMIN)
- */
 exports.assignBikeToBooking = async (req, res) => {
   try {
     const { bike_id } = req.body;

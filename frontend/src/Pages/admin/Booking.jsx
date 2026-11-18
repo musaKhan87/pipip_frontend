@@ -90,6 +90,7 @@ const statusColors = {
   active: "bg-green-500/15 text-green-700 border-green-300 dark:text-green-400",
   completed: "bg-muted text-muted-foreground border-border",
   cancelled: "bg-red-500/15 text-red-700 border-red-300 dark:text-red-400",
+  extended: "bg-blue-500/15 text-blue-700 border-blue-300 dark:text-blue-400",
 };
 
 const sourceColors = {
@@ -147,6 +148,7 @@ const statusActions = {
   ],
   completed: [],
   cancelled: [],
+  extended: [],
 };
 
 const getSourceLabel = (source) => {
@@ -340,6 +342,9 @@ export default function Bookings() {
   const [extendData, setExtendData] = useState({
     new_end_datetime: "",
     extra_amount: "",
+    payment_status: "pending",
+    payment_method: "cash",
+    notes: "",
   });
 
   const [extendMessage, setExtendMessage] = useState("");
@@ -555,12 +560,32 @@ export default function Bookings() {
   const [showInvoice, setShowInvoice] = useState(false);
   const [generatedInvoice, setGeneratedInvoice] = useState(null);
 
-  const handleDownloadDirectInvoice = (booking) => {
-    // Dynamically look up details from your state definitions
+  const handleDownloadDirectInvoice = (booking, isConsolidated = false) => {
     const targetBikeId = booking.bike_id?._id || booking.bike_id;
     const matchingBike = bikes?.find((bike) => bike._id === targetBikeId);
 
-    // Build invoice payload matching standard receipt component schema structures
+    let totalAmt = getBookingFinancials(booking).totalDue;
+    let startDate = booking.start_datetime;
+    let endDate = booking.end_datetime;
+    let deposit = booking.deposit_amount || 0;
+
+    if (isConsolidated) {
+      const parentId = booking.parent_booking_id?._id || booking.parent_booking_id;
+      const childId = booking.extension_booking_id?._id || booking.extension_booking_id;
+      const parent = parentId ? bookings?.find((b) => b._id === parentId) : null;
+      const child = childId ? bookings?.find((b) => b._id === childId) : null;
+
+      if (parent) {
+        startDate = parent.start_datetime;
+        totalAmt = (Number(parent.total_amount) || 0) + (Number(booking.total_amount) || 0);
+        deposit = parent.deposit_amount || 0;
+      } else if (child) {
+        endDate = child.end_datetime;
+        totalAmt = (Number(booking.total_amount) || 0) + (Number(child.total_amount) || 0);
+        deposit = booking.deposit_amount || 0;
+      }
+    }
+
     setGeneratedInvoice({
       bookingId: booking._id,
       customerName: booking.customer_name || booking.customers?.name || "Customer",
@@ -569,16 +594,16 @@ export default function Bookings() {
         model: (booking.vehicle_make_model || matchingBike?.model || matchingBike?.bike_name || "Bike").replace(/^undefined\s*/i, "").trim(),
         number_plate: matchingBike?.number_plate || booking.bikes?.number_plate || ""
       },
-      startDate: booking.start_datetime,
-      endDate: booking.end_datetime,
-      amount: getBookingFinancials(booking).totalDue,
-      deposit: booking.deposit_amount || 0,
+      startDate,
+      endDate,
+      amount: totalAmt,
+      deposit,
       paymentMethod: booking.payment_method || "cash",
       status: booking.status
     });
 
     setShowInvoice(true);
-    toast.success("Invoice view loaded successfully!");
+    toast.success(isConsolidated ? "Consolidated Trip Statement loaded!" : "Invoice view loaded successfully!");
   };
 
   // Background canvas processing effect for immediate receipt layout downloading
@@ -852,6 +877,30 @@ export default function Bookings() {
     setFetchingBillId(booking._id);
     setIsGeneratingBill(true);
     setDownloadingBooking(booking);
+  };
+
+  const handleTripBillClick = (booking) => {
+    const parentId = booking.parent_booking_id?._id || booking.parent_booking_id;
+    const childId = booking.extension_booking_id?._id || booking.extension_booking_id;
+    const parent = parentId ? bookings?.find((b) => b._id === parentId) : null;
+    const child = childId ? bookings?.find((b) => b._id === childId) : null;
+
+    let consolidated = { ...booking };
+    if (parent) {
+      consolidated = {
+        ...booking,
+        start_datetime: parent.start_datetime,
+        total_amount: (Number(parent.total_amount) || 0) + (Number(booking.total_amount) || 0),
+        deposit_amount: parent.deposit_amount || 0,
+      };
+    } else if (child) {
+      consolidated = {
+        ...booking,
+        end_datetime: child.end_datetime,
+        total_amount: (Number(booking.total_amount) || 0) + (Number(child.total_amount) || 0),
+      };
+    }
+    handleBillClick(consolidated);
   };
 
 
@@ -1674,9 +1723,13 @@ export default function Bookings() {
 
     const totalDeductions = penalty + challan + damage;
 
+    const effectiveDeposit = (booking.deposit_amount || 0) > 0
+      ? booking.deposit_amount
+      : (booking.deposit_held_in?.deposit_amount || booking.parent_booking_id?.deposit_amount || 0);
+
     const depositAfter = Math.max(
       0,
-      (booking.deposit_amount || 0) - totalDeductions,
+      effectiveDeposit - totalDeductions,
     );
 
     try {
@@ -2675,17 +2728,16 @@ export default function Bookings() {
 
       await extendBooking.mutateAsync({
         id: extendDialog._id,
-
         data: {
           new_end_datetime: newEnd.toISOString(),
-
           extra_amount: Number(extendData.extra_amount),
+          payment_status: extendData.payment_status || "pending",
+          payment_method: extendData.payment_method || "cash",
+          notes: extendData.notes || "",
         },
       });
     } catch (error) {
-      console.error(error);
-
-      toast.error("Extension failed");
+      console.error("Extend error:", error);
     }
   };
 
@@ -2700,15 +2752,24 @@ export default function Bookings() {
   // };
 
   const handleOpenExtend = (booking) => {
-    console.log("Booking:", booking);
-    console.log("booking.bike_id:", booking.bike_id);
-    console.log("booking.bikes:", booking.bikes);
+    // If booking is already extended to a child, route to the active child
+    if ((booking.has_extension || booking.status === "extended") && booking.extension_booking_id) {
+      const childId = booking.extension_booking_id?._id || booking.extension_booking_id;
+      const child = bookings?.find((b) => b._id === childId);
+      if (child && child.status === "active") {
+        toast.info("Targeting active extension booking");
+        booking = child;
+      }
+    }
 
     setExtendDialog(booking);
 
     setExtendData({
       new_end_datetime: toLocalISO(booking.end_datetime),
       extra_amount: "",
+      payment_status: "pending",
+      payment_method: "cash",
+      notes: "",
     });
   };
 
@@ -3587,17 +3648,28 @@ export default function Bookings() {
               {completionDialog &&
                 (() => {
                   const b = bookings?.find((x) => x._id === completionDialog);
-                  return b && (b.deposit_amount ?? 0) > 0 ? (
+                  if (!b) return null;
+                  const parentId = b.deposit_held_in?._id || b.deposit_held_in || b.parent_booking_id?._id || b.parent_booking_id;
+                  const effectiveDeposit = (b.deposit_amount ?? 0) > 0
+                    ? b.deposit_amount
+                    : (b.deposit_held_in?.deposit_amount ?? b.parent_booking_id?.deposit_amount ?? 0);
+                  const isCarriedOver = effectiveDeposit > 0 && (b.deposit_amount ?? 0) === 0;
+
+                  return effectiveDeposit > 0 ? (
                     <div className="p-3 rounded-lg bg-muted/50 border border-border text-sm">
                       <span className="text-muted-foreground">
-                        Deposit Collected:
+                        {isCarriedOver ? "Security Deposit to Refund:" : "Deposit Collected:"}
                       </span>{" "}
                       <span className="font-bold">
-                        ₹{b.deposit_amount?.toLocaleString()}
+                        ₹{effectiveDeposit.toLocaleString()}
                       </span>
+                      {isCarriedOver && parentId && (
+                        <p className="text-xs text-indigo-400 mt-0.5">
+                          (Carried over from Parent Booking #{String(parentId).slice(-6)})
+                        </p>
+                      )}
                       <p className="text-xs text-muted-foreground mt-1">
-                        Deductions (penalty + challan + damage) will be
-                        subtracted from deposit.
+                        Deductions (penalty + challan + damage) will be subtracted from this deposit.
                       </p>
                     </div>
                   ) : null;
@@ -4183,7 +4255,40 @@ export default function Bookings() {
                           {booking.status}
                         </Badge>
 
-                        {booking.is_extended && (
+                        {/* Child Extension Badge */}
+                        {booking.is_extension && (
+                          <Badge
+                            className="bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 text-[11px] gap-1 cursor-pointer hover:bg-indigo-500/25"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const pid = booking.parent_booking_id?._id || booking.parent_booking_id;
+                              if (pid) setDebouncedSearch(pid.slice(-6));
+                            }}
+                            title="Click to search parent booking"
+                          >
+                            <Repeat className="w-3 h-3" />
+                            <span>Ext of #{((booking.parent_booking_id?._id || booking.parent_booking_id) || "").slice(-6)}</span>
+                          </Badge>
+                        )}
+
+                        {/* Parent Extended Badge */}
+                        {(booking.has_extension || booking.status === "extended") && (
+                          <Badge
+                            className="bg-blue-500/15 text-blue-400 border border-blue-500/30 text-[11px] gap-1 cursor-pointer hover:bg-blue-500/25"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const cid = booking.extension_booking_id?._id || booking.extension_booking_id;
+                              if (cid) setDebouncedSearch(cid.slice(-6));
+                            }}
+                            title="Click to search extension booking"
+                          >
+                            <ArrowRight className="w-3 h-3" />
+                            <span>Ext to #{((booking.extension_booking_id?._id || booking.extension_booking_id) || "").slice(-6)}</span>
+                          </Badge>
+                        )}
+
+                        {/* Legacy extended badge */}
+                        {!booking.is_extension && !booking.has_extension && booking.is_extended && (
                           <Badge className="bg-blue-500 text-white">
                             Extended
                           </Badge>
@@ -4350,10 +4455,16 @@ export default function Bookings() {
                                     ✓ Fully Paid
                                   </p>
                                 )}
-                                {(booking.deposit_amount ?? 0) > 0 && (
-                                  <p className="text-xs text-muted-foreground mt-0.5">
-                                    Dep: ₹{booking.deposit_amount?.toLocaleString()}
+                                {booking.is_extension ? (
+                                  <p className="text-[11px] text-indigo-400 mt-0.5">
+                                    Dep: Carried over
                                   </p>
+                                ) : (
+                                  (booking.deposit_amount ?? 0) > 0 && (
+                                    <p className="text-xs text-muted-foreground mt-0.5">
+                                      Dep: ₹{booking.deposit_amount?.toLocaleString()}
+                                    </p>
+                                  )
                                 )}
                               </>
                             );
@@ -4405,7 +4516,7 @@ export default function Bookings() {
 
                             {(booking.status === "active" ||
                               booking.status === "confirmed" ||
-                              booking.status === "pending") && (
+                              booking.status === "pending") && !booking.has_extension && (
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -4414,6 +4525,21 @@ export default function Bookings() {
                               >
                                 <Clock className="w-3.5 h-3.5 text-blue-400" />
                                 <span>Extend</span>
+                              </Button>
+                            )}
+
+                            {(booking.status === "extended" || booking.has_extension) && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-medium border-indigo-500/40 text-indigo-400 bg-indigo-500/5 hover:bg-indigo-500/15 gap-1.5 cursor-pointer"
+                                onClick={() => {
+                                  const cid = booking.extension_booking_id?._id || booking.extension_booking_id;
+                                  if (cid) setDebouncedSearch(cid.slice(-6));
+                                }}
+                              >
+                                <ArrowRight className="w-3.5 h-3.5 text-indigo-400" />
+                                <span>View Ext</span>
                               </Button>
                             )}
 
@@ -4898,25 +5024,92 @@ export default function Bookings() {
                 }
               />
 
+              {/* Payment for Extension */}
+              <div className="space-y-2 pt-1">
+                <Label>Extension Payment Option</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setExtendData({ ...extendData, payment_status: "pending" })}
+                    className={`px-3 py-2 text-xs rounded-lg border font-medium transition-all text-left ${
+                      extendData.payment_status === "pending"
+                        ? "border-amber-500 bg-amber-500/10 text-amber-300"
+                        : "border-border bg-card/50 text-muted-foreground hover:bg-muted/40"
+                    }`}
+                  >
+                    <div className="font-semibold">Collect Later</div>
+                    <div className="text-[11px] opacity-80">Pending payment</div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setExtendData({ ...extendData, payment_status: "paid" })}
+                    className={`px-3 py-2 text-xs rounded-lg border font-medium transition-all text-left ${
+                      extendData.payment_status === "paid"
+                        ? "border-emerald-500 bg-emerald-500/10 text-emerald-300"
+                        : "border-border bg-card/50 text-muted-foreground hover:bg-muted/40"
+                    }`}
+                  >
+                    <div className="font-semibold">Paid Upfront</div>
+                    <div className="text-[11px] opacity-80">Collect immediately</div>
+                  </button>
+                </div>
+
+                {extendData.payment_status === "paid" && (
+                  <div className="pt-1.5">
+                    <Label className="text-xs">Payment Method</Label>
+                    <select
+                      value={extendData.payment_method}
+                      onChange={(e) => setExtendData({ ...extendData, payment_method: e.target.value })}
+                      className="w-full mt-1 px-3 py-1.5 text-xs rounded-md bg-background border border-border text-foreground"
+                    >
+                      <option value="cash">Cash</option>
+                      <option value="upi">UPI / GPay / PhonePe</option>
+                      <option value="online">Online Payment</option>
+                      <option value="card">Card</option>
+                      <option value="bank_transfer">Bank Transfer</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              {/* Optional Notes */}
+              <div className="space-y-1.5">
+                <Label className="text-xs">Notes (Optional)</Label>
+                <Input
+                  type="text"
+                  placeholder="e.g. Extended for 1 day as per customer request"
+                  value={extendData.notes}
+                  onChange={(e) => setExtendData({ ...extendData, notes: e.target.value })}
+                  className="text-xs h-8"
+                />
+              </div>
+
               {/* Live Calculation Preview */}
               {extendDialog && (
-                <div className="p-3 rounded-lg bg-slate-900/60 border border-slate-700/60 space-y-1.5 text-xs mt-2">
+                <div className="p-3 rounded-lg bg-slate-900/80 border border-slate-700/70 space-y-1.5 text-xs mt-2">
                   <div className="flex justify-between text-slate-400">
-                    <span>Current Total Due:</span>
+                    <span>Original Booking Total:</span>
                     <span className="font-semibold text-slate-200">
-                      ₹{getBookingFinancials(extendDialog).totalDue.toLocaleString()}
+                      ₹{Number(extendDialog.total_amount || 0).toLocaleString()}
                     </span>
                   </div>
                   <div className="flex justify-between text-slate-400">
-                    <span>+ Extra Extension Amount:</span>
+                    <span>Extension Booking Fee:</span>
                     <span className="font-semibold text-amber-400">
-                      ₹{Math.max(0, Number(extendData.extra_amount || 0)).toLocaleString()}
+                      +₹{Math.max(0, Number(extendData.extra_amount || 0)).toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-slate-400">
+                    <span>Security Deposit (Carried over):</span>
+                    <span className="text-slate-300">
+                      ₹{Number(extendDialog.deposit_amount || 0).toLocaleString()} (Held in Parent)
                     </span>
                   </div>
                   <div className="border-t border-slate-700/60 pt-1.5 flex justify-between text-sm font-bold">
-                    <span className="text-white">New Total Due:</span>
+                    <span className="text-white">Total Trip Value:</span>
                     <span className="text-emerald-400">
-                      ₹{(getBookingFinancials(extendDialog).totalDue + Math.max(0, Number(extendData.extra_amount || 0))).toLocaleString()}
+                      ₹{(Number(extendDialog.total_amount || 0) + Math.max(0, Number(extendData.extra_amount || 0))).toLocaleString()}
                     </span>
                   </div>
                 </div>

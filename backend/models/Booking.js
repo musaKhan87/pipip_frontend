@@ -31,7 +31,7 @@
 
 //     status: {
 //       type: String,
-//       enum: ["pending", "confirmed", "active", "completed", "cancelled"],
+//       enum: ["pending", "confirmed", "active", "completed", "cancelled", "extended"],
 //       default: "pending",
 //     },
 
@@ -316,7 +316,7 @@ const bookingSchema = new mongoose.Schema(
   // Status
   status: {
     type: String,
-    enum: ["pending", "confirmed", "active", "completed", "cancelled"],
+    enum: ["pending", "confirmed", "active", "completed", "cancelled", "extended"],
     default: "pending",
   },
 
@@ -343,6 +343,35 @@ cluster_id: {
       default: null,
     },
 
+  // Linked Extension (Parent-Child Model)
+  parent_booking_id: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Booking",
+    default: null,
+  },
+
+  is_extension: {
+    type: Boolean,
+    default: false,
+  },
+
+  has_extension: {
+    type: Boolean,
+    default: false,
+  },
+
+  extension_booking_id: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Booking",
+    default: null,
+  },
+
+  deposit_held_in: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Booking",
+    default: null,
+  },
+
 },
 { timestamps: true }
 );
@@ -356,5 +385,8 @@ bookingSchema.index({ payment_order_id: 1 });
 bookingSchema.index({ contact_number: 1 });
 bookingSchema.index({ customer_name: 1 });
 bookingSchema.index({ start_datetime: 1, end_datetime: 1 });
+bookingSchema.index({ parent_booking_id: 1 });
+bookingSchema.index({ is_extension: 1 });
+bookingSchema.index({ has_extension: 1 });
 
 module.exports = mongoose.model("Booking", bookingSchema);
