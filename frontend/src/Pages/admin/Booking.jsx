@@ -66,6 +66,7 @@ import {
   AlertCircle,
   Bike,
   Repeat,
+  ArrowRight,
 } from "lucide-react";
 import { Badge } from "../../components/ui/badge";
 
@@ -5033,8 +5034,8 @@ export default function Bookings() {
                     type="button"
                     onClick={() => setExtendData({ ...extendData, payment_status: "pending" })}
                     className={`px-3 py-2 text-xs rounded-lg border font-medium transition-all text-left ${extendData.payment_status === "pending"
-                        ? "border-amber-500 bg-amber-500/10 text-amber-300"
-                        : "border-border bg-card/50 text-muted-foreground hover:bg-muted/40"
+                      ? "border-amber-500 bg-amber-500/10 text-amber-300"
+                      : "border-border bg-card/50 text-muted-foreground hover:bg-muted/40"
                       }`}
                   >
                     <div className="font-semibold">Collect Later</div>
@@ -5045,8 +5046,8 @@ export default function Bookings() {
                     type="button"
                     onClick={() => setExtendData({ ...extendData, payment_status: "paid" })}
                     className={`px-3 py-2 text-xs rounded-lg border font-medium transition-all text-left ${extendData.payment_status === "paid"
-                        ? "border-emerald-500 bg-emerald-500/10 text-emerald-300"
-                        : "border-border bg-card/50 text-muted-foreground hover:bg-muted/40"
+                      ? "border-emerald-500 bg-emerald-500/10 text-emerald-300"
+                      : "border-border bg-card/50 text-muted-foreground hover:bg-muted/40"
                       }`}
                   >
                     <div className="font-semibold">Paid Upfront</div>
