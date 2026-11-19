@@ -710,8 +710,9 @@ export default function Dashboard() {
             gradient: "from-blue-500 to-blue-600",
           },
           {
-            title: "Revenue (Month)",
-            val: `₹${stats?.total_revenue?.toLocaleString()}`,
+            title: "Earned Revenue (Month)",
+            val: `₹${(stats?.total_revenue || 0).toLocaleString()}`,
+            subVal: stats?.cash_inflow !== undefined ? `Cash Inflow: ₹${stats.cash_inflow.toLocaleString()}` : null,
             icon: DollarSign,
             gradient: "from-green-500 to-green-600",
             hideForStaff: true,
@@ -746,6 +747,11 @@ export default function Dashboard() {
                     <div>
                       <p className="text-sm opacity-80">{item.title}</p>
                       <p className="text-3xl font-bold">{item.val || 0}</p>
+                      {item.subVal && (
+                        <p className="text-xs opacity-90 font-medium mt-1">
+                          {item.subVal}
+                        </p>
+                      )}
                     </div>
                     <item.icon className="w-10 h-10 opacity-30" />
                   </div>
@@ -989,9 +995,14 @@ export default function Dashboard() {
         {role !== "staff" && (
           <Card className="lg:col-span-2 bg-card border-border">
             <CardHeader>
-              <CardTitle className="text-foreground">
-                Revenue Trend (Last 14 Days)
-              </CardTitle>
+              <div>
+                <CardTitle className="text-foreground">
+                  Revenue Trend (Last 14 Days)
+                </CardTitle>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Pro-Rated Daily Earnings
+                </p>
+              </div>
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={200}>
@@ -1059,9 +1070,15 @@ export default function Dashboard() {
                   color: "text-yellow-500",
                 },
                 {
-                  label: "Revenue",
-                  val: `₹${todayStats?.total_revenue || 0}`,
-                  color: "text-green-600",
+                  label: "Earned Revenue",
+                  val: `₹${(todayStats?.total_revenue || 0).toLocaleString()}`,
+                  color: "text-emerald-500",
+                  hideForStaff: true,
+                },
+                {
+                  label: "Cash Inflow",
+                  val: `₹${(todayStats?.cash_inflow || 0).toLocaleString()}`,
+                  color: "text-blue-500",
                   hideForStaff: true,
                 },
                 // ].map((activity, idx) => (

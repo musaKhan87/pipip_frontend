@@ -388,5 +388,6 @@ bookingSchema.index({ start_datetime: 1, end_datetime: 1 });
 bookingSchema.index({ parent_booking_id: 1 });
 bookingSchema.index({ is_extension: 1 });
 bookingSchema.index({ has_extension: 1 });
+bookingSchema.index({ "payments.paid_at": 1 });
 
 module.exports = mongoose.model("Booking", bookingSchema);

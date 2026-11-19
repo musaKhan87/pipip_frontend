@@ -1,4 +1,8 @@
-const { NEW_FLOW_CUTOFF } = require("../utils/bookingFinancials");
+const {
+  NEW_FLOW_CUTOFF,
+  calculateProratedRevenue,
+  calculateCashInflow,
+} = require("../utils/bookingFinancials");
 const Booking = require("../models/Booking");
 const Bike = require("../models/Bike");
 const Cluster = require("../models/Cluster");
@@ -7,6 +11,7 @@ const User = require("../models/User");
 const mongoose = require("mongoose");
 const { getUserAreaIds, getAreaScope } = require("../middleware/auth");
 const {
+  format,
   startOfDay,
   endOfDay,
   startOfWeek,
@@ -19,24 +24,23 @@ const {
 exports.getBookingStats = async (req, res) => {
   try {
     const { period = "all", startDate, endDate } = req.query;
-    let query = {};
 
     // 1. Role Check: Reject Staff from accessing dashboard stats
     if (req.user && req.user.role === "staff") {
       return res.status(403).json({ message: "Access denied: Staff cannot access dashboard stats" });
     }
 
-    // 2. Date filtering logic
+    // 2. Date filtering boundaries
+    let start = null;
+    let end = null;
+
     if (startDate && endDate) {
-      const start = new Date(startDate);
+      start = new Date(startDate);
       start.setHours(0, 0, 0, 0);
 
-      const end = new Date(endDate);
+      end = new Date(endDate);
       end.setHours(23, 59, 59, 999);
-
-      query.start_datetime = { $gte: start, $lte: end };
     } else if (period !== "all") {
-      let start, end;
       const now = new Date();
       if (period === "today") {
         start = startOfDay(now);
@@ -48,10 +52,25 @@ exports.getBookingStats = async (req, res) => {
         start = startOfMonth(now);
         end = endOfMonth(now);
       }
-      query.start_datetime = { $gte: start, $lte: end };
     }
 
-    // 3. Unified Area Scope (Super Admin Selector & Manager/Staff Access Control)
+    // 3. Construct unified query filters
+    const conditions = [];
+
+    if (start && end) {
+      conditions.push({
+        $or: [
+          // Overlapping rentals (for pro-rated revenue and active on-road counts)
+          { start_datetime: { $lte: end }, end_datetime: { $gte: start } },
+          // Bookings created in period
+          { createdAt: { $gte: start, $lte: end } },
+          // Bookings with payment recorded in period
+          { "payments.paid_at": { $gte: start, $lte: end } }
+        ]
+      });
+    }
+
+    // 4. Unified Area Scope (Super Admin Selector & Manager/Staff Access Control)
     const scope = getAreaScope(req);
     let bikeFilter = {};
     let expenseFilter = {};
@@ -63,10 +82,12 @@ exports.getBookingStats = async (req, res) => {
       const areaClusters = await Cluster.find({ area_id: { $in: scope } }).select("_id").lean();
       const areaClusterIds = areaClusters.map((c) => c._id);
 
-      query.$or = [
-        { bike_id: { $in: areaBikeIds } },
-        { cluster_id: { $in: areaClusterIds } }
-      ];
+      conditions.push({
+        $or: [
+          { bike_id: { $in: areaBikeIds } },
+          { cluster_id: { $in: areaClusterIds } }
+        ]
+      });
 
       bikeFilter.area_id = { $in: scope };
 
@@ -84,8 +105,15 @@ exports.getBookingStats = async (req, res) => {
       ];
     }
 
+    let query = {};
+    if (conditions.length === 1) {
+      query = conditions[0];
+    } else if (conditions.length > 1) {
+      query.$and = conditions;
+    }
+
     const bookings = await Booking.find(query)
-      .select("status total_amount extended_amount createdAt bike_id cluster_id")
+      .select("status total_amount extended_amount is_extension has_extension deposit_amount payments paid_amount payment_status start_datetime end_datetime createdAt bike_id cluster_id")
       .lean();
 
     const totalBikesCount = await Bike.countDocuments(bikeFilter);
@@ -94,20 +122,58 @@ exports.getBookingStats = async (req, res) => {
     const expenses = await Expense.find(expenseFilter).select("expense_amount").lean();
     const totalExpensesAmount = expenses.reduce((sum, e) => sum + (e.expense_amount || 0), 0);
 
+    // 5. Pro-Rated Earned Revenue & Cash Inflow
+    const earnedRevenue = bookings.reduce((sum, b) => {
+      return sum + calculateProratedRevenue(b, start, end);
+    }, 0);
+
+    const cashInflow = bookings.reduce((sum, b) => {
+      return sum + calculateCashInflow(b, start, end);
+    }, 0);
+
+    // Active rentals actively on the road during the period
+    const activeBookingsCount = bookings.filter((b) => {
+      if (!["active", "confirmed", "extended"].includes(b.status)) return false;
+      if (!start || !end) return true;
+      const bStart = b.start_datetime ? new Date(b.start_datetime).getTime() : 0;
+      const bEnd = b.end_datetime ? new Date(b.end_datetime).getTime() : 0;
+      return bStart <= end.getTime() && bEnd >= start.getTime();
+    }).length;
+
+    // Bookings completed within the period
+    const completedBookingsCount = bookings.filter((b) => {
+      if (b.status !== "completed") return false;
+      if (!start || !end) return true;
+      const bEnd = b.end_datetime ? new Date(b.end_datetime).getTime() : 0;
+      return bEnd >= start.getTime() && bEnd <= end.getTime();
+    }).length;
+
+    const pendingBookingsCount = bookings.filter((b) => b.status === "pending").length;
+    const cancelledBookingsCount = bookings.filter((b) => b.status === "cancelled").length;
+
+    // Total bookings initiated or active in the period
+    const totalBookingsCount = bookings.filter((b) => {
+      if (!start || !end) return true;
+      const bStart = b.start_datetime ? new Date(b.start_datetime).getTime() : 0;
+      const bEnd = b.end_datetime ? new Date(b.end_datetime).getTime() : 0;
+      const cTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return (bStart >= start.getTime() && bStart <= end.getTime()) ||
+             (bEnd >= start.getTime() && bEnd <= end.getTime()) ||
+             (cTime >= start.getTime() && cTime <= end.getTime());
+    }).length;
+
+    const roundedRevenue = Math.round(earnedRevenue);
+    const roundedInflow = Math.round(cashInflow);
+
     const stats = {
-      total_bookings: bookings.length,
-      pending_bookings: bookings.filter((b) => b.status === "pending").length,
-      active_bookings: bookings.filter((b) =>
-        ["active", "confirmed"].includes(b.status),
-      ).length,
-      completed_bookings: bookings.filter((b) => b.status === "completed").length,
-      cancelled_bookings: bookings.filter((b) => b.status === "cancelled").length,
-      total_revenue: bookings
-        .filter((b) => b.status === "completed")
-        .reduce((sum, b) => {
-          const isNew = b.createdAt && new Date(b.createdAt) >= NEW_FLOW_CUTOFF;
-          return sum + (b.total_amount || 0) + (isNew ? (b.extended_amount || 0) : 0);
-        }, 0),
+      total_bookings: totalBookingsCount,
+      pending_bookings: pendingBookingsCount,
+      active_bookings: activeBookingsCount,
+      completed_bookings: completedBookingsCount,
+      cancelled_bookings: cancelledBookingsCount,
+      total_revenue: roundedRevenue, // Preserved for backwards compatibility with existing UI
+      earned_revenue: roundedRevenue,
+      cash_inflow: roundedInflow,
       total_bikes: totalBikesCount,
       available_bikes: availableBikesCount,
       total_expenses: totalExpensesAmount,
@@ -120,123 +186,99 @@ exports.getBookingStats = async (req, res) => {
 };
 
 // 2. Revenue per Bike (Top Performers)
-// exports.getBikeRevenueReport = async (req, res) => {
-//   try {
-//     const { fromDate, toDate } = req.query;
-//     let matchQuery = { status: "completed" };
-
-//     if (fromDate || toDate) {
-//       matchQuery.start_datetime = {};
-//       if (fromDate) matchQuery.start_datetime.$gte = new Date(fromDate);
-//       if (toDate) matchQuery.start_datetime.$lte = new Date(toDate);
-//     }
-
-//     const report = await Booking.aggregate([
-//       { $match: matchQuery },
-//       {
-//         $lookup: {
-//           from: "bikes", // Name of your bikes collection
-//           localField: "bike_id",
-//           foreignField: "_id",
-//           as: "bike_info",
-//         },
-//       },
-//       { $unwind: "$bike_info" },
-//       {
-//         $group: {
-//           _id: "$bike_id",
-//           model: { $first: "$bike_info.model" },
-//           number_plate: { $first: "$bike_info.number_plate" },
-//           bike_owner: { $first: "$bike_info.bike_owner" },
-//           total_bookings: { $sum: 1 },
-//           total_revenue: { $sum: "$total_amount" },
-//           // Calculating hours: (End - Start) / ms_per_hour
-//           total_hours: {
-//             $sum: {
-//               $divide: [
-//                 { $subtract: ["$end_datetime", "$start_datetime"] },
-//                 3600000,
-//               ],
-//             },
-//           },
-//         },
-//       },
-//       { $sort: { total_revenue: -1 } },
-//     ]);
-
-//     res.json(report);
-//   } catch (error) {
-//     res.status(500).json({ error: error.message });
-//   }
-// };
-
 exports.getBikeRevenueReport = async (req, res) => {
   try {
     const { fromDate, toDate } = req.query;
-    let matchQuery = { status: "completed" };
 
-    if (fromDate || toDate) {
-      matchQuery.start_datetime = {};
-      
-      if (fromDate) {
-        const start = new Date(fromDate);
-        start.setHours(0, 0, 0, 0);
-        matchQuery.start_datetime.$gte = start;
-      }
-      
-      if (toDate) {
-        const end = new Date(toDate);
-        end.setHours(23, 59, 59, 999);
-        matchQuery.start_datetime.$lte = end;
-      }
+    let periodStart = null;
+    let periodEnd = null;
+
+    if (fromDate) {
+      periodStart = new Date(fromDate);
+      periodStart.setHours(0, 0, 0, 0);
+    }
+    if (toDate) {
+      periodEnd = new Date(toDate);
+      periodEnd.setHours(23, 59, 59, 999);
+    }
+
+    const conditions = [
+      { status: { $in: ["confirmed", "active", "completed", "extended"] } }
+    ];
+
+    if (periodStart && periodEnd) {
+      conditions.push({
+        start_datetime: { $lte: periodEnd },
+        end_datetime: { $gte: periodStart }
+      });
+    } else if (periodStart) {
+      conditions.push({ end_datetime: { $gte: periodStart } });
+    } else if (periodEnd) {
+      conditions.push({ start_datetime: { $lte: periodEnd } });
     }
 
     const scope = getAreaScope(req);
     if (scope && scope.length > 0) {
       const areaBikes = await Bike.find({ area_id: { $in: scope } }).select("_id").lean();
       const areaBikeIds = areaBikes.map((b) => b._id);
-      matchQuery.bike_id = { $in: areaBikeIds };
+      conditions.push({ bike_id: { $in: areaBikeIds } });
     }
 
-    const report = await Booking.aggregate([
-      { $match: matchQuery },
-      {
-        $lookup: {
-          from: "bikes",
-          localField: "bike_id",
-          foreignField: "_id",
-          as: "bike_info",
-        },
-      },
-      { $unwind: "$bike_info" },
-      {
-        $group: {
-          _id: "$bike_id",
-          model: { $first: "$bike_info.model" },
-          number_plate: { $first: "$bike_info.number_plate" },
-          bike_owner: { $first: "$bike_info.bike_owner" },
-          total_bookings: { $sum: 1 },
-          total_revenue: {
-            $sum: {
-              $cond: [
-                { $gte: ["$createdAt", NEW_FLOW_CUTOFF] },
-                { $add: [{ $ifNull: ["$total_amount", 0] }, { $ifNull: ["$extended_amount", 0] }] },
-                { $ifNull: ["$total_amount", 0] }
-              ]
-            }
-          },
-          total_hours: {
-            $sum: {
-              $divide: [
-                { $subtract: ["$end_datetime", "$start_datetime"] },
-                3600000,
-              ],
-            },
-          },
-        },
-      },
-      { $sort: { total_revenue: -1 } },
-    ]);
+    const matchQuery = conditions.length === 1 ? conditions[0] : { $and: conditions };
+
+    const bookings = await Booking.find(matchQuery)
+      .populate("bike_id", "model number_plate bike_owner")
+      .select("bike_id status total_amount extended_amount is_extension has_extension start_datetime end_datetime createdAt")
+      .lean();
+
+    const bikeStatsMap = new Map();
+
+    for (const b of bookings) {
+      if (!b.bike_id) continue;
+      const bikeObj = b.bike_id;
+      const bikeIdStr = (bikeObj._id || bikeObj).toString();
+
+      if (!bikeStatsMap.has(bikeIdStr)) {
+        bikeStatsMap.set(bikeIdStr, {
+          _id: bikeObj._id || bikeObj,
+          model: bikeObj.model || "Unknown",
+          number_plate: bikeObj.number_plate || "N/A",
+          bike_owner: bikeObj.bike_owner || "",
+          total_bookings: 0,
+          total_revenue: 0,
+          total_hours: 0,
+        });
+      }
+
+      const stat = bikeStatsMap.get(bikeIdStr);
+      const rev = calculateProratedRevenue(b, periodStart, periodEnd);
+
+      const bStart = b.start_datetime ? new Date(b.start_datetime).getTime() : NaN;
+      const bEnd = b.end_datetime ? new Date(b.end_datetime).getTime() : NaN;
+      let oHours = 0;
+
+      if (!isNaN(bStart) && !isNaN(bEnd) && bEnd > bStart) {
+        const pStart = periodStart ? periodStart.getTime() : bStart;
+        const pEnd = periodEnd ? periodEnd.getTime() : bEnd;
+        const oStart = Math.max(bStart, pStart);
+        const oEnd = Math.min(bEnd, pEnd);
+        if (oEnd > oStart) {
+          oHours = (oEnd - oStart) / 3600000;
+        }
+      }
+
+      stat.total_bookings += 1;
+      stat.total_revenue += rev;
+      stat.total_hours += oHours;
+    }
+
+    const report = Array.from(bikeStatsMap.values())
+      .map((stat) => ({
+        ...stat,
+        total_revenue: Math.round(stat.total_revenue),
+        total_hours: Number(stat.total_hours.toFixed(1)),
+      }))
+      .sort((a, b) => b.total_revenue - a.total_revenue);
 
     res.json(report);
   } catch (error) {
@@ -271,50 +313,80 @@ exports.getIdleBikesReport = async (req, res) => {
 // 4. Daily Revenue Trend (for Recharts)
 exports.getDailyRevenueReport = async (req, res) => {
   try {
-    const days = parseInt(req.query.days) || 30;
-    const fromDate = subDays(new Date(), days);
+    const parsedDays = parseInt(req.query.days, 10);
+    const days = Number.isInteger(parsedDays) && parsedDays > 0 ? Math.min(parsedDays, 365) : 30;
+    const now = new Date();
 
-    const matchQuery = {
-      createdAt: { $gte: fromDate },
-      status: "completed",
-    };
+    const dayBuckets = [];
+    for (let i = days - 1; i >= 0; i--) {
+      const d = subDays(now, i);
+      dayBuckets.push({
+        dateStr: format(d, "yyyy-MM-dd"),
+        dayStart: startOfDay(d),
+        dayEnd: endOfDay(d),
+      });
+    }
+
+    const overallStart = dayBuckets[0].dayStart;
+    const overallEnd = dayBuckets[dayBuckets.length - 1].dayEnd;
+
+    const conditions = [
+      { status: { $in: ["confirmed", "active", "completed", "extended"] } },
+      { start_datetime: { $lte: overallEnd } },
+      { end_datetime: { $gte: overallStart } }
+    ];
 
     const scope = getAreaScope(req);
     if (scope && scope.length > 0) {
       const areaBikes = await Bike.find({ area_id: { $in: scope } }).select("_id").lean();
       const areaBikeIds = areaBikes.map((b) => b._id);
-      matchQuery.bike_id = { $in: areaBikeIds };
+
+      const areaClusters = await Cluster.find({ area_id: { $in: scope } }).select("_id").lean();
+      const areaClusterIds = areaClusters.map((c) => c._id);
+
+      conditions.push({
+        $or: [
+          { bike_id: { $in: areaBikeIds } },
+          { cluster_id: { $in: areaClusterIds } }
+        ]
+      });
     }
 
-    const report = await Booking.aggregate([
-      {
-        $match: matchQuery,
-      },
-      {
-        $group: {
-          _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
-          bookings_count: { $sum: 1 },
-          revenue: {
-            $sum: {
-              $cond: [
-                { $gte: ["$createdAt", NEW_FLOW_CUTOFF] },
-                { $add: [{ $ifNull: ["$total_amount", 0] }, { $ifNull: ["$extended_amount", 0] }] },
-                { $ifNull: ["$total_amount", 0] }
-              ]
-            }
-          },
-        },
-      },
-      { $sort: { _id: 1 } },
-      {
-        $project: {
-          _id: 0,
-          date: "$_id",
-          bookings_count: 1,
-          revenue: 1,
-        },
-      },
-    ]);
+    const matchQuery = { $and: conditions };
+
+    const overlappingBookings = await Booking.find(matchQuery)
+      .select("status total_amount extended_amount is_extension has_extension start_datetime end_datetime createdAt")
+      .lean();
+
+    const parsedBookings = overlappingBookings.map((b) => ({
+      booking: b,
+      startMs: b.start_datetime ? new Date(b.start_datetime).getTime() : 0,
+      endMs: b.end_datetime ? new Date(b.end_datetime).getTime() : 0,
+    }));
+
+    const report = dayBuckets.map((bucket) => {
+      let dayRevenue = 0;
+      let activeCount = 0;
+      const bucketStartMs = bucket.dayStart.getTime();
+      const bucketEndMs = bucket.dayEnd.getTime();
+
+      for (const item of parsedBookings) {
+        const isOverlapping = item.startMs <= bucketEndMs && item.endMs >= bucketStartMs;
+        if (isOverlapping) {
+          activeCount += 1;
+        }
+        const rev = calculateProratedRevenue(item.booking, bucket.dayStart, bucket.dayEnd);
+        if (rev > 0) {
+          dayRevenue += rev;
+        }
+      }
+
+      return {
+        date: bucket.dateStr,
+        revenue: Math.round(dayRevenue),
+        bookings_count: activeCount,
+      };
+    });
 
     res.json(report);
   } catch (error) {
