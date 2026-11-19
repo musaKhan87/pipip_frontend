@@ -1086,9 +1086,8 @@ export default function Reports() {
             color: "bg-blue-500/10 text-blue-500",
           },
           {
-            label: "Earned Revenue",
+            label: "Revenue",
             value: `₹${(stats?.total_revenue ?? 0).toLocaleString()}`,
-            sub: stats?.cash_inflow !== undefined ? `Cash Inflow: ₹${stats.cash_inflow.toLocaleString()}` : null,
             icon: DollarSign,
             color: "bg-green-500/10 text-green-500",
           },
@@ -1121,11 +1120,6 @@ export default function Reports() {
                   <p className="text-xl sm:text-3xl font-bold text-foreground mt-0.5 truncate">
                     {card.value}
                   </p>
-                  {card.sub && (
-                    <p className="text-[11px] text-muted-foreground mt-1 font-medium truncate">
-                      {card.sub}
-                    </p>
-                  )}
                 </div>
                 <div
                   className={`p-2 sm:p-3 rounded-full flex-shrink-0 ${card.color}`}
