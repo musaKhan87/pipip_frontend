@@ -91,12 +91,12 @@ const FeaturedBikes = () => {
 
   return (
     <section id="featured-rides" className="py-16 md:py-24 bg-gradient-to-b from-[#F8FAFC] via-[#F1F5F9]/60 to-[#F8FAFC] relative overflow-hidden [overflow-anchor:none]">
-      {/* Dynamic Background Aurora Glows */}
-      <div className="absolute top-1/3 -left-32 w-96 h-96 bg-blue-500/10 rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-10 -right-32 w-[450px] h-[450px] bg-amber-500/10 rounded-full blur-[140px] pointer-events-none" />
+      {/* Dynamic Background Aurora Glows (GPU Accelerated) */}
+      <div className="absolute top-1/3 -left-32 w-96 h-96 bg-blue-500/10 rounded-full blur-[80px] transform-gpu pointer-events-none" />
+      <div className="absolute bottom-10 -right-32 w-[450px] h-[450px] bg-amber-500/10 rounded-full blur-[90px] transform-gpu pointer-events-none" />
 
       <div className="container mx-auto px-4 lg:px-8 relative z-10">
-        
+
         {/* Section Header & View Controls */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-10 gap-6">
           <div>
@@ -118,11 +118,10 @@ const FeaturedBikes = () => {
               <button
                 type="button"
                 onClick={() => handleSetViewMode("marquee")}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                  viewMode === "marquee"
-                    ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs font-black"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${viewMode === "marquee"
+                  ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs font-black"
+                  : "text-slate-600 hover:text-slate-900"
+                  }`}
                 title="Continuous Right to Left Animation"
               >
                 <span className={`w-2 h-2 rounded-full ${viewMode === "marquee" ? "bg-white" : "bg-blue-600"} animate-pulse`} />
@@ -132,11 +131,10 @@ const FeaturedBikes = () => {
               <button
                 type="button"
                 onClick={() => handleSetViewMode("grid")}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                  viewMode === "grid"
-                    ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs font-black"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${viewMode === "grid"
+                  ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs font-black"
+                  : "text-slate-600 hover:text-slate-900"
+                  }`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
                 <span>Grid View</span>
@@ -163,11 +161,10 @@ const FeaturedBikes = () => {
                 key={cat.id}
                 type="button"
                 onClick={() => setActiveCategory(cat.id)}
-                className={`px-4 py-2.5 rounded-2xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer active:scale-95 flex items-center gap-1.5 ${
-                  activeCategory === cat.id
-                    ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/25 font-black"
-                    : "bg-white border border-slate-200/80 text-slate-700 hover:border-blue-300 hover:bg-slate-50"
-                }`}
+                className={`px-4 py-2.5 rounded-2xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer active:scale-95 flex items-center gap-1.5 ${activeCategory === cat.id
+                  ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/25 font-black"
+                  : "bg-white border border-slate-200/80 text-slate-700 hover:border-blue-300 hover:bg-slate-50"
+                  }`}
               >
                 <span>{cat.icon}</span>
                 <span>{cat.label}</span>
@@ -203,9 +200,8 @@ const FeaturedBikes = () => {
 
             {/* RTL Marquee Track */}
             <div
-              className={`animate-marquee-rtl flex gap-6 py-2 ${
-                isPaused ? "[animation-play-state:paused]" : ""
-              }`}
+              className={`animate-marquee-rtl flex gap-6 py-2 ${isPaused ? "[animation-play-state:paused]" : ""
+                }`}
             >
               {/* Duplicate array 2x to ensure infinite seamless gliding from Right to Left */}
               {[...featuredBikes, ...featuredBikes].map((bike, idx) => (
@@ -225,7 +221,8 @@ const FeaturedBikes = () => {
           <motion.div
             variants={containerVariants}
             initial="hidden"
-            animate="visible"
+            whileInView="visible"
+            viewport={{ once: true, margin: "100px" }}
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
           >
             {featuredBikes.map((bike) => (
@@ -365,7 +362,7 @@ function BikeCard({ bike, onBook }) {
       {/* 🎨 VEHICLE SHOWCASE STAGE WITH TIER-SPECIFIC ANIMATIONS   */}
       {/* ========================================================= */}
       <div className={`relative h-56 bg-gradient-to-b ${profile.stageGradient} overflow-hidden border-b border-slate-100 flex items-center justify-center p-4`}>
-        
+
         {/* Tier 1 (Cruiser): Shimmering Gold Orbit + Amber Light Sheen Sweep */}
         {profile.type === "cruiser" && (
           <>
@@ -442,11 +439,11 @@ function BikeCard({ bike, onBook }) {
             animate={
               isHovered
                 ? {
-                    x: profile.hoverAnimation.x,
-                    y: profile.hoverAnimation.y,
-                    scale: profile.hoverAnimation.scale,
-                    rotate: profile.hoverAnimation.rotate,
-                  }
+                  x: profile.hoverAnimation.x,
+                  y: profile.hoverAnimation.y,
+                  scale: profile.hoverAnimation.scale,
+                  rotate: profile.hoverAnimation.rotate,
+                }
                 : { x: 0, y: 0, scale: 1, rotate: 0 }
             }
             transition={{ type: "spring", stiffness: 350, damping: 25 }}

@@ -222,13 +222,12 @@ const Index = () => {
                     >
                       {/* Station Disc */}
                       <div
-                        className={`w-12 sm:w-14 h-12 sm:h-14 rounded-2xl flex items-center justify-center transition-all duration-300 shadow-md ${
-                          isActive
-                            ? `bg-gradient-to-br ${step.color} text-white ring-4 ring-blue-500/20 scale-110 shadow-lg`
-                            : isDone
+                        className={`w-12 sm:w-14 h-12 sm:h-14 rounded-2xl flex items-center justify-center transition-all duration-300 shadow-md ${isActive
+                          ? `bg-gradient-to-br ${step.color} text-white ring-4 ring-blue-500/20 scale-110 shadow-lg`
+                          : isDone
                             ? "bg-slate-900 text-emerald-400"
                             : "bg-white text-slate-400 border-2 border-slate-200 hover:border-slate-300"
-                        }`}
+                          }`}
                       >
                         {isDone ? (
                           <Check className="w-5 h-5 stroke-[3]" />
@@ -240,11 +239,10 @@ const Index = () => {
                       {/* Station Label */}
                       <div className="mt-2.5 text-center">
                         <span
-                          className={`text-xs font-black tracking-tight block ${
-                            isActive
-                              ? "text-blue-700 font-extrabold"
-                              : "text-slate-600 group-hover:text-slate-900"
-                          }`}
+                          className={`text-xs font-black tracking-tight block ${isActive
+                            ? "text-blue-700 font-extrabold"
+                            : "text-slate-600 group-hover:text-slate-900"
+                            }`}
                         >
                           {step.label}
                         </span>
@@ -269,9 +267,9 @@ const Index = () => {
                   transition={{ duration: 0.25 }}
                   className="bg-white/95 backdrop-blur-xl border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-xl shadow-slate-900/5 relative overflow-hidden"
                 >
-                  {/* Subtle Accent Glow */}
+                  {/* Subtle Accent Glow (GPU Layer) */}
                   <div
-                    className="absolute -top-20 -right-20 w-60 h-60 rounded-full blur-3xl pointer-events-none opacity-50"
+                    className="absolute -top-20 -right-20 w-60 h-60 rounded-full blur-2xl transform-gpu pointer-events-none opacity-50"
                     style={{ background: stepsData[activeStep].glowColor }}
                   />
 
@@ -442,18 +440,18 @@ const Index = () => {
             transition={{ duration: 0.5, ease: "easeOut" }}
             className="relative rounded-2xl sm:rounded-3xl p-[1.5px] overflow-hidden group shadow-[0_12px_40px_-10px_rgba(245,158,11,0.22)]"
           >
-            {/* Animated Rotating Conic Gradient Border */}
+            {/* Animated Rotating Conic Gradient Border (GPU Compositor Layer) */}
             <motion.div
               animate={{ rotate: 360 }}
-              transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
-              className="absolute -inset-[150%] bg-[conic-gradient(from_0deg,#f59e0b,#fbbf24,#3b82f6,#10b981,#f59e0b)] opacity-70 group-hover:opacity-100 transition-opacity"
+              transition={{ duration: 12, repeat: Infinity, ease: "linear" }}
+              className="absolute -inset-[150%] bg-[conic-gradient(from_0deg,#f59e0b,#fbbf24,#3b82f6,#10b981,#f59e0b)] opacity-70 group-hover:opacity-100 transition-opacity transform-gpu will-change-transform"
             />
 
             {/* Inner Glassmorphic Luxury Body */}
             <div className="relative bg-gradient-to-r from-slate-950 via-[#0A1020] to-slate-950 rounded-2xl sm:rounded-3xl px-4 py-4 sm:px-7 sm:py-5 backdrop-blur-xl">
-              {/* Ambient Glowing Halo */}
-              <div className="absolute -top-12 -right-12 w-48 h-48 bg-amber-500/15 rounded-full blur-3xl pointer-events-none" />
-              <div className="absolute -bottom-12 -left-12 w-48 h-48 bg-blue-500/15 rounded-full blur-3xl pointer-events-none" />
+              {/* Ambient Glowing Halo (GPU Layer) */}
+              <div className="absolute -top-12 -right-12 w-48 h-48 bg-amber-500/15 rounded-full blur-2xl transform-gpu pointer-events-none" />
+              <div className="absolute -bottom-12 -left-12 w-48 h-48 bg-blue-500/15 rounded-full blur-2xl transform-gpu pointer-events-none" />
 
               <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-4">
                 {/* Left: Animated 3D Floating Token & Headline */}

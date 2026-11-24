@@ -181,17 +181,6 @@ const Hero = () => {
   const selectedAreaName =
     areas.find((a) => a._id === selectedArea)?.name || "Select Pickup Hub";
 
-  useEffect(() => {
-    const getServer = async () => {
-      try {
-        await axios.get(`${API_BASE_URL}/rentals`);
-      } catch (err) {
-        console.error("Server ping failed", err);
-      }
-    };
-    getServer();
-  }, []);
-
   const scrollToFeatured = () => {
     const el = document.getElementById("featured-rides");
     if (el) {
