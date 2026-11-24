@@ -176,47 +176,30 @@ const Header = () => {
       className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.05)]"
     >
       <div className="container mx-auto px-4 lg:px-8 h-16 flex items-center justify-between">
-        {/* Brand Logo & Operational Beacon */}
+        {/* Brand Logo */}
         <div className="flex items-center gap-3">
           <button
             onClick={() => handleNavigation({ id: "home", type: "section" })}
-            className="flex items-center gap-2.5 cursor-pointer group text-left"
+            className="flex items-center gap-3 cursor-pointer group text-left"
             aria-label="Pipip Home"
           >
-            <div className="relative">
-              <img
-                src="/logo.jpeg"
-                alt="Pipip Logo"
-                width="40"
-                height="40"
-                decoding="async"
-                className="h-10 w-10 object-cover rounded-xl border border-slate-200/90 shadow-2xs group-hover:scale-105 transition-transform"
-              />
-              <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-500 border-2 border-white rounded-full"></span>
-            </div>
+            <img
+              src="/logo.jpeg"
+              alt="Pipip Logo"
+              width="48"
+              height="48"
+              decoding="async"
+              className="h-11 w-11 sm:h-12 sm:w-12 object-cover rounded-xl border border-slate-200/90 shadow-2xs group-hover:scale-105 transition-transform"
+            />
             <div className="flex flex-col">
-              <div className="flex items-center gap-1.5">
-                <span className="font-extrabold text-lg text-slate-900 tracking-tight leading-none">
-                  Pipip
-                </span>
-                <span className="text-[10px] font-black text-blue-700 bg-blue-50/90 border border-blue-200/80 px-1.5 py-0.2 rounded-md leading-tight">
-                  PRO
-                </span>
-              </div>
-              <span className="text-[10px] text-slate-500 font-medium tracking-tight leading-tight mt-0.5">
+              <span className="font-extrabold text-xl sm:text-2xl text-slate-900 tracking-tight leading-none">
+                Pipip
+              </span>
+              <span className="text-[11px] text-slate-500 font-medium tracking-tight leading-tight mt-1">
                 Self-Drive Rentals
               </span>
             </div>
           </button>
-
-          {/* City Live Badge */}
-          <div className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 bg-slate-100/90 border border-slate-200/70 px-2.5 py-1 rounded-full shadow-2xs">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-            <span>Live Fleet Active</span>
-          </div>
         </div>
 
         {/* Desktop Navigation */}
