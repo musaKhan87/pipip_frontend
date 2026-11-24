@@ -558,7 +558,7 @@ const Index = () => {
         </section>
 
         {/* Featured Rides Section */}
-        <div>
+        <div className="content-auto">
           <FeaturedBikes />
         </div>
 

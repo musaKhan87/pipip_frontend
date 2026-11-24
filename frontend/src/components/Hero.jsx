@@ -52,7 +52,22 @@ const SeamlessHeroVideo = () => {
     video.addEventListener("loadedmetadata", playVideo);
     playVideo();
 
+    // 🚀 GPU/Battery Optimization: Automatically pause video when scrolled off-screen
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          playVideo();
+        } else {
+          video.pause();
+        }
+      },
+      { threshold: 0.1 }
+    );
+
+    observer.observe(video);
+
     return () => {
+      observer.disconnect();
       video.removeEventListener("canplay", playVideo);
       video.removeEventListener("loadedmetadata", playVideo);
     };
@@ -67,9 +82,9 @@ const SeamlessHeroVideo = () => {
         loop
         playsInline
         webkit-playsinline="true"
-        preload="none"
+        preload="metadata"
         poster="/hero-bg.jpg"
-        className="absolute inset-0 w-full h-full object-cover object-[center_62%] md:object-center"
+        className="absolute inset-0 w-full h-full object-cover object-[center_62%] md:object-center transform-gpu will-change-transform"
       >
         <source src="/hero-motorcycle.mp4" type="video/mp4" />
       </video>
@@ -199,12 +214,12 @@ const Hero = () => {
   // Reusable interactive booking card (rendered on the right on desktop, docked right below video on mobile)
   const renderBookingCard = (cardId, isMobile = false) => (
     <div className="relative">
-      {/* Ambient Glowing Halo Behind Widget */}
-      <div className="absolute -inset-2 bg-gradient-to-r from-blue-600/20 via-indigo-600/15 to-amber-500/20 rounded-[2.5rem] blur-2xl pointer-events-none" />
+      {/* Ambient Glowing Halo Behind Widget (GPU Layer) */}
+      <div className="absolute -inset-2 bg-gradient-to-r from-blue-600/20 via-indigo-600/15 to-amber-500/20 rounded-[2.5rem] blur-xl transform-gpu will-change-transform pointer-events-none" />
 
       <div
         id={cardId}
-        className={`relative bg-white/95 backdrop-blur-2xl border border-white/80 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.35)] rounded-[32px] ${isMobile ? "p-5 sm:p-6" : "p-6 sm:p-8"
+        className={`relative bg-white/95 backdrop-blur-md border border-white/80 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.25)] rounded-[32px] ${isMobile ? "p-5 sm:p-6" : "p-6 sm:p-8"
           } text-slate-900 overflow-visible`}
       >
         {/* Decorative Accent Sunbeam Rays on top right (matching mockup) */}

@@ -344,14 +344,15 @@ function BikeCard({ bike, onBook }) {
   const [isHovered, setIsHovered] = useState(false);
 
   return (
-    <motion.div
-      whileHover={{ y: -8 }}
-      transition={{ duration: 0.35, ease: "easeOut" }}
+    <div
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onClick={() => onBook(bike._id)}
-      className="group relative bg-white border border-slate-200/90 rounded-[2rem] overflow-hidden hover:border-slate-300 hover:shadow-[0_22px_50px_-12px_rgba(15,23,42,0.18)] shadow-[0_4px_20px_-4px_rgba(15,23,42,0.06)] transition-all duration-300 cursor-pointer flex flex-col justify-between"
+      className="group relative bg-white border border-slate-200/90 rounded-[2rem] overflow-hidden hover:border-slate-300 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.06)] transform-gpu transition-transform duration-300 ease-out hover:-translate-y-2 cursor-pointer flex flex-col justify-between"
     >
+      {/* Zero-Cost Pre-rendered GPU Accelerated Shadow on Hover */}
+      <div className="absolute inset-0 rounded-[2rem] shadow-[0_22px_50px_-12px_rgba(15,23,42,0.18)] opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none z-10" />
+
       {/* Dynamic Colored Glowing Border Hue on Hover */}
       <div
         className="absolute inset-0 rounded-[2rem] pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-500 z-30"
@@ -449,7 +450,7 @@ function BikeCard({ bike, onBook }) {
                 : { x: 0, y: 0, scale: 1, rotate: 0 }
             }
             transition={{ type: "spring", stiffness: 350, damping: 25 }}
-            className="relative z-10 w-full h-full object-contain drop-shadow-[0_12px_14px_rgba(0,0,0,0.12)] group-hover:drop-shadow-[0_18px_22px_rgba(15,23,42,0.24)]"
+            className="relative z-10 w-full h-full object-contain drop-shadow-[0_14px_16px_rgba(0,0,0,0.14)] transform-gpu will-change-transform"
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center relative z-10">
@@ -576,7 +577,7 @@ function BikeCard({ bike, onBook }) {
           </Button>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
