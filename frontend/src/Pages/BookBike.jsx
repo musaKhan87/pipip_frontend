@@ -281,6 +281,8 @@ export default function BookBike() {
   const [activePolicy, setActivePolicy] = useState(null);
 
   const SECURITY_DEPOSIT = 2000;
+  // ⚠️ TEMPORARY TESTING OVERRIDE: Set to 1 for live Cashfree testing (revert back to 200 after testing)
+  const TOKEN_AMOUNT = 1;
 
   const tripHours = useMemo(() => {
     if (!startDate || !endDate) return 0;
@@ -556,13 +558,12 @@ export default function BookBike() {
     setIsSubmitting(true);
 
     try {
-      // 1. Create Cashfree Order for ₹200 Token
+      // 1. Create Cashfree Order for Token Amount
       const res = await fetch(`${API_BASE_URL}/payment/create-order`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          // amount: 200,
-          amount: 1,
+          amount: TOKEN_AMOUNT,
           customerName: customerData.name,
           customerEmail: customerData.email || "customer@pipip.com",
           customerPhone: customerData.phone,
@@ -617,7 +618,7 @@ export default function BookBike() {
 
         const customer = await createCustomer.mutateAsync(formData);
 
-        const tokenPaid = 200;
+        const tokenPaid = TOKEN_AMOUNT;
         const totalRental = calculatePrice(false);
         const isPaidInFull = tokenPaid >= totalRental;
 
@@ -904,14 +905,14 @@ export default function BookBike() {
                     <span className="text-[10px] uppercase font-black tracking-wider text-emerald-700 block">
                       Token Paid Online
                     </span>
-                    <span className="text-sm font-black text-emerald-600">₹200</span>
+                    <span className="text-sm font-black text-emerald-600">₹{TOKEN_AMOUNT}</span>
                   </div>
                   <div className="text-right">
                     <span className="text-[10px] uppercase font-black tracking-wider text-slate-400 block">
                       Due at Pickup
                     </span>
                     <span className="text-sm font-black text-slate-900">
-                      ₹{calculatePrice(false) + SECURITY_DEPOSIT - 200}
+                      ₹{calculatePrice(false) + SECURITY_DEPOSIT - TOKEN_AMOUNT}
                     </span>
                   </div>
                 </div>
@@ -1078,8 +1079,8 @@ export default function BookBike() {
                               <span
                                 key={idx}
                                 className={`h-1.5 rounded-full transition-all ${idx === currentImgIndex
-                                    ? "w-3 bg-white"
-                                    : "w-1.5 bg-white/50"
+                                  ? "w-3 bg-white"
+                                  : "w-1.5 bg-white/50"
                                   }`}
                               />
                             ))}
@@ -1244,8 +1245,8 @@ export default function BookBike() {
               <div className="flex items-center gap-2 sm:gap-4 mb-4">
                 <div
                   className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all ${step >= 1
-                      ? "bg-blue-600 text-white shadow-xs"
-                      : "bg-slate-200 text-slate-600"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "bg-slate-200 text-slate-600"
                     }`}
                 >
                   <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-[10px]">
@@ -1259,8 +1260,8 @@ export default function BookBike() {
                 />
                 <div
                   className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all ${step >= 2
-                      ? "bg-blue-600 text-white shadow-xs"
-                      : "bg-slate-100 text-slate-500"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "bg-slate-100 text-slate-500"
                     }`}
                 >
                   <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-[10px]">
@@ -1343,8 +1344,8 @@ export default function BookBike() {
                               >
                                 <div
                                   className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-xs font-bold leading-normal transition-all ${isAvailable
-                                      ? "bg-emerald-50/90 border-emerald-300 text-emerald-800"
-                                      : "bg-rose-50/90 border-rose-300 text-rose-800"
+                                    ? "bg-emerald-50/90 border-emerald-300 text-emerald-800"
+                                    : "bg-rose-50/90 border-rose-300 text-rose-800"
                                     }`}
                                 >
                                   {isAvailable ? (
@@ -1516,8 +1517,8 @@ export default function BookBike() {
                             {/* Aadhaar Upload */}
                             <label
                               className={`flex items-center gap-2.5 p-2.5 rounded-xl border-2 border-dashed transition-all cursor-pointer ${customerData.aadhaar_image
-                                  ? "border-emerald-500 bg-emerald-50/50"
-                                  : "border-slate-300 bg-slate-50/80 hover:bg-slate-100/80"
+                                ? "border-emerald-500 bg-emerald-50/50"
+                                : "border-slate-300 bg-slate-50/80 hover:bg-slate-100/80"
                                 }`}
                             >
                               <input
@@ -1557,8 +1558,8 @@ export default function BookBike() {
                             {/* License Upload */}
                             <label
                               className={`flex items-center gap-2.5 p-2.5 rounded-xl border-2 border-dashed transition-all cursor-pointer ${customerData.license_image
-                                  ? "border-emerald-500 bg-emerald-50/50"
-                                  : "border-slate-300 bg-slate-50/80 hover:bg-slate-100/80"
+                                ? "border-emerald-500 bg-emerald-50/50"
+                                : "border-slate-300 bg-slate-50/80 hover:bg-slate-100/80"
                                 }`}
                             >
                               <input
@@ -1744,13 +1745,13 @@ export default function BookBike() {
                                 Locks vehicle immediately
                               </span>
                             </div>
-                            <span className="text-lg font-black text-blue-700">₹200</span>
+                            <span className="text-lg font-black text-blue-700">₹{TOKEN_AMOUNT}</span>
                           </div>
 
                           <div className="flex justify-between items-center px-1">
                             <span className="text-slate-500 font-medium">Remaining Due at Pickup</span>
                             <span className="font-extrabold text-slate-900">
-                              ₹{calculatePrice(false) + SECURITY_DEPOSIT - 200}
+                              ₹{calculatePrice(false) + SECURITY_DEPOSIT - TOKEN_AMOUNT}
                             </span>
                           </div>
                         </div>
@@ -1821,7 +1822,7 @@ export default function BookBike() {
                               <span>Processing...</span>
                             </div>
                           ) : (
-                            "Pay ₹200 Token via Cashfree →"
+                            `Pay ₹${TOKEN_AMOUNT} Token via Cashfree →`
                           )}
                         </Button>
                       </div>
@@ -1842,7 +1843,7 @@ export default function BookBike() {
               Pay Online Now
             </span>
             <div className="flex items-baseline gap-1">
-              <span className="text-xl font-black text-blue-700">₹200</span>
+              <span className="text-xl font-black text-blue-700">₹{TOKEN_AMOUNT}</span>
               <span className="text-[10px] text-slate-500 font-medium">
                 Token Lock
               </span>
@@ -1865,7 +1866,7 @@ export default function BookBike() {
               disabled={isSubmitting}
               className="h-11 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs shadow-md shadow-blue-500/25 active:scale-95 transition-all cursor-pointer flex-1"
             >
-              {isSubmitting ? "Processing..." : "Pay ₹200 Token"}
+              {isSubmitting ? "Processing..." : `Pay ₹${TOKEN_AMOUNT} Token`}
             </Button>
           )}
         </div>
