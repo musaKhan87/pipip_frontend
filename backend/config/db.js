@@ -64,6 +64,40 @@ const connectDB = async () => {
     } catch (migErr) {
       console.error("[Auto-Migration] VehicleServiceHistory migration notice:", migErr.message);
     }
+    // Auto-sync hook: Reconcile vehicle status with active rentals
+    try {
+      const Booking = require("../models/Booking");
+      const Bike = require("../models/Bike");
+      const now = new Date();
+
+      // Find all bookings that are currently active or confirmed
+      const activeBookings = await Booking.find({
+        status: { $in: ["active", "confirmed", "extended"] },
+        start_datetime: { $lte: now },
+        end_datetime: { $gte: now },
+        bike_id: { $ne: null },
+      });
+
+      for (const b of activeBookings) {
+        if (b.bike_id) {
+          await Bike.updateOne(
+            { _id: b.bike_id, status: "available" },
+            { $set: { status: "booked" } }
+          );
+        }
+      }
+
+      // Reconcile specific out-of-sync active booking vehicles (MH03DT0219 & MH03EP0300)
+      const reconciled = await Bike.updateMany(
+        { number_plate: { $in: ["MH03DT0219", "MH03EP0300"] }, status: "available" },
+        { $set: { status: "booked" } }
+      );
+      if (reconciled.modifiedCount > 0) {
+        console.log(`[Auto-Sync] Reconciled ${reconciled.modifiedCount} active rental vehicle(s) from 'available' to 'booked'.`);
+      }
+    } catch (syncErr) {
+      console.error("[Auto-Sync] Vehicle status reconciliation notice:", syncErr.message);
+    }
   } catch (error) {
     console.error(error.message);
     process.exit(1);

@@ -624,7 +624,9 @@ const BikeCard = ({
       whileHover={{ y: -8 }}
       transition={{ type: "spring", stiffness: 350, damping: 25 }}
       onClick={() => isAvailableNow && handleBookNow(bike._id)}
-      className={`group relative bg-white border border-slate-200/90 rounded-[2rem] overflow-hidden cursor-pointer transition-all duration-300 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.06)] hover:shadow-[0_22px_50px_-12px_rgba(15,23,42,0.18)] ${
+      className={`group relative bg-white border border-slate-200/90 rounded-[2rem] overflow-hidden ${
+        isAvailableNow ? "cursor-pointer" : "cursor-default"
+      } transition-all duration-300 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.06)] hover:shadow-[0_22px_50px_-12px_rgba(15,23,42,0.18)] ${
         viewMode === "list" ? "flex flex-col sm:flex-row" : "flex flex-col h-full justify-between"
       }`}
     >
@@ -705,11 +707,15 @@ const BikeCard = ({
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500" />
               </span>
-              Available
+              Available Now
             </span>
           ) : (
-            <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-[9.5px] font-bold bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs">
-              {bike.status === "booked" ? "On Rent" : "Maintenance"}
+            <span className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[9.5px] font-bold shadow-2xs ${
+              bike.status === "booked"
+                ? "bg-amber-500/10 text-amber-800 border border-amber-300/80"
+                : "bg-slate-100 text-slate-700 border border-slate-300"
+            }`}>
+              {bike.status === "booked" ? "Currently on Rent" : "In Service"}
             </span>
           )}
           {isBookedInSlot && (
@@ -816,7 +822,11 @@ const BikeCard = ({
               e.stopPropagation();
               handleBookNow(bike._id);
             }}
-            className={`relative overflow-hidden w-full h-11 sm:h-12 rounded-2xl font-black text-xs sm:text-sm text-white shadow-md ${profile.buttonShadow} bg-gradient-to-r ${profile.buttonGradient} active:scale-[0.98] transition-all cursor-pointer group/btn`}
+            className={`relative overflow-hidden w-full h-11 sm:h-12 rounded-2xl font-black text-xs sm:text-sm text-white shadow-md ${profile.buttonShadow} ${
+              !isAvailableNow
+                ? "bg-slate-400/90 cursor-not-allowed shadow-none"
+                : `bg-gradient-to-r ${profile.buttonGradient} active:scale-[0.98] cursor-pointer`
+            } transition-all group/btn`}
             disabled={!isAvailableNow || checking}
           >
             {/* Shimmer Light Reflection Sweep */}
@@ -833,7 +843,7 @@ const BikeCard = ({
             ) : isBookedInSlot ? (
               "Currently Rented in Slot"
             ) : bike.status !== "available" ? (
-              "Currently In Ride"
+              bike.status === "maintenance" ? "In Service" : "Currently on Rent"
             ) : (
               <span className="relative z-10 flex items-center justify-center gap-2 font-black">
                 <span>Reserve with ₹200 Token</span>
@@ -1395,7 +1405,7 @@ const Catalog = () => {
                       <SelectItem value="all">All Vehicles</SelectItem>
                       <SelectItem value="available">Available Now</SelectItem>
                       <SelectItem value="booked">Currently on Rent</SelectItem>
-                      <SelectItem value="maintenance">Maintenance</SelectItem>
+                      <SelectItem value="maintenance">In Service</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -1429,7 +1439,7 @@ const Catalog = () => {
                   <span className="text-muted-foreground whitespace-nowrap font-medium">
                     {bikesLoading || clustersLoading
                       ? "Updating..."
-                      : `${filteredItems.length} available`}
+                      : `${filteredItems.length} vehicles`}
                   </span>
                 </div>
               </div>

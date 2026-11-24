@@ -435,6 +435,15 @@ exports.createBooking = async (req, res) => {
 
     const booking = await Booking.create(bookingData);
 
+    // 🔒 AUTO-SYNC: If online booking is confirmed or active, mark bike as booked immediately
+    if (booking.bike_id && (finalStatus === "confirmed" || finalStatus === "active")) {
+      try {
+        await Bike.findByIdAndUpdate(booking.bike_id, { status: "booked" });
+      } catch (bikeSyncErr) {
+        console.warn("Failed to sync bike status on online booking creation:", bikeSyncErr.message);
+      }
+    }
+
     // Ensure customer has vehicle's operating hub area_id linked
     try {
       if (customer_id && targetVehicle?.area_id) {
@@ -989,6 +998,15 @@ exports.adminCreateBooking = async (req, res) => {
       updated_by_admin: true,
 
     });
+
+    // 🔒 AUTO-SYNC: Mark assigned bike as booked on admin booking creation
+    if (bike_id) {
+      try {
+        await Bike.findByIdAndUpdate(bike_id, { status: "booked" });
+      } catch (bikeSyncErr) {
+        console.warn("Failed to sync bike status on admin booking creation:", bikeSyncErr.message);
+      }
+    }
 
     res.status(201).json(booking);
 

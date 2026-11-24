@@ -186,10 +186,8 @@ const getBikes = async (req, res) => {
     const currentUser = await resolveCurrentUser(req);
     const isPublic = !currentUser;
 
-    // 🔒 Security Gate 1: Public visitors can ONLY see 'available' bikes
-    if (isPublic) {
-      filter.status = "available";
-    } else if (req.query.status && req.query.status !== "all") {
+    // 🔒 Status Filter: Allow public catalog and admin to fetch all non-deleted bikes, unless a specific status filter is requested
+    if (req.query.status && req.query.status !== "all") {
       filter.status = req.query.status;
     }
 
@@ -243,9 +241,12 @@ const getBikes = async (req, res) => {
       }
     }
 
-    // HTTP Conditional Caching for Public Viewers
+    // HTTP Conditional Caching: Send Vary header so authenticated and public responses never collide in browser/proxy caches
+    res.set("Vary", "Authorization");
     if (isPublic) {
-      res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=120");
+      res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=60");
+    } else {
+      res.set("Cache-Control", "private, no-cache, no-store, must-revalidate");
     }
 
     const isPaginated = req.query.page !== undefined || req.query.limit !== undefined;
@@ -303,6 +304,15 @@ const getBikes = async (req, res) => {
       .populate("area_id", "name city")
       .sort({ createdAt: -1 })
       .lean();
+
+    // Priority Sort: Available (1) -> Booked (2) -> Maintenance (3)
+    const statusPriority = { available: 1, booked: 2, maintenance: 3 };
+    bikes.sort((a, b) => {
+      const pA = statusPriority[a.status] || 99;
+      const pB = statusPriority[b.status] || 99;
+      if (pA !== pB) return pA - pB;
+      return new Date(b.createdAt) - new Date(a.createdAt);
+    });
 
     res.status(200).json(bikes);
   } catch (error) {
@@ -512,9 +522,9 @@ const getSingleBike = async (req, res) => {
       return res.status(404).json({ message: "Bike not found" });
     }
 
-    // 🔒 Security Gate: Public visitors cannot view bikes under maintenance or non-available status
-    if (isPublic && bike.status !== "available") {
-      return res.status(404).json({ message: "Bike not available" });
+    // 🔒 Security Gate: Public visitors cannot view bikes under maintenance
+    if (isPublic && bike.status === "maintenance") {
+      return res.status(404).json({ message: "Bike currently in service" });
     }
 
     if (currentUser && (currentUser.role === "staff" || currentUser.role === "manager")) {

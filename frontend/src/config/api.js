@@ -27,4 +27,21 @@ export const API_BASE_URL =
   import.meta.env.VITE_API_URL ||
   (isLocalhost ? "/api" : "https://api.pipip.in/api");
 
+import axios from "axios";
+
+// 🚀 Request Interceptor: Immediately attach Bearer token to all outgoing requests
+// Eliminates race conditions during token hydration before React useEffects execute
+if (typeof window !== "undefined") {
+  axios.interceptors.request.use(
+    (config) => {
+      const token = localStorage.getItem("token");
+      if (token && !config.headers["Authorization"]) {
+        config.headers["Authorization"] = `Bearer ${token}`;
+      }
+      return config;
+    },
+    (error) => Promise.reject(error)
+  );
+}
+
 export default API_BASE_URL;

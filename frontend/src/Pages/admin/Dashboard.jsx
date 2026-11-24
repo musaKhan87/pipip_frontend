@@ -72,7 +72,7 @@ const statusColors = {
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { user, role } = useAuth();
+  const { user, role, loading: authLoading } = useAuth();
 
   const [selectedFleet, setSelectedFleet] = useState(null);
   const [fleetSearch, setFleetSearch] = useState("");
@@ -81,15 +81,15 @@ export default function Dashboard() {
   const isStaff = role === "staff";
 
   // Data fetching
-  const { data: stats, isLoading: statsLoading } = useBookingStats("month", null, null, { enabled: !isStaff });
-  const { data: todayStats } = useBookingStats("today", null, null, { enabled: !isStaff });
+  const { data: stats, isLoading: statsLoading } = useBookingStats("month", null, null, { enabled: !isStaff && !authLoading });
+  const { data: todayStats } = useBookingStats("today", null, null, { enabled: !isStaff && !authLoading });
   // 🚀 HIGH PERFORMANCE: Scoped queries to prevent multi-megabyte historical payload
-  const { data: recentBookings } = useBookings({ limit: 10 }, { enabled: !isStaff, staleTime: 1000 * 60 * 2 });
-  const { data: activeBookingsData } = useBookings("active", { enabled: !isStaff, staleTime: 1000 * 60 * 2 });
-  const { data: confirmedBookingsData } = useBookings("confirmed", { enabled: !isStaff, staleTime: 1000 * 60 * 2 });
-  const { data: bikes } = useBikes({}, { enabled: !isStaff });
-  const { data: idleBikes } = useIdleBikesReport({ enabled: !isStaff });
-  const { data: dailyRevenue } = useDailyRevenueReport(revenueDays, { enabled: !isStaff });
+  const { data: recentBookings } = useBookings({ limit: 10 }, { enabled: !isStaff && !authLoading, staleTime: 1000 * 60 * 2 });
+  const { data: activeBookingsData } = useBookings("active", { enabled: !isStaff && !authLoading, staleTime: 1000 * 60 * 2 });
+  const { data: confirmedBookingsData } = useBookings("confirmed", { enabled: !isStaff && !authLoading, staleTime: 1000 * 60 * 2 });
+  const { data: bikes } = useBikes({}, { enabled: !isStaff && !authLoading });
+  const { data: idleBikes } = useIdleBikesReport({ enabled: !isStaff && !authLoading });
+  const { data: dailyRevenue } = useDailyRevenueReport(revenueDays, { enabled: !isStaff && !authLoading });
   const { data: expiringBookings } = useActiveBookingsEndingSoon();
 
   // Special Staff Dashboard View: Only show "Bookings Ending Soon" for staff's assigned area

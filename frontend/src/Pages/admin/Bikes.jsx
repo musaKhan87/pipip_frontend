@@ -116,11 +116,11 @@ export default function Bikes() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  const { data: bikes, isLoading } = useBikes();
-  const { data: bookings } = useBookings("active", { staleTime: 1000 * 60 * 2 });
+  const { user, isStaff, isInvestor, isManager, loading: authLoading } = useAuth();
+  const { data: bikes, isLoading } = useBikes({}, { enabled: !authLoading });
+  const { data: bookings } = useBookings("active", { enabled: !authLoading, staleTime: 1000 * 60 * 2 });
   const { data: allAreas } = useAllAreas();
   const { areas: adminAreas } = useAdminArea();
-  const { user, isStaff, isInvestor, isManager } = useAuth();
 
   // Comprehensive deduplicated area list across all sources
   const availableAreas = useMemo(() => {
