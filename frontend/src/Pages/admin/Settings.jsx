@@ -45,11 +45,23 @@ import {
   TabsTrigger,
   TabsContent,
 } from "../../components/ui/tabs";
+import AdminLoadingState from "../../components/admin/AdminLoadingState";
 import { useAuth } from "../../lib/AuthProvider";
 import { useAllAreas, useActiveAreas } from "../../hooks/useAreas";
 import { API_BASE_URL } from "../../config/api";
 
 const API_AUTH = `${API_BASE_URL}/auth`;
+
+// 🚀 HIGH PERFORMANCE: In-memory cache to prevent re-fetching on tab navigation
+const settingsCache = {
+  staff: null,
+  staffTime: 0,
+  managers: null,
+  managersTime: 0,
+  investors: null,
+  investorsTime: 0,
+};
+const CACHE_TTL = 1000 * 60 * 5;
 
 export default function Settings() {
   const { user, isSuperAdmin, isAdmin } = useAuth();
@@ -126,10 +138,17 @@ export default function Settings() {
   };
 
   // Fetch Staff
-  const fetchStaff = async () => {
+  const fetchStaff = async (force = false) => {
+    if (!force && settingsCache.staff && Date.now() - settingsCache.staffTime < CACHE_TTL) {
+      setStaffList(settingsCache.staff);
+      setIsStaffLoading(false);
+      return;
+    }
     try {
-      setIsStaffLoading(true);
+      if (!settingsCache.staff) setIsStaffLoading(true);
       const { data } = await axios.get(`${API_AUTH}/staff`, getAuthHeader());
+      settingsCache.staff = data;
+      settingsCache.staffTime = Date.now();
       setStaffList(data);
     } catch (err) {
       console.error("Error fetching staff:", err);
@@ -140,10 +159,17 @@ export default function Settings() {
   };
 
   // Fetch Managers
-  const fetchManagers = async () => {
+  const fetchManagers = async (force = false) => {
+    if (!force && settingsCache.managers && Date.now() - settingsCache.managersTime < CACHE_TTL) {
+      setManagersList(settingsCache.managers);
+      setIsManagersLoading(false);
+      return;
+    }
     try {
-      setIsManagersLoading(true);
+      if (!settingsCache.managers) setIsManagersLoading(true);
       const { data } = await axios.get(`${API_AUTH}/managers`, getAuthHeader());
+      settingsCache.managers = data;
+      settingsCache.managersTime = Date.now();
       setManagersList(data);
     } catch (err) {
       console.error("Error fetching managers:", err);
@@ -154,10 +180,17 @@ export default function Settings() {
   };
 
   // Fetch Investors
-  const fetchInvestors = async () => {
+  const fetchInvestors = async (force = false) => {
+    if (!force && settingsCache.investors && Date.now() - settingsCache.investorsTime < CACHE_TTL) {
+      setInvestorsList(settingsCache.investors);
+      setIsInvestorsLoading(false);
+      return;
+    }
     try {
-      setIsInvestorsLoading(true);
+      if (!settingsCache.investors) setIsInvestorsLoading(true);
       const { data } = await axios.get(`${API_AUTH}/investors`, getAuthHeader());
+      settingsCache.investors = data;
+      settingsCache.investorsTime = Date.now();
       setInvestorsList(data);
     } catch (err) {
       console.error("Error fetching investors:", err);
@@ -248,7 +281,7 @@ export default function Settings() {
       setConfirmConfig((prev) => ({ ...prev, open: false, isLoading: false }));
       setIsStaffModalOpen(false);
       setStaffError("");
-      fetchStaff();
+      fetchStaff(true);
     } catch (err) {
       const msg = err.response?.data?.message || err.message || "Failed to save staff member";
       setStaffError(msg);
@@ -329,7 +362,7 @@ export default function Settings() {
           await axios.delete(`${API_AUTH}/staff/${staffId}`, getAuthHeader());
           toast.success("Staff member removed successfully");
           setConfirmConfig((prev) => ({ ...prev, open: false, isLoading: false }));
-          fetchStaff();
+          fetchStaff(true);
         } catch (err) {
           toast.error(err.response?.data?.message || err.message || "Failed to remove staff member");
           setConfirmConfig((prev) => ({ ...prev, isLoading: false }));
@@ -398,7 +431,7 @@ export default function Settings() {
       setConfirmConfig((prev) => ({ ...prev, open: false, isLoading: false }));
       setIsManagerModalOpen(false);
       setManagerError("");
-      fetchManagers();
+      fetchManagers(true);
     } catch (err) {
       const msg = err.response?.data?.message || err.message || "Failed to save area manager";
       setManagerError(msg);
@@ -481,7 +514,7 @@ export default function Settings() {
           await axios.delete(`${API_AUTH}/managers/${mgrId}`, getAuthHeader());
           toast.success("Area Manager removed successfully");
           setConfirmConfig((prev) => ({ ...prev, open: false, isLoading: false }));
-          fetchManagers();
+          fetchManagers(true);
         } catch (err) {
           toast.error(err.response?.data?.message || err.message || "Failed to remove area manager");
           setConfirmConfig((prev) => ({ ...prev, isLoading: false }));
@@ -544,7 +577,7 @@ export default function Settings() {
       setConfirmConfig((prev) => ({ ...prev, open: false, isLoading: false }));
       setIsInvestorModalOpen(false);
       setInvestorError("");
-      fetchInvestors();
+      fetchInvestors(true);
     } catch (err) {
       const msg = err.response?.data?.message || err.message || "Failed to save investor";
       setInvestorError(msg);
@@ -617,7 +650,7 @@ export default function Settings() {
           await axios.delete(`${API_AUTH}/investors/${invId}`, getAuthHeader());
           toast.success("Investor removed successfully");
           setConfirmConfig((prev) => ({ ...prev, open: false, isLoading: false }));
-          fetchInvestors();
+          fetchInvestors(true);
         } catch (err) {
           toast.error(err.response?.data?.message || err.message || "Failed to remove investor");
           setConfirmConfig((prev) => ({ ...prev, isLoading: false }));
@@ -653,33 +686,41 @@ export default function Settings() {
     <div className="space-y-6">
       {/* Top Header */}
       <div>
-        <h1 className="text-3xl font-display text-gradient-sunset">Settings</h1>
-        <p className="text-muted-foreground">Manage your account and team access</p>
+        <h1 className="text-2xl font-bold font-display text-foreground tracking-tight">Organization & Settings</h1>
+        <p className="text-sm text-muted-foreground mt-0.5">Manage administrator account, team roles, and hub access credentials</p>
       </div>
 
       {/* Your Account Card */}
-      <Card className="bg-card border-border">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-foreground">
-            <User className="w-5 h-5 text-primary" />
-            Your Account
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <Label className="text-muted-foreground text-xs font-semibold uppercase">Email</Label>
-              <p className="font-medium text-foreground mt-0.5">{user?.email}</p>
+      <Card className="bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white border border-white/10 rounded-3xl shadow-xl overflow-hidden relative">
+        <div className="absolute top-0 right-0 w-60 h-60 bg-blue-500/15 rounded-full blur-[70px] pointer-events-none" />
+        <CardContent className="p-4 sm:p-6 relative z-10">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-black text-base flex items-center justify-center shadow-md shadow-blue-600/30 border border-white/20">
+                {(user?.fullName || user?.email || "A").substring(0, 2).toUpperCase()}
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="font-bold text-base sm:text-lg text-white leading-tight">
+                    {user?.fullName || "Administrator"}
+                  </h3>
+                  <Badge className="text-[10px] font-black px-2 py-0.5 rounded-full capitalize bg-blue-500/20 text-blue-300 border border-blue-400/30">
+                    {user?.role === "super_admin" || user?.role === "admin"
+                      ? "Administrator"
+                      : user?.role === "manager"
+                      ? "Area Manager"
+                      : user?.role}
+                  </Badge>
+                </div>
+                <p className="text-xs text-slate-300 mt-1 font-medium">{user?.email}</p>
+              </div>
             </div>
-            <div>
-              <Label className="text-muted-foreground text-xs font-semibold uppercase">Role</Label>
-              <p className="font-medium text-foreground capitalize mt-0.5">
-                {user?.role === "super_admin" || user?.role === "admin"
-                  ? "Administrator"
-                  : user?.role === "manager"
-                  ? "Area Manager"
-                  : user?.role}
-              </p>
+
+            <div className="flex items-center gap-2 sm:self-center border-t border-white/10 sm:border-t-0 pt-2 sm:pt-0">
+              <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                Active Session
+              </span>
             </div>
           </div>
         </CardContent>
@@ -687,41 +728,50 @@ export default function Settings() {
 
       {/* Team Management Section (Admin Only) */}
       {hasAdminRights && (
-        <Card className="bg-card border-border shadow-sm">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-foreground text-xl">
+        <Card className="bg-card border border-border/80 rounded-3xl shadow-sm">
+          <CardHeader className="pb-3 border-b border-border/50">
+            <CardTitle className="flex items-center gap-2 text-foreground text-lg sm:text-xl font-display font-black">
               <Users className="w-5 h-5 text-primary" />
               Team Management
             </CardTitle>
-            <CardDescription className="text-muted-foreground">
+            <CardDescription className="text-muted-foreground text-xs sm:text-sm">
               Manage Staff and Area Managers with area assignments and login credentials
             </CardDescription>
           </CardHeader>
 
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 pt-4">
             <Tabs defaultValue="staff" className="space-y-5">
-              <TabsList className="bg-muted/60 p-1 border border-border/80 w-full overflow-x-auto flex flex-nowrap gap-1">
-                <TabsTrigger value="staff" className="flex items-center gap-1.5 text-sm font-medium px-3 py-2 whitespace-nowrap flex-shrink-0">
-                  <Users className="w-4 h-4 text-primary" />
+              {/* Native App-Style Segmented Control for Mobile & Desktop */}
+              <TabsList className="bg-muted/70 p-1.5 border border-border/80 w-full grid grid-cols-3 gap-1 rounded-2xl h-auto">
+                <TabsTrigger
+                  value="staff"
+                  className="flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold py-2 rounded-xl transition-all data-[state=active]:bg-card data-[state=active]:shadow-xs"
+                >
+                  <Users className="w-4 h-4 text-primary shrink-0" />
                   <span>Staff</span>
-                  <span className="hidden md:inline">Members</span>
-                  <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 text-xs font-bold">
+                  <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 text-[10px] font-black hidden xs:inline-flex">
                     {staffList.length}
                   </Badge>
                 </TabsTrigger>
 
-                <TabsTrigger value="managers" className="flex items-center gap-1.5 text-sm font-medium px-3 py-2 whitespace-nowrap flex-shrink-0">
-                  <UserCheck className="w-4 h-4 text-primary" />
+                <TabsTrigger
+                  value="managers"
+                  className="flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold py-2 rounded-xl transition-all data-[state=active]:bg-card data-[state=active]:shadow-xs"
+                >
+                  <UserCheck className="w-4 h-4 text-primary shrink-0" />
                   <span>Managers</span>
-                  <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 text-xs font-bold">
+                  <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 text-[10px] font-black hidden xs:inline-flex">
                     {managersList.length}
                   </Badge>
                 </TabsTrigger>
 
-                <TabsTrigger value="investors" className="flex items-center gap-1.5 text-sm font-medium px-3 py-2 whitespace-nowrap flex-shrink-0">
-                  <TrendingUp className="w-4 h-4 text-primary" />
+                <TabsTrigger
+                  value="investors"
+                  className="flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold py-2 rounded-xl transition-all data-[state=active]:bg-card data-[state=active]:shadow-xs"
+                >
+                  <TrendingUp className="w-4 h-4 text-primary shrink-0" />
                   <span>Investors</span>
-                  <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 text-xs font-bold">
+                  <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 text-[10px] font-black hidden xs:inline-flex">
                     {investorsList.length}
                   </Badge>
                 </TabsTrigger>
@@ -734,25 +784,25 @@ export default function Settings() {
                 {/* Search & Add Action Bar */}
                 <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
                   <div className="relative max-w-md flex-1">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                     <Input
                       placeholder="Search staff by name, email, or area..."
                       value={staffSearch}
                       onChange={(e) => setStaffSearch(e.target.value)}
-                      className="pl-10 bg-input border-border"
+                      className="pl-10 h-10 rounded-xl bg-card border-border/80 text-xs sm:text-sm"
                     />
                   </div>
 
-                  <div className="flex items-center gap-3 self-end sm:self-auto">
-                    <Badge variant="outline" className="px-3 py-1.5 border-primary/30 text-primary hidden sm:inline-flex">
+                  <div className="flex items-center gap-3 self-end sm:self-auto w-full sm:w-auto">
+                    <Badge variant="outline" className="px-3 py-1.5 border-primary/30 text-primary hidden sm:inline-flex text-xs font-bold">
                       Total Staff: {staffList.length}
                     </Badge>
 
                     <Button
-                      className="gradient-sunset text-primary-foreground shadow-golden"
+                      className="w-full sm:w-auto h-10 px-4 rounded-xl text-xs font-black bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-md shadow-blue-600/25 active:scale-95 transition-all cursor-pointer"
                       onClick={handleOpenAddStaff}
                     >
-                      <Plus className="w-4 h-4 mr-2" />
+                      <Plus className="w-4 h-4 mr-1.5 stroke-[2.5]" />
                       Add Staff
                     </Button>
                   </div>
@@ -760,9 +810,7 @@ export default function Settings() {
 
                 {/* Staff Cards Grid */}
                 {isStaffLoading ? (
-                  <div className="flex justify-center py-12">
-                    <Loader2 className="w-8 h-8 animate-spin text-primary" />
-                  </div>
+                  <AdminLoadingState title="Loading Staff..." minHeight="min-h-[220px]" />
                 ) : filteredStaff.length === 0 ? (
                   <div className="text-center py-12 border border-dashed border-border rounded-xl">
                     <Users className="w-12 h-12 text-muted-foreground mx-auto mb-3 opacity-40" />
@@ -862,10 +910,10 @@ export default function Settings() {
                     </Badge>
 
                     <Button
-                      className="gradient-sunset text-primary-foreground shadow-golden"
+                      className="w-full sm:w-auto h-10 px-4 rounded-xl text-xs font-black bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-md shadow-blue-600/25 active:scale-95 transition-all cursor-pointer"
                       onClick={handleOpenAddManager}
                     >
-                      <Plus className="w-4 h-4 mr-2" />
+                      <Plus className="w-4 h-4 mr-1.5 stroke-[2.5]" />
                       Add Area Manager
                     </Button>
                   </div>
@@ -873,9 +921,7 @@ export default function Settings() {
 
                 {/* Managers Cards Grid */}
                 {isManagersLoading ? (
-                  <div className="flex justify-center py-12">
-                    <Loader2 className="w-8 h-8 animate-spin text-primary" />
-                  </div>
+                  <AdminLoadingState title="Loading Managers..." minHeight="min-h-[220px]" />
                 ) : filteredManagers.length === 0 ? (
                   <div className="text-center py-12 border border-dashed border-border rounded-xl">
                     <UserCheck className="w-12 h-12 text-muted-foreground mx-auto mb-3 opacity-40" />
@@ -973,10 +1019,10 @@ export default function Settings() {
                     </Badge>
 
                     <Button
-                      className="gradient-sunset text-primary-foreground shadow-golden"
+                      className="w-full sm:w-auto h-10 px-4 rounded-xl text-xs font-black bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-md shadow-blue-600/25 active:scale-95 transition-all cursor-pointer"
                       onClick={handleOpenAddInvestor}
                     >
-                      <Plus className="w-4 h-4 mr-2" />
+                      <Plus className="w-4 h-4 mr-1.5 stroke-[2.5]" />
                       Add Investor
                     </Button>
                   </div>
@@ -984,9 +1030,7 @@ export default function Settings() {
 
                 {/* Investors Cards Grid */}
                 {isInvestorsLoading ? (
-                  <div className="flex justify-center py-12">
-                    <Loader2 className="w-8 h-8 animate-spin text-primary" />
-                  </div>
+                  <AdminLoadingState title="Loading Investors..." minHeight="min-h-[220px]" />
                 ) : filteredInvestors.length === 0 ? (
                   <div className="text-center py-12 border border-dashed border-border rounded-xl">
                     <TrendingUp className="w-12 h-12 text-muted-foreground mx-auto mb-3 opacity-40" />

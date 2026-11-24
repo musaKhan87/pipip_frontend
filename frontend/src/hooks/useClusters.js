@@ -6,13 +6,15 @@ import { API_BASE_URL } from "../config/api";
 const API_URL = `${API_BASE_URL}/clusters`;
 
 /* ================= GET ALL CLUSTERS ================= */
-export function useClusters() {
+export function useClusters(options = {}) {
   return useQuery({
     queryKey: ["clusters"],
     queryFn: async () => {
       const { data } = await axios.get(API_URL);
       return data;
     },
+    staleTime: 1000 * 60 * 5,
+    ...options,
   });
 }
 

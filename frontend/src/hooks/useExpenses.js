@@ -8,7 +8,7 @@ const API_URL = `${API_BASE_URL}/expenses`;
 /* =========================
    GET ALL EXPENSES
    ========================= */
-export function useExpenses(search = "") {
+export function useExpenses(search = "", options = {}) {
   return useQuery({
     queryKey: ["expenses", search],
     queryFn: async () => {
@@ -17,13 +17,14 @@ export function useExpenses(search = "") {
       });
       return data;
     },
+    ...options,
   });
 }
 
 /* =========================
    GET SINGLE EXPENSE
    ========================= */
-export function useExpense(id) {
+export function useExpense(id, options = {}) {
   return useQuery({
     queryKey: ["expenses", id],
     queryFn: async () => {
@@ -31,6 +32,7 @@ export function useExpense(id) {
       return data;
     },
     enabled: !!id,
+    ...options,
   });
 }
 

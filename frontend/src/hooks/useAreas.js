@@ -6,30 +6,36 @@ import { API_BASE_URL } from "../config/api";
 const API_BASE = `${API_BASE_URL}/areas`; // clean backend endpoint
 
 // Fetch all areas
-export function useAreas() {
+export function useAreas(options = {}) {
   return useQuery({
     queryKey: ["areas"],
     queryFn: async () => {
       const { data } = await axios.get(API_BASE);
       return data;
     },
+    staleTime: 1000 * 60 * 5, // 5 minutes fresh cache
+    gcTime: 1000 * 60 * 30,   // Retain in memory for 30 minutes
     onError: (error) => {
       toast.error(error.message || "Failed to fetch areas");
     },
+    ...options,
   });
 }
 
 // Fetch only active areas
-export function useActiveAreas() {
+export function useActiveAreas(options = {}) {
   return useQuery({
     queryKey: ["areas", "active"],
     queryFn: async () => {
       const { data } = await axios.get(`${API_BASE}?active=true`);
       return data;
     },
+    staleTime: 1000 * 60 * 5, // 5 minutes fresh cache
+    gcTime: 1000 * 60 * 30,   // Retain in memory for 30 minutes
     onError: (error) => {
       toast.error(error.message || "Failed to fetch active areas");
     },
+    ...options,
   });
 }
 
@@ -86,15 +92,18 @@ export function useDeleteArea() {
   });
 }
 
-export function useAllAreas() {
+export function useAllAreas(options = {}) {
   return useQuery({
     queryKey: ["areas"],
     queryFn: async () => {
       const { data } = await axios.get(`${API_BASE}/areas`);
       return data;
     },
+    staleTime: 1000 * 60 * 5, // 5 minutes fresh cache
+    gcTime: 1000 * 60 * 30,   // Retain in memory for 30 minutes
     onError: (error) => {
       toast.error(error.message || "Failed to fetch areas");
     },
+    ...options,
   });
 }

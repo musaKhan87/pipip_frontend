@@ -8,7 +8,7 @@ const API_URL = `${API_BASE_URL}/daily-accounts`;
 /* =========================
    GET ALL ENTRIES
    ========================= */
-export function useDailyAccounts({ search = "", filter = "", startDate = "", endDate = "" }) {
+export function useDailyAccounts({ search = "", filter = "", startDate = "", endDate = "" } = {}, options = {}) {
   return useQuery({
     queryKey: ["daily-accounts", search, filter, startDate, endDate],
     queryFn: async () => {
@@ -17,6 +17,7 @@ export function useDailyAccounts({ search = "", filter = "", startDate = "", end
       });
       return data;
     },
+    ...options,
   });
 }
 

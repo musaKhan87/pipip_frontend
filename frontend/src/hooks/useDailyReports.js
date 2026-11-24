@@ -8,26 +8,28 @@ const API_URL = `${API_BASE_URL}/daily-reports`;
 /* =========================
    GET TODAY'S AUTOMATED REPORT
    ========================= */
-export function useTodayReport() {
+export function useTodayReport(options = {}) {
   return useQuery({
     queryKey: ["today-report"],
     queryFn: async () => {
-      const { data } = await axios.get(`${API_URL}/today`);
+      const { data } = await axios.get(`${API_BASE_URL}/daily-reports/today`);
       return data;
     },
+    ...options,
   });
 }
 
 /* =========================
    GET HISTORICAL REPORTS
    ========================= */
-export function useHistoricalReports() {
+export function useHistoricalReports(options = {}) {
   return useQuery({
     queryKey: ["historical-reports"],
     queryFn: async () => {
-      const { data } = await axios.get(`${API_URL}/history`);
+      const { data } = await axios.get(`${API_BASE_URL}/daily-reports/history`);
       return data;
     },
+    ...options,
   });
 }
 

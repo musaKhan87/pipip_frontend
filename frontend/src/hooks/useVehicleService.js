@@ -8,7 +8,7 @@ const API_URL = `${API_BASE_URL}/vehicle-services`;
 /* =========================
    GET ALL SERVICE RECORDS
    ========================= */
-export function useVehicleServices(search = "") {
+export function useVehicleServices(search = "", options = {}) {
   return useQuery({
     queryKey: ["vehicleServices", search],
     queryFn: async () => {
@@ -17,13 +17,14 @@ export function useVehicleServices(search = "") {
       });
       return data;
     },
+    ...options,
   });
 }
 
 /* =========================
    GET BIKE SERVICE TIMELINE
    ========================= */
-export function useBikeServiceTimeline(bikeId) {
+export function useBikeServiceTimeline(bikeId, options = {}) {
   return useQuery({
     queryKey: ["bikeServiceTimeline", bikeId],
     queryFn: async () => {
@@ -31,6 +32,7 @@ export function useBikeServiceTimeline(bikeId) {
       return data;
     },
     enabled: !!bikeId,
+    ...options,
   });
 }
 

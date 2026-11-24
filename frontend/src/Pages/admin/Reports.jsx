@@ -4,9 +4,8 @@ import { Button } from '../../components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import {api , useBookingStats, useBikeRevenueReport, useIdleBikesReport, useDailyRevenueReport} from '../../hooks/useReports';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line , Legend } from 'recharts';
-import { Download, TrendingUp, Bike, DollarSign, Calendar, AlertTriangle , Filter , X , CheckCircle2 } from 'lucide-react';
+import { Download, TrendingUp, Bike, DollarSign, Calendar, AlertTriangle, Filter, X, CheckCircle2, Clock } from 'lucide-react';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
-import * as XLSX from "xlsx"; // Import SheetJS (the package you installed)
 import {useAuth} from "../../lib/AuthProvider";
 
 const COLORS = ['#F97316', '#3B82F6', '#22C55E', '#EAB308', '#8B5CF6'];
@@ -867,6 +866,7 @@ export default function Reports() {
   const exportToExcel = async () => {
     setIsExporting(true);
     try {
+      const XLSX = await import("xlsx");
       const range = getExportDateRange();
       let params = {};
       if (range.from !== "all-time") {
@@ -960,11 +960,11 @@ export default function Reports() {
       {/* ── Header ───────────────────────────────────────────────────── */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-display text-gradient-sunset leading-tight">
-            Reports
+          <h1 className="text-2xl font-bold font-display text-foreground tracking-tight leading-tight">
+            Reports & Analytics
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Business analytics and insights
+            Fleet utilization, revenue metrics, and operational performance insights
           </p>
         </div>
 
@@ -1076,60 +1076,91 @@ export default function Reports() {
         </CardContent>
       </Card>
 
-      {/* ── Summary Cards ─────────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {[
-          {
-            label: "Total Bookings",
-            value: stats?.total_bookings ?? 0,
-            icon: Calendar,
-            color: "bg-blue-500/10 text-blue-500",
-          },
-          {
-            label: "Revenue",
-            value: `₹${(stats?.total_revenue ?? 0).toLocaleString()}`,
-            icon: DollarSign,
-            color: "bg-green-500/10 text-green-500",
-          },
-          {
-            label: "Completion",
-            value: `${
-              stats?.total_bookings
+      {/* ── Summary Cards (Native 2x2 App Grid on Mobile) ─────────────── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+        {/* Total Bookings */}
+        <div className="bg-blue-50/70 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-900/60 rounded-2xl p-2.5 sm:p-3.5 flex flex-col justify-between shadow-2xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-blue-900/70 dark:text-blue-300 truncate">
+              Total Bookings
+            </span>
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-blue-100 dark:bg-blue-900/60 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+              <Calendar className="w-3 sm:w-3.5 h-3 sm:h-3.5" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline justify-between">
+            <span className="text-xl sm:text-3xl font-extrabold text-blue-950 dark:text-blue-100 truncate">
+              {stats?.total_bookings ?? 0}
+            </span>
+            <span className="text-[10px] sm:text-[11px] font-semibold text-blue-700/80 dark:text-blue-300">
+              Rentals
+            </span>
+          </div>
+        </div>
+
+        {/* Fleet Revenue */}
+        <div className="bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/60 rounded-2xl p-2.5 sm:p-3.5 flex flex-col justify-between shadow-2xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-emerald-900/70 dark:text-emerald-300 truncate">
+              Fleet Revenue
+            </span>
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-emerald-100 dark:bg-emerald-900/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+              <DollarSign className="w-3 sm:w-3.5 h-3 sm:h-3.5" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline justify-between">
+            <span className="text-xl sm:text-3xl font-extrabold text-emerald-950 dark:text-emerald-100 truncate">
+              ₹{(stats?.total_revenue ?? 0).toLocaleString()}
+            </span>
+            <span className="text-[10px] sm:text-[11px] font-semibold text-emerald-700/80 dark:text-emerald-300">
+              Earned
+            </span>
+          </div>
+        </div>
+
+        {/* Completion Rate */}
+        <div className="bg-indigo-50/70 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-900/60 rounded-2xl p-2.5 sm:p-3.5 flex flex-col justify-between shadow-2xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-indigo-900/70 dark:text-indigo-300 truncate">
+              Completion Rate
+            </span>
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-indigo-100 dark:bg-indigo-900/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
+              <TrendingUp className="w-3 sm:w-3.5 h-3 sm:h-3.5" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline justify-between">
+            <span className="text-xl sm:text-3xl font-extrabold text-indigo-950 dark:text-indigo-100">
+              {stats?.total_bookings
                 ? Math.round(
                     (stats.completed_bookings / stats.total_bookings) * 100,
                   )
-                : 0
-            }%`,
-            icon: TrendingUp,
-            color: "bg-purple-500/10 text-purple-500",
-          },
-          {
-            label: "Idle Bikes",
-            value: idleBikes?.length ?? 0,
-            icon: AlertTriangle,
-            color: "bg-yellow-500/10 text-yellow-500",
-          },
-        ].map((card, i) => (
-          <Card key={i} className="bg-card border-border">
-            <CardContent className="p-4 sm:p-6">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-xs sm:text-sm text-muted-foreground truncate">
-                    {card.label}
-                  </p>
-                  <p className="text-xl sm:text-3xl font-bold text-foreground mt-0.5 truncate">
-                    {card.value}
-                  </p>
-                </div>
-                <div
-                  className={`p-2 sm:p-3 rounded-full flex-shrink-0 ${card.color}`}
-                >
-                  <card.icon className="w-4 h-4 sm:w-6 sm:h-6" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+                : 0}%
+            </span>
+            <span className="text-[10px] sm:text-[11px] font-semibold text-indigo-700/80 dark:text-indigo-300">
+              Success
+            </span>
+          </div>
+        </div>
+
+        {/* Idle Bikes */}
+        <div className="bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/60 rounded-2xl p-2.5 sm:p-3.5 flex flex-col justify-between shadow-2xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-amber-900/70 dark:text-amber-300 truncate">
+              Idle Vehicles
+            </span>
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-amber-100 dark:bg-amber-900/60 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+              <Clock className="w-3 sm:w-3.5 h-3 sm:h-3.5" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline justify-between">
+            <span className="text-xl sm:text-3xl font-extrabold text-amber-950 dark:text-amber-100">
+              {idleBikes?.length ?? 0}
+            </span>
+            <span className="text-[10px] sm:text-[11px] font-semibold text-amber-700/80 dark:text-amber-300">
+              Ready
+            </span>
+          </div>
+        </div>
       </div>
 
       {/* ── Charts Row ────────────────────────────────────────────────── */}

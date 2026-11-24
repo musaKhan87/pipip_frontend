@@ -78,13 +78,10 @@ import { useAuth } from "../../lib/AuthProvider";
 import { useAdminArea } from "../../lib/AreaContext";
 import { useEffect } from "react";
 import { useBikeAvailability } from "../../hooks/useBikeAvailability";
-import * as XLSX from "xlsx";
-import { saveAs } from "file-saver";
 import { Download } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { API_BASE_URL } from "../../config/api";
-import html2canvas from "html2canvas";
 
 
 const statusColors = {
@@ -357,7 +354,9 @@ export default function Bookings() {
   // 🎯 State for Unified Extensions List Modal
   const [selectedExtensionChain, setSelectedExtensionChain] = useState(null);
 
-  const { data: bookings, isLoading } = useBookings(activeTab);
+  const { data: bookings, isLoading } = useBookings(activeTab, {
+    staleTime: 1000 * 60 * 2,
+  });
 
   // 🎯 Calculate exact financials for any booking leg
   const calculateLegFinancials = (legBooking) => {
@@ -552,13 +551,14 @@ export default function Bookings() {
   //   saveAs(fileData, `Bookings_${Date.now()}.xlsx`);
   // };
 
-  const handleExport = () => {
+  const handleExport = async () => {
     if (!bookings || bookings.length === 0) {
       toast.error("No data to export");
       return;
     }
 
-
+    const XLSX = await import("xlsx");
+    const { saveAs } = await import("file-saver");
 
     const exportData = bookings.map((b) => {
       const targetBikeId = b.bike_id?._id || b.bike_id;
@@ -651,7 +651,8 @@ export default function Bookings() {
   }, [assignDialog, bikes]);
 
 
-  const { data: customers } = useCustomers();
+  // 🚀 HIGH PERFORMANCE: Lazy-load customer directory only when Add/Edit booking modal is open
+  const { data: customers } = useCustomers("", { enabled: isOpen });
   const updateStatus = useUpdateBookingStatus();
   const createBooking = useCreateBooking();
   const updateBooking = useUpdateBooking();
@@ -866,6 +867,8 @@ export default function Bookings() {
 
       let iframe = null;
       try {
+        const { default: html2canvas } = await import("html2canvas");
+
         // 1. Create a hidden isolated iframe to render ONLY the bill element.
         // This prevents html2canvas from traversing the main page's massive DOM.
         iframe = document.createElement("iframe");
@@ -1709,16 +1712,31 @@ export default function Bookings() {
     setCurrentPage(1);
   }, [activeTab, debouncedSearch]);
 
+  // 🎯 Pre-calculated financials map to avoid calculating getBookingFinancials repeatedly
+  const financialsMap = useMemo(() => {
+    const map = new Map();
+    if (!bookings) return map;
+    for (let i = 0; i < bookings.length; i++) {
+      const b = bookings[i];
+      map.set(String(b._id), getBookingFinancials(b));
+    }
+    return map;
+  }, [bookings]);
+
   const filteredBookings = useMemo(() => {
     return (
-      bookings
-        ?.filter((booking) => {
+      (bookings || [])
+        .map((booking) => ({
+          ...booking,
+          _financials: financialsMap.get(String(booking._id)) || getBookingFinancials(booking),
+        }))
+        .filter((booking) => {
           if (activeTab === "all") return true;
           return booking.status === activeTab;
         })
-        ?.filter((booking) => {
+        .filter((booking) => {
           if (paymentFilter === "all") return true;
-          const { pendingAmount, paidAmount, isNew } = getBookingFinancials(booking);
+          const { pendingAmount, paidAmount, isNew } = booking._financials;
           if (!isNew) {
             if (paymentFilter === "paid") return booking.payment_status === "paid";
             return false;
@@ -1728,7 +1746,7 @@ export default function Bookings() {
           if (paymentFilter === "paid") return booking.payment_status === "paid" || (pendingAmount === 0 && paidAmount > 0);
           return true;
         })
-        ?.filter((booking) => {
+        .filter((booking) => {
           if (!debouncedSearch) return true;
 
           const query = debouncedSearch.toLowerCase().trim();
@@ -1742,17 +1760,17 @@ export default function Bookings() {
             booking.vehicle_make_model?.toLowerCase().includes(query) ||
             booking.bikes?.number_plate?.toLowerCase().includes(query)
           );
-        }) || []
+        })
     );
-  }, [bookings, activeTab, debouncedSearch, paymentFilter]);
+  }, [bookings, financialsMap, activeTab, debouncedSearch, paymentFilter]);
 
   // 🎯 Pending dues count for badge indicator (only for new flow bookings)
   const pendingDuesCount = useMemo(() => {
     return (bookings || []).filter((b) => {
-      const { pendingAmount, isNew } = getBookingFinancials(b);
-      return isNew && pendingAmount > 0 && b.status !== "cancelled";
+      const fin = financialsMap.get(String(b._id)) || getBookingFinancials(b);
+      return fin.isNew && fin.pendingAmount > 0 && b.status !== "cancelled";
     }).length;
-  }, [bookings]);
+  }, [bookings, financialsMap]);
 
   const totalPages = Math.ceil((filteredBookings?.length || 0) / BOOKINGS_PER_PAGE) || 1;
   const paginatedBookings = useMemo(() => {
@@ -4580,6 +4598,7 @@ export default function Bookings() {
             const isOnline = booking.booking_source === "online";
             const isPartner = booking.booking_source === "partner";
             const isExpanded = expandedBookingId === booking._id;
+            const cardFinancials = booking._financials || getBookingFinancials(booking);
 
             return (
               <motion.div
@@ -4676,7 +4695,7 @@ export default function Bookings() {
                         )}
 
                         {(() => {
-                          const { isNew, pendingAmount, paidAmount } = getBookingFinancials(booking);
+                          const { isNew, pendingAmount, paidAmount } = cardFinancials;
                           if (!isNew) {
                             return (
                               <Badge
@@ -4818,7 +4837,7 @@ export default function Bookings() {
                             Amount
                           </p>
                           {(() => {
-                            const { isNew, totalDue, pendingAmount } = getBookingFinancials(booking);
+                            const { isNew, totalDue, pendingAmount } = cardFinancials;
                             if (!isNew) {
                               return (
                                 <>
@@ -4874,7 +4893,7 @@ export default function Bookings() {
 
                       {/* 🎯 Row 2: Bottom Actions Bar (Separate lower row across full width) */}
                       {(() => {
-                        const { isNew, pendingAmount } = getBookingFinancials(booking);
+                        const { isNew, pendingAmount } = cardFinancials;
                         const canCollectPayment = isNew && pendingAmount > 0 && booking.status !== "cancelled";
                         const canMarkPaidOld = !isNew && booking.payment_status !== "paid" && booking.status !== "cancelled";
 
@@ -5285,18 +5304,18 @@ export default function Bookings() {
                                     <CreditCard className="w-3.5 h-3.5 text-primary" />
                                     Payment Installments History ({booking.payments.length})
                                   </span>
-                                  {getBookingFinancials(booking).pendingAmount > 0 && booking.status !== "cancelled" && (
+                                  {cardFinancials.pendingAmount > 0 && booking.status !== "cancelled" && (
                                     <Button
                                       type="button"
                                       size="sm"
                                       variant="ghost"
                                       onClick={() => {
                                         setCollectPaymentBooking(booking);
-                                        setPaymentAmountInput(String(getBookingFinancials(booking).pendingAmount));
+                                        setPaymentAmountInput(String(cardFinancials.pendingAmount));
                                       }}
                                       className="h-6 px-2 text-[11px] text-primary hover:bg-primary/10 font-semibold cursor-pointer"
                                     >
-                                      + Collect Due (₹{getBookingFinancials(booking).pendingAmount.toLocaleString()})
+                                      + Collect Due (₹{cardFinancials.pendingAmount.toLocaleString()})
                                     </Button>
                                   )}
                                 </div>

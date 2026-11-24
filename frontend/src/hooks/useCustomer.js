@@ -8,7 +8,7 @@ const API_URL = `${API_BASE_URL}/customers`;
 /* =========================
    GET ALL CUSTOMERS
 ========================= */
-export function useCustomers(search = "") {
+export function useCustomers(search = "", options = {}) {
   return useQuery({
     queryKey: ["customers", search],
     queryFn: async () => {
@@ -17,6 +17,7 @@ export function useCustomers(search = "") {
       });
       return data;
     },
+    ...options,
   });
 }
 
