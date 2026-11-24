@@ -562,19 +562,19 @@ const Index = () => {
           <FeaturedBikes />
         </div>
 
-        {/* Customer Reviews & Live Activity */}
-        <div className="content-auto">
+        {/* Customer Reviews & Live Activity (Video Reviews) - Temporarily commented out */}
+        {/* <div className="content-auto">
           <Suspense fallback={<div className="min-h-[160px]" />}>
             <CustomerReviews />
           </Suspense>
-        </div>
+        </div> */}
 
-        {/* What Our Users Have to Say — Interactive Story Carousel */}
-        <div className="content-auto">
+        {/* What Our Users Have to Say — Interactive Story Carousel (Customer Stories) - Temporarily commented out */}
+        {/* <div className="content-auto">
           <Suspense fallback={<div className="min-h-[160px]" />}>
             <CustomerStories />
           </Suspense>
-        </div>
+        </div> */}
       </main>
 
       <div className="content-auto">
