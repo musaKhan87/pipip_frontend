@@ -60,7 +60,7 @@ const Contact = () => {
       landmark: "Shri Gaondevi Temple (Gaondevi Mandir), Gokhale Road, Naupada, Thane West.",
       status: "Open Now",
       mapEmbedUrl:
-        "https://maps.google.com/maps?sca_esv=4b9addaf37cb893e&udm&fvr=1&pvq=Cg0vZy8xMXAyY3doZjk5IgsKBXBpcGlwEAIYA4kB2ZIDMycfNMQ&lqi=CgVwaXBpcEip6t69ibWAgAhaCxAAGAAiBXBpcGlwkgEYbW90b3JjeWNsZV9yZW50YWxfYWdlbmN5mgFEQ2k5RFFVbFJRVU52WkVOb2RIbGpSamx2VDJ0Rk1WTnNiSGxWUkdoRFUxWndWbFZXWXpWVWFURnFaREJTVDAxWVl4QUL6AQQIABBM&vet=10CAAQoqAOahcKEwiwi6qx1aCYAxUAAAAAHQAAAAAQDg..i&cs=1&um=1&ie=UTF-8&fb=1&gl=in&sa=X&ftid=0x3be7b959fc5ea1b7:0xc4341f27330392d9",
+        "https://maps.google.com/maps?q=Shri+Gaondevi+Temple,+Gokhale+Rd,+Naupada,+Thane+West,+Maharashtra+400602&t=&z=16&ie=UTF8&iwloc=&output=embed",
       directionsUrl:
         "https://www.google.com/maps/dir/?api=1&destination=Shri+Gaondevi+Temple%2C+Gokhale+Road%2C+Naupada%2C+Thane%2C+Maharashtra+400602%2C+India",
     },
