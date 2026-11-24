@@ -282,7 +282,7 @@ export default function BookBike() {
 
   const SECURITY_DEPOSIT = 2000;
   // ⚠️ TEMPORARY TESTING OVERRIDE: Set to 1 for live Cashfree testing (revert back to 200 after testing)
-  const TOKEN_AMOUNT = 1;
+  const TOKEN_AMOUNT = 200;
 
   const tripHours = useMemo(() => {
     if (!startDate || !endDate) return 0;
