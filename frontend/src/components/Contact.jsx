@@ -56,13 +56,13 @@ const Contact = () => {
       id: "thane",
       city: "Thane",
       name: "Thane Pickup Hub",
-      address: "Near Thane Railway Station / Majiwada Junction, Thane (West), Maharashtra 400601",
-      landmark: "Central Thane Commuter Corridor",
+      address: "Gokhale Rd, near Shri Gaondevi Temple, Ghantali, Naik Wadi, Naupada, Thane West, Thane, Maharashtra 400602",
+      landmark: "Shri Gaondevi Temple (Gaondevi Mandir), Gokhale Road, Naupada, Thane West.",
       status: "Open Now",
       mapEmbedUrl:
-        "https://maps.google.com/maps?q=Thane+Railway+Station+Majiwada+Thane+Maharashtra&t=&z=14&ie=UTF8&iwloc=&output=embed",
+        "https://maps.google.com/maps?sca_esv=4b9addaf37cb893e&udm&fvr=1&pvq=Cg0vZy8xMXAyY3doZjk5IgsKBXBpcGlwEAIYA4kB2ZIDMycfNMQ&lqi=CgVwaXBpcEip6t69ibWAgAhaCxAAGAAiBXBpcGlwkgEYbW90b3JjeWNsZV9yZW50YWxfYWdlbmN5mgFEQ2k5RFFVbFJRVU52WkVOb2RIbGpSamx2VDJ0Rk1WTnNiSGxWUkdoRFUxWndWbFZXWXpWVWFURnFaREJTVDAxWVl4QUL6AQQIABBM&vet=10CAAQoqAOahcKEwiwi6qx1aCYAxUAAAAAHQAAAAAQDg..i&cs=1&um=1&ie=UTF-8&fb=1&gl=in&sa=X&ftid=0x3be7b959fc5ea1b7:0xc4341f27330392d9",
       directionsUrl:
-        "https://www.google.com/maps/dir//Majiwada+Junction,+Thane,+Maharashtra+400601",
+        "https://www.google.com/maps/dir/?api=1&destination=Shri+Gaondevi+Temple%2C+Gokhale+Road%2C+Naupada%2C+Thane%2C+Maharashtra+400602%2C+India",
     },
     {
       id: "surat",
@@ -104,8 +104,8 @@ const Contact = () => {
       formData.vehicleType === "scooter"
         ? "Scooter (Activa / Access 125)"
         : formData.vehicleType === "cruiser"
-        ? "Cruiser (Royal Enfield Hunter 350)"
-        : "Sports Bike / Other"
+          ? "Cruiser (Royal Enfield Hunter 350)"
+          : "Sports Bike / Other"
     )}${formData.message ? `%0A*Note:* ${encodeURIComponent(formData.message)}` : ""}`;
 
     window.open(`https://wa.me/919967406205?text=${text}`, "_blank");
@@ -435,19 +435,17 @@ const Contact = () => {
                       tabIndex={0}
                       role="button"
                       aria-pressed={isSelected}
-                      className={`text-left rounded-3xl p-5 sm:p-6 transition-all cursor-pointer outline-none ${
-                        isSelected
-                          ? "bg-blue-50/40 border-2 border-blue-600 shadow-md ring-4 ring-blue-500/10"
-                          : "bg-white border border-slate-200/90 shadow-xs hover:border-blue-400 hover:bg-slate-50/60"
-                      }`}
+                      className={`text-left rounded-3xl p-5 sm:p-6 transition-all cursor-pointer outline-none ${isSelected
+                        ? "bg-blue-50/40 border-2 border-blue-600 shadow-md ring-4 ring-blue-500/10"
+                        : "bg-white border border-slate-200/90 shadow-xs hover:border-blue-400 hover:bg-slate-50/60"
+                        }`}
                     >
                       <div className="flex items-start gap-3.5">
                         <div
-                          className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border transition-colors ${
-                            isSelected
-                              ? "bg-blue-600 text-white border-blue-600 shadow-sm"
-                              : "bg-blue-50 text-blue-600 border-blue-200/70"
-                          }`}
+                          className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border transition-colors ${isSelected
+                            ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+                            : "bg-blue-50 text-blue-600 border-blue-200/70"
+                            }`}
                         >
                           <MapPin className="w-5 h-5" />
                         </div>
@@ -482,11 +480,10 @@ const Contact = () => {
                                 e.stopPropagation();
                                 handleSelectHub(hub.id);
                               }}
-                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                                isSelected
-                                  ? "bg-blue-600 text-white shadow-xs"
-                                  : "bg-blue-50 hover:bg-blue-100 text-blue-700"
-                              }`}
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${isSelected
+                                ? "bg-blue-600 text-white shadow-xs"
+                                : "bg-blue-50 hover:bg-blue-100 text-blue-700"
+                                }`}
                             >
                               <MapPin className="w-3.5 h-3.5" />
                               <span>{isSelected ? "Showing on Map" : "Show on Map"}</span>
