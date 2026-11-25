@@ -237,11 +237,23 @@ const Contact = () => {
                     </p>
                   </div>
 
-                  <div className="pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-                    <span className="text-xs font-black text-slate-900 group-hover:text-blue-600 transition-colors break-all">
+                  <div
+                    className={`pt-3.5 border-t border-slate-100 flex items-center justify-between ${
+                      method.href.startsWith("mailto:") ? "flex-wrap gap-x-2 gap-y-1.5" : ""
+                    }`}
+                  >
+                    <span
+                      className={`${
+                        method.href.startsWith("mailto:") ? "text-xs break-all" : "text-xs sm:text-[13px]"
+                      } font-black text-slate-900 group-hover:text-blue-600 transition-colors`}
+                    >
                       {method.value}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-black text-blue-600 whitespace-nowrap shrink-0 ml-auto">
+                    <span
+                      className={`inline-flex items-center gap-1 text-xs font-black text-blue-600 ${
+                        method.href.startsWith("mailto:") ? "whitespace-nowrap shrink-0 ml-auto" : ""
+                      }`}
+                    >
                       <span>{method.action}</span>
                       <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                     </span>
