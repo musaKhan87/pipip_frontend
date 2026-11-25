@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -58,16 +58,17 @@ const FeaturedBikes = () => {
   const urlStart = searchParams.get("start");
   const urlEnd = searchParams.get("end");
 
-  // Filter available bikes according to selected category
-  const filteredBikes = (bikes || [])
-    .filter((bike) => bike.status === "available")
-    .filter((bike) => {
-      if (activeCategory === "scooter") return bike.cc <= 125;
-      if (activeCategory === "bike") return bike.cc > 125;
-      return true;
-    });
-
-  const featuredBikes = filteredBikes.length > 0 ? filteredBikes : (bikes || []).slice(0, 8);
+  // Curate up to 8 available bikes according to selected category (4x2 grid on desktop, fast marquee)
+  const featuredBikes = useMemo(() => {
+    const available = (bikes || [])
+      .filter((bike) => bike.status === "available")
+      .filter((bike) => {
+        if (activeCategory === "scooter") return bike.cc <= 125;
+        if (activeCategory === "bike") return bike.cc > 125;
+        return true;
+      });
+    return (available.length > 0 ? available : bikes || []).slice(0, 8);
+  }, [bikes, activeCategory]);
 
   const containerVariants = {
     hidden: { opacity: 0 },
