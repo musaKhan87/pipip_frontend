@@ -893,12 +893,12 @@ export default function BookBike() {
                   <span className="font-bold text-slate-900">₹{calculatePrice(false)}</span>
                 </div>
                 <div className="flex justify-between items-center text-xs">
-                  <span className="text-slate-500 font-medium">Security Deposit (Refundable)</span>
-                  <span className="font-bold text-slate-900">₹{SECURITY_DEPOSIT}</span>
+                  <span className="text-slate-500 font-medium">Security Deposit</span>
+                  <span className="font-bold text-emerald-700">Refundable Deposit</span>
                 </div>
                 <div className="border-t border-slate-200 pt-2 flex justify-between items-center text-xs font-bold">
-                  <span className="text-slate-700">Total Estimation</span>
-                  <span className="text-slate-900">₹{calculatePrice(false) + SECURITY_DEPOSIT}</span>
+                  <span className="text-slate-700">Rental Tariff</span>
+                  <span className="text-slate-900">₹{calculatePrice(false)}</span>
                 </div>
                 <div className="border-t border-slate-200 border-dashed pt-2 flex justify-between items-center">
                   <div>
@@ -912,7 +912,7 @@ export default function BookBike() {
                       Due at Pickup
                     </span>
                     <span className="text-sm font-black text-slate-900">
-                      ₹{calculatePrice(false) + SECURITY_DEPOSIT - TOKEN_AMOUNT}
+                      ₹{Math.max(0, calculatePrice(false) - TOKEN_AMOUNT)} + Deposit
                     </span>
                   </div>
                 </div>
@@ -922,7 +922,7 @@ export default function BookBike() {
               <div className="bg-blue-50/70 border border-blue-100 rounded-xl p-3 text-[11px] text-blue-900 leading-relaxed space-y-1">
                 <p className="font-bold">Next Steps at Pickup:</p>
                 <p>1. Carry your original Aadhaar Card and Driving License for swift physical check-in.</p>
-                <p>2. Pay the remaining rental balance + ₹2,000 security deposit via UPI or Cash.</p>
+                <p>2. Pay the remaining rental balance + refundable security deposit via UPI or Cash.</p>
                 <p>3. Complimentary sanitized helmet included with every vehicle.</p>
               </div>
             </div>
@@ -1023,7 +1023,7 @@ export default function BookBike() {
                 Online Token: <strong className="text-blue-600 font-bold">₹200</strong>
               </span>
               <span className="text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/60">
-                ₹{SECURITY_DEPOSIT} Ref. Deposit at Pickup
+                Refundable Deposit at Pickup
               </span>
             </div>
 
@@ -1034,7 +1034,7 @@ export default function BookBike() {
                   Rental ({durationFormatted}): <strong className="text-slate-900 font-extrabold">₹{calculatePrice(false)}</strong>
                 </span>
                 <span className="text-[11px] font-bold text-blue-700">
-                  Total: ₹{calculatePrice(true)}
+                  + Refundable Deposit
                 </span>
               </div>
             )}
@@ -1159,11 +1159,8 @@ export default function BookBike() {
                       <span className="text-slate-500 font-medium">
                         Security Deposit
                       </span>
-                      <span className="font-bold text-slate-800">
-                        ₹{SECURITY_DEPOSIT}{" "}
-                        <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/60 ml-1">
-                          100% Refundable
-                        </span>
+                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/60">
+                        100% Refundable Deposit
                       </span>
                     </div>
 
@@ -1191,7 +1188,7 @@ export default function BookBike() {
                             Estimated Fare ({durationFormatted})
                           </span>
                           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200/70">
-                            ₹{SECURITY_DEPOSIT} Ref. Deposit
+                            Refundable Deposit
                           </span>
                         </div>
                         <div className="flex items-center justify-between text-xs">
@@ -1213,10 +1210,10 @@ export default function BookBike() {
                           </div>
                           <div className="text-right">
                             <span className="text-[10px] uppercase font-bold text-slate-500 block">
-                              Total with Deposit
+                              At Pickup
                             </span>
-                            <span className="text-base font-black text-blue-700">
-                              ₹{calculatePrice(true)}
+                            <span className="text-xs font-black text-blue-700">
+                              Balance + Deposit
                             </span>
                           </div>
                         </div>
@@ -1372,7 +1369,7 @@ export default function BookBike() {
                                   Estimated Fare ({durationFormatted})
                                 </span>
                                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200/70">
-                                  ₹{SECURITY_DEPOSIT} Ref. Deposit
+                                  Refundable Deposit
                                 </span>
                               </div>
                               <div className="flex items-center justify-between text-xs">
@@ -1394,10 +1391,10 @@ export default function BookBike() {
                                 </div>
                                 <div className="text-right">
                                   <span className="text-[10px] uppercase font-bold text-slate-500 block">
-                                    Total (with Deposit)
+                                    At Pickup
                                   </span>
-                                  <span className="text-sm sm:text-base font-black text-blue-700">
-                                    ₹{calculatePrice(true)}
+                                  <span className="text-xs sm:text-sm font-black text-blue-700">
+                                    Balance + Deposit
                                   </span>
                                 </div>
                               </div>
@@ -1726,12 +1723,12 @@ export default function BookBike() {
                           <span className="font-bold text-slate-900">₹{calculatePrice(false)}</span>
                         </div>
                         <div className="flex justify-between items-center text-slate-600">
-                          <span>Security Deposit (Refundable)</span>
-                          <span className="font-bold text-slate-900">₹{SECURITY_DEPOSIT}</span>
+                          <span>Security Deposit</span>
+                          <span className="font-bold text-emerald-700">Refundable Deposit</span>
                         </div>
                         <div className="border-t border-slate-100 pt-2 flex justify-between items-center font-bold text-slate-800 text-sm">
-                          <span>Total Bill</span>
-                          <span className="text-slate-900">₹{calculatePrice(false) + SECURITY_DEPOSIT}</span>
+                          <span>Rental Bill</span>
+                          <span className="text-slate-900">₹{calculatePrice(false)}</span>
                         </div>
 
                         {/* Token Breakdown */}
@@ -1751,7 +1748,7 @@ export default function BookBike() {
                           <div className="flex justify-between items-center px-1">
                             <span className="text-slate-500 font-medium">Remaining Due at Pickup</span>
                             <span className="font-extrabold text-slate-900">
-                              ₹{calculatePrice(false) + SECURITY_DEPOSIT - TOKEN_AMOUNT}
+                              ₹{Math.max(0, calculatePrice(false) - TOKEN_AMOUNT)} + Deposit
                             </span>
                           </div>
                         </div>
@@ -1761,7 +1758,7 @@ export default function BookBike() {
                       <div className="bg-amber-50 border border-amber-200/80 rounded-xl p-3 flex gap-2 text-amber-900 text-[11px]">
                         <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                         <p className="leading-relaxed">
-                          <strong>Deposit Note:</strong> The ₹{SECURITY_DEPOSIT} security deposit is 100% refundable when you return the vehicle in good condition.
+                          <strong>Deposit Note:</strong> The security deposit is 100% refundable when you return the vehicle in good condition.
                         </p>
                       </div>
 

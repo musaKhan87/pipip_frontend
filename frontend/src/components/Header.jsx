@@ -234,7 +234,7 @@ const Header = () => {
         <div className="flex items-center gap-2">
           {/* Quick WhatsApp Support Pill */}
           <a
-            href="https://wa.me/919967406205?text=Hi%20Pipip%20Rentals%2C%20I%20want%20to%20rent%20a%20bike%2Fscooter"
+            href="https://wa.me/919137858573?text=Hi%20Pipip%20Rentals%2C%20I%20want%20to%20rent%20a%20bike%2Fscooter"
             target="_blank"
             rel="noopener noreferrer"
             aria-label="WhatsApp Support"
@@ -289,7 +289,7 @@ const Header = () => {
                   </div>
                 </div>
                 <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                  Open 7am-11pm
+                  Open 9:30am-10:30pm
                 </span>
               </div>
 
@@ -341,7 +341,7 @@ const Header = () => {
                   </Button>
                 </a>
                 <a
-                  href="https://wa.me/919967406205?text=Hi%20Pipip%20Rentals%2C%20I%20want%20to%20rent%20a%20bike%2Fscooter"
+                  href="https://wa.me/919137858573?text=Hi%20Pipip%20Rentals%2C%20I%20want%20to%20rent%20a%20bike%2Fscooter"
                   target="_blank"
                   rel="noopener noreferrer"
                 >

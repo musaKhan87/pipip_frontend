@@ -74,7 +74,7 @@ const plans = [
 const guarantees = [
   {
     icon: ShieldCheck,
-    title: "₹2,000 Refundable Deposit",
+    title: "Refundable Deposit",
     desc: "100% returned immediately via UPI upon vehicle handover check.",
     color: "text-blue-600 bg-blue-50 border-blue-200/80",
   },
@@ -92,8 +92,8 @@ const guarantees = [
   },
   {
     icon: FileCheck,
-    title: "Verified Commercial RTO",
-    desc: "Full legal permits, valid insurance, and commercial registration.",
+    title: "Valid Insurance & PUC",
+    desc: "Every vehicle carries active insurance, valid PUC, and complete papers.",
     color: "text-purple-600 bg-purple-50 border-purple-200/80",
   },
 ];

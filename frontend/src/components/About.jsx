@@ -7,6 +7,7 @@ import {
   Sparkles,
   Zap,
   Phone,
+  MessageCircle,
   Building2,
   ArrowRight,
   ShieldAlert,
@@ -53,9 +54,9 @@ const stats = [
   },
   {
     icon: ShieldCheck,
-    value: "₹2,000",
-    label: "Security Deposit",
-    sub: "100% Refundable at Return",
+    value: "100%",
+    label: "Refundable Deposit",
+    sub: "Returned Instantly at Drop-off",
     badge: "Instant UPI Return",
     color: "from-emerald-500 to-teal-600",
     glow: "shadow-emerald-500/10",
@@ -87,7 +88,7 @@ const journeySteps = [
   {
     step: "04",
     title: "Return & Instant Refund",
-    desc: "Return the vehicle at your scheduled time. Our hub fleet manager inspects the ride and refunds your ₹2,000 deposit on the spot via UPI.",
+    desc: "Return the vehicle at your scheduled time. Our hub fleet manager inspects the ride and refunds your security deposit on the spot via UPI.",
     icon: CheckCircle2,
     tag: "100% Refundable",
   },
@@ -114,9 +115,9 @@ const features = [
     icon: ShieldCheck,
     color: "from-emerald-500 to-teal-600",
     bg: "bg-emerald-50 text-emerald-600 border-emerald-200/80",
-    title: "Commercial RTO Yellow-Board Permits",
-    description: "Drive legally and safely on all authorized routes across Maharashtra. All vehicles carry commercial permits, insurance, and active PUC.",
-    perk: "100% Legal & Safe",
+    title: "Ride-Ready Fleet & Easy Extensions",
+    description: "Every two-wheeler includes valid insurance, active PUC, and a complimentary sanitized helmet—plus seamless trip extensions across our Mumbai, Thane, and Surat hubs.",
+    perk: "All-Inclusive Convenience",
   },
   {
     icon: Zap,
@@ -130,15 +131,15 @@ const features = [
     icon: ShieldAlert,
     color: "from-teal-500 to-cyan-600",
     bg: "bg-teal-50 text-teal-600 border-teal-200/80",
-    title: "Transparent ₹2,000 Refundable Deposit",
-    description: "A standard ₹2,000 security deposit is collected during vehicle handover and refunded instantly via UPI upon vehicle return and inspection.",
+    title: "Transparent Refundable Deposit",
+    description: "A refundable security deposit is collected during vehicle handover and refunded instantly via UPI upon vehicle return and inspection.",
     perk: "Instant UPI Payout",
   },
   {
     icon: Users,
     color: "from-rose-500 to-orange-500",
     bg: "bg-rose-50 text-rose-600 border-rose-200/80",
-    title: "Daily Hub Hours: 7 AM – 11 PM",
+    title: "Daily Hub Hours: 9:30 AM – 10:30 PM",
     description: "Our hubs are open 7 days a week, supported by dedicated customer assistance and rapid on-call fleet managers.",
     perk: "Dedicated Support",
   },
@@ -293,7 +294,7 @@ const About = () => {
                 Part of Pipip Services
               </h3>
               <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
-                Official RTO Registered Operator
+                Trusted Self-Drive Fleet
               </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
@@ -381,6 +382,19 @@ const About = () => {
               >
                 <Phone className="w-4 h-4 text-white" />
                 <span>Call +91 9967406205</span>
+              </Button>
+            </a>
+            <a
+              href="https://wa.me/919137858573?text=Hi%20Pipip%20Rentals%2C%20I%20want%20to%20rent%20a%20bike%2Fscooter"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Button
+                size="lg"
+                className="h-12 px-6 rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm bg-emerald-500 hover:bg-emerald-600 text-white border border-emerald-400/30 active:scale-95 transition-all flex items-center gap-2 shadow-md shadow-emerald-600/25 cursor-pointer"
+              >
+                <MessageCircle className="w-4 h-4 text-white" />
+                <span>WhatsApp +91 9137858573</span>
               </Button>
             </a>
           </div>

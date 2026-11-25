@@ -108,7 +108,7 @@ const Contact = () => {
           : "Sports Bike / Other"
     )}${formData.message ? `%0A*Note:* ${encodeURIComponent(formData.message)}` : ""}`;
 
-    window.open(`https://wa.me/919967406205?text=${text}`, "_blank");
+    window.open(`https://wa.me/919137858573?text=${text}`, "_blank");
   };
 
   const contactMethods = [
@@ -128,7 +128,7 @@ const Contact = () => {
       title: "WhatsApp Quick Desk",
       description: "Instant bike verification & digital pickup tokens",
       value: "Chat on WhatsApp",
-      href: "https://wa.me/919967406205?text=Hi%20Pipip%20Rentals%2C%20I%20want%20to%20rent%20a%20bike%2Fscooter",
+      href: "https://wa.me/919137858573?text=Hi%20Pipip%20Rentals%2C%20I%20want%20to%20rent%20a%20bike%2Fscooter",
       action: "Open WhatsApp",
       gradient: "from-emerald-600 to-teal-600",
       accent: "text-emerald-600 bg-emerald-50 border-emerald-200",
@@ -178,7 +178,7 @@ const Contact = () => {
             >
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/10 text-blue-900 border border-blue-300/40 text-xs font-black shadow-2xs mb-3.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-                <span>OPEN 7 DAYS A WEEK • 7:00 AM – 11:00 PM</span>
+                <span>OPEN 7 DAYS A WEEK • 9:30 AM – 10:30 PM</span>
               </div>
               <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 tracking-tight leading-[1.15] mb-3">
                 Get In Touch With{" "}
@@ -538,7 +538,7 @@ const Contact = () => {
                         Operating Schedule
                       </h3>
                       <p className="text-xs text-slate-600 leading-relaxed font-normal">
-                        Monday to Sunday: <span className="font-bold text-slate-900">7:00 AM – 11:00 PM</span>
+                        Monday to Sunday: <span className="font-bold text-slate-900">9:30 AM – 10:30 PM</span>
                       </p>
                       <p className="text-[11px] text-slate-400 mt-1 font-medium">
                         Dedicated customer support line for all active rentals.
@@ -558,7 +558,7 @@ const Contact = () => {
                     </p>
                   </div>
                   <a
-                    href="tel:9967406205"
+                    href="tel:9137858573"
                     className="px-4 py-2.5 rounded-xl bg-white text-blue-600 font-black text-xs hover:bg-blue-50 transition-all active:scale-95 shadow-sm"
                   >
                     Call Now

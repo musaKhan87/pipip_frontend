@@ -189,10 +189,10 @@ const RentalForm = () => {
               Our team will contact you shortly to confirm your booking. For
               immediate assistance, call us at{" "}
               <a
-                href="tel:9967406205"
+                href="tel:9137858573"
                 className="text-primary hover:underline font-semibold"
               >
-                9967406205
+                9137858573
               </a>
             </p>
             <Button

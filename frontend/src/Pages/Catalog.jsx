@@ -809,7 +809,7 @@ const BikeCard = ({
           </div>
 
           <div className="mt-2 pt-2 border-t border-slate-200/60 flex items-center justify-between text-[10px] text-slate-500 font-medium">
-            <span>₹2,000 Security Deposit</span>
+            <span>Refundable Security Deposit</span>
             <span className="text-emerald-700 font-black">100% Refundable at Hub</span>
           </div>
         </div>
@@ -1091,7 +1091,7 @@ const ClusterCard = ({
           </div>
 
           <div className="mt-2 pt-2 border-t border-slate-200/60 flex items-center justify-between text-[10px] text-slate-500 font-medium">
-            <span>₹2,000 Security Deposit</span>
+            <span>Refundable Security Deposit</span>
             <span className="text-emerald-700 font-black">100% Refundable at Hub</span>
           </div>
         </div>

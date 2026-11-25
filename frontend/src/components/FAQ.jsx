@@ -36,9 +36,9 @@ const faqs = [
   },
   {
     category: "deposit",
-    question: "How does the ₹2,000 security deposit work, and when is it refunded?",
+    question: "How does the refundable security deposit work, and when is it refunded?",
     answer:
-      "A standard ₹2,000 security deposit is collected during vehicle handover. Upon returning the vehicle at the end of your rental period, our hub manager inspects the ride and immediately initiates the full 100% deposit refund directly to your UPI ID or bank account within 5 to 10 minutes.",
+      "A refundable security deposit (varying by vehicle model) is collected during vehicle handover. Upon returning the vehicle at the end of your rental period, our hub manager inspects the ride and immediately initiates the full 100% deposit refund directly to your UPI ID or bank account within 5 to 10 minutes.",
   },
   {
     category: "documents",
@@ -133,7 +133,7 @@ const FAQ = () => {
               </span>
             </h2>
             <p className="text-xs sm:text-sm md:text-base text-slate-600 max-w-xl mx-auto font-normal leading-relaxed">
-              Transparent answers regarding the ₹200 token lock, original documents, ₹2,000 refundable security deposit, and fleet support.
+              Transparent answers regarding the ₹200 token lock, original documents, refundable security deposit, and fleet support.
             </p>
           </motion.div>
 
@@ -247,7 +247,7 @@ const FAQ = () => {
 
             <div className="flex items-center gap-3 shrink-0">
               <a
-                href="https://wa.me/919967406205?text=Hi%20Pipip%20Rentals%2C%20I%20have%20a%20question%20about%20renting%20a%20scooter"
+                href="https://wa.me/919137858573?text=Hi%20Pipip%20Rentals%2C%20I%20have%20a%20question%20about%20renting%20a%20scooter"
                 target="_blank"
                 rel="noopener noreferrer"
               >

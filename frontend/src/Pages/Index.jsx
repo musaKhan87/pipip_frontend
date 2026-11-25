@@ -190,7 +190,7 @@ const Index = () => {
                 <span className="font-bold text-slate-900 underline decoration-amber-400 decoration-2 underline-offset-2">
                   ₹200 token
                 </span>
-                , and pick up from any Mumbai hub in under 60 seconds.
+                , and pick up from any hub in under 60 seconds.
               </motion.p>
             </div>
 
