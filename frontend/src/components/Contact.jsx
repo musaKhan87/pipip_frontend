@@ -208,7 +208,7 @@ const Contact = () => {
                   viewport={{ once: true }}
                   transition={{ duration: 0.35, delay: index * 0.08 }}
                   whileHover={{ y: -6 }}
-                  className="group relative bg-white border border-slate-200/90 rounded-3xl p-6 lg:p-5 xl:p-6 hover:border-blue-500 hover:shadow-xl hover:shadow-blue-500/10 transition-all duration-300 flex flex-col justify-between shadow-[0_4px_20px_-4px_rgba(15,23,42,0.06)] cursor-pointer overflow-hidden"
+                  className="group relative bg-white border border-slate-200/90 rounded-3xl p-6 hover:border-blue-500 hover:shadow-xl hover:shadow-blue-500/10 transition-all duration-300 flex flex-col justify-between shadow-[0_4px_20px_-4px_rgba(15,23,42,0.06)] cursor-pointer overflow-hidden"
                 >
                   {/* Shimmer sweep */}
                   <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-blue-50/30 to-transparent pointer-events-none" />
@@ -237,11 +237,11 @@ const Contact = () => {
                     </p>
                   </div>
 
-                  <div className="pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-                    <span className="text-xs font-black text-slate-900 group-hover:text-blue-600 transition-colors break-all">
+                  <div className="pt-3.5 border-t border-slate-100 flex items-center justify-between">
+                    <span className="text-xs sm:text-[13px] font-black text-slate-900 group-hover:text-blue-600 transition-colors">
                       {method.value}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-black text-blue-600 shrink-0 whitespace-nowrap ml-auto">
+                    <span className="inline-flex items-center gap-1 text-xs font-black text-blue-600">
                       <span>{method.action}</span>
                       <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                     </span>
