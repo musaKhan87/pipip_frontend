@@ -120,7 +120,7 @@ const Index = () => {
     const rect = el.getBoundingClientRect();
     const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
     const scrollable = el.offsetHeight - window.innerHeight;
-    const targets = [0.06, 0.5, 0.94];
+    const targets = [0.02, 0.5, 0.98];
     const targetY = scrollTop + rect.top + Math.max(0, scrollable * targets[clamped]);
     window.scrollTo({ top: targetY, behavior: "smooth" });
   };
@@ -209,6 +209,13 @@ const Index = () => {
           id="effortless-journey"
           className="relative h-[280vh] sm:h-[300vh] bg-gradient-to-b from-[#F1F5F9]/90 via-white to-[#F8FAFC] border-y border-slate-200/80"
         >
+          {/* 3 Native Scroll-Snap Stops (Enforces One-Step-at-a-Time Inertia Absorption) */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+            <div className="absolute top-0 left-0 right-0 h-[33.33%] snap-start snap-always" />
+            <div className="absolute top-[33.33%] left-0 right-0 h-[33.33%] snap-start snap-always" />
+            <div className="absolute top-[66.66%] left-0 right-0 h-[33.34%] snap-start snap-always" />
+          </div>
+
           <div className="sticky top-14 sm:top-20 h-[calc(100vh-3.5rem)] sm:h-[calc(100vh-5rem)] flex flex-col justify-center py-2 sm:py-3 overflow-x-clip">
             {/* Subtle Ambient Radial Lighting */}
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[750px] h-[380px] bg-blue-500/5 rounded-full blur-3xl transform-gpu pointer-events-none" />
@@ -216,15 +223,25 @@ const Index = () => {
             <div className="container mx-auto px-4 lg:px-8 relative z-10">
               {/* Section Header */}
               <div className="text-center max-w-2xl mx-auto mb-3 sm:mb-5">
-                <motion.div
-                  initial={{ opacity: 0, y: -10 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 text-blue-800 border border-blue-300/40 text-[11px] font-black shadow-2xs mb-2"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                  <span>EFFORTLESS 3-STEP JOURNEY</span>
-                </motion.div>
+                <div className="flex items-center justify-center gap-2 mb-2">
+                  <motion.div
+                    initial={{ opacity: 0, y: -10 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 text-blue-800 border border-blue-300/40 text-[11px] font-black shadow-2xs"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+                    <span>EFFORTLESS 3-STEP JOURNEY</span>
+                  </motion.div>
+                  <button
+                    type="button"
+                    onClick={scrollToFeatured}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 text-[11px] font-bold transition-colors cursor-pointer"
+                  >
+                    <span>Skip to Bikes</span>
+                    <ArrowRight className="w-3 h-3 rotate-90" />
+                  </button>
+                </div>
 
                 <motion.h2
                   initial={{ opacity: 0, y: 15 }}
@@ -328,9 +345,9 @@ const Index = () => {
                     key={activeStep}
                     custom={direction}
                     variants={{
-                      enter: (dir) => ({ opacity: 0, y: dir > 0 ? 16 : -16, scale: 0.985 }),
-                      center: { opacity: 1, y: 0, scale: 1 },
-                      exit: (dir) => ({ opacity: 0, y: dir > 0 ? -16 : 16, scale: 0.985 }),
+                      enter: (dir) => ({ opacity: 0, x: dir > 0 ? 24 : -24, scale: 0.985 }),
+                      center: { opacity: 1, x: 0, scale: 1 },
+                      exit: (dir) => ({ opacity: 0, x: dir > 0 ? -24 : 24, scale: 0.985 }),
                     }}
                     initial="enter"
                     animate="center"
