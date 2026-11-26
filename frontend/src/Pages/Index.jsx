@@ -147,6 +147,20 @@ const Index = () => {
     window.scrollTo({ top: targetY, behavior: "smooth" });
   };
 
+  const snapToStepInstant = (index) => {
+    const clamped = Math.max(0, Math.min(2, index));
+    updateStep(clamped);
+    const el = journeyRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+    const scrollable = el.offsetHeight - window.innerHeight;
+    const targets = [0.04, 0.5, 0.96];
+    const targetY = scrollTop + rect.top + Math.max(0, scrollable * targets[clamped]);
+    lockUntilRef.current = Date.now() + 650;
+    window.scrollTo({ top: targetY, behavior: "auto" });
+  };
+
   // Cooldown-gated step controller: prevents fast trackpad/wheel/touch flicks from skipping steps
   useEffect(() => {
     let wasAbove = false;
@@ -161,23 +175,23 @@ const Index = () => {
       return { rect, headerOffset, pinned };
     };
 
-    // Catch fast mobile/trackpad flicks entering the section from Hero or from below
+    // Catch fast mobile/trackpad flicks entering (or overshooting) the section from Hero or from below
     const onScroll = () => {
       const bounds = getBounds();
       if (!bounds) return;
-      const { rect, headerOffset, pinned } = bounds;
+      const { rect, headerOffset } = bounds;
 
-      if (!bypassLockRef.current && pinned) {
-        if (wasAbove) {
+      if (!bypassLockRef.current) {
+        if (wasAbove && rect.top <= headerOffset + 24) {
           wasAbove = false;
           wasBelow = false;
-          handleStepClick(0);
+          snapToStepInstant(0);
           return;
         }
-        if (wasBelow) {
+        if (wasBelow && rect.bottom >= window.innerHeight - 24) {
           wasAbove = false;
           wasBelow = false;
-          handleStepClick(2);
+          snapToStepInstant(2);
           return;
         }
       }
