@@ -90,6 +90,9 @@ const Index = () => {
   const journeyRef = useRef(null);
   const activeStepRef = useRef(0);
   const touchStartXRef = useRef(null);
+  const touchStartYRef = useRef(null);
+  const lockUntilRef = useRef(0);
+  const bypassLockRef = useRef(false);
 
   const updateStep = (nextStep) => {
     activeStepRef.current = nextStep;
@@ -140,8 +143,80 @@ const Index = () => {
     const scrollable = el.offsetHeight - window.innerHeight;
     const targets = [0.04, 0.5, 0.96];
     const targetY = scrollTop + rect.top + Math.max(0, scrollable * targets[clamped]);
+    lockUntilRef.current = Date.now() + 620;
     window.scrollTo({ top: targetY, behavior: "smooth" });
   };
+
+  // Cooldown-gated step controller: prevents fast trackpad/wheel/touch flicks from skipping steps
+  useEffect(() => {
+    const isJourneyPinned = () => {
+      const el = journeyRef.current;
+      if (!el) return false;
+      const rect = el.getBoundingClientRect();
+      const headerOffset = window.innerWidth >= 640 ? 80 : 56;
+      return rect.top <= headerOffset + 24 && rect.bottom >= window.innerHeight - 24;
+    };
+
+    const onWheel = (e) => {
+      if (bypassLockRef.current || !isJourneyPinned()) return;
+      const dy = e.deltaY;
+      if (Math.abs(dy) < 6) return;
+
+      const now = Date.now();
+      const goingDown = dy > 0;
+      const step = activeStepRef.current;
+
+      // Release naturally when exiting top (step 0 up) or bottom (step 2 down)
+      if ((goingDown && step >= 2) || (!goingDown && step <= 0)) {
+        if (now < lockUntilRef.current) {
+          e.preventDefault();
+        }
+        return;
+      }
+
+      e.preventDefault();
+      if (now < lockUntilRef.current) return;
+
+      handleStepClick(goingDown ? step + 1 : step - 1);
+    };
+
+    const onTouchStart = (e) => {
+      touchStartYRef.current = e.touches?.[0]?.clientY ?? null;
+    };
+
+    const onTouchMove = (e) => {
+      if (bypassLockRef.current || touchStartYRef.current === null || !isJourneyPinned()) return;
+      const currentY = e.touches?.[0]?.clientY;
+      if (currentY === undefined) return;
+      const dy = touchStartYRef.current - currentY; // > 0 means scrolling down
+      const now = Date.now();
+      const step = activeStepRef.current;
+      const goingDown = dy > 0;
+
+      if ((goingDown && step >= 2) || (!goingDown && step <= 0)) {
+        if (now < lockUntilRef.current) {
+          e.preventDefault();
+        }
+        return;
+      }
+
+      if (Math.abs(dy) > 22) {
+        e.preventDefault();
+        if (now < lockUntilRef.current) return;
+        touchStartYRef.current = currentY;
+        handleStepClick(goingDown ? step + 1 : step - 1);
+      }
+    };
+
+    window.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => {
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
+    };
+  }, []);
 
   const handleTouchStart = (e) => {
     touchStartXRef.current = e.touches?.[0]?.clientX ?? null;
@@ -206,6 +281,10 @@ const Index = () => {
   }, [location]);
 
   const scrollToFeatured = () => {
+    bypassLockRef.current = true;
+    setTimeout(() => {
+      bypassLockRef.current = false;
+    }, 900);
     const el = document.getElementById("featured-rides");
     if (el) {
       el.scrollIntoView({ behavior: "smooth" });
@@ -225,7 +304,7 @@ const Index = () => {
         <section
           ref={journeyRef}
           id="effortless-journey"
-          className="relative h-[240vh] sm:h-[260vh] bg-gradient-to-b from-[#F1F5F9]/90 via-white to-[#F8FAFC] border-y border-slate-200/80"
+          className="relative h-[280vh] sm:h-[300vh] bg-gradient-to-b from-[#F1F5F9]/90 via-white to-[#F8FAFC] border-y border-slate-200/80"
         >
           <div className="sticky top-14 sm:top-20 h-[calc(100vh-3.5rem)] sm:h-[calc(100vh-5rem)] flex flex-col justify-center py-2 sm:py-3 overflow-x-clip">
             {/* Subtle Ambient Radial Lighting */}
