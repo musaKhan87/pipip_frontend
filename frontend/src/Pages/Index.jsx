@@ -560,12 +560,12 @@ const Index = () => {
           <FeaturedBikes />
         </div>
 
-        {/* Customer Reviews & Live Activity (Video Reviews) - Temporarily commented out */}
-        {/* <div className="content-auto">
+        {/* Customer Google Reviews (Video Reviews & Customer Stories remain commented out) */}
+        <div className="content-auto">
           <Suspense fallback={<div className="min-h-[160px]" />}>
             <CustomerReviews />
           </Suspense>
-        </div> */}
+        </div>
 
         {/* What Our Users Have to Say — Interactive Story Carousel (Customer Stories) - Temporarily commented out */}
         {/* <div className="content-auto">
