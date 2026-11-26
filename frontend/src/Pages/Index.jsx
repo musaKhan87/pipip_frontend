@@ -109,18 +109,18 @@ const Index = () => {
     mass: 0.35,
   });
 
-  // Continuous GPU-composited transforms for each of the 3 stacked step cards
-  const card0Opacity = useTransform(smoothProgress, [0, 0.25, 0.37], [1, 1, 0]);
-  const card0Y = useTransform(smoothProgress, [0, 0.25, 0.37], [0, 0, -28]);
-  const card0Scale = useTransform(smoothProgress, [0, 0.25, 0.37], [1, 1, 0.96]);
+  // Non-overlapping GPU-composited transforms so only ONE card is ever visible at a time
+  const card0Opacity = useTransform(smoothProgress, [0, 0.25, 0.32], [1, 1, 0]);
+  const card0Y = useTransform(smoothProgress, [0, 0.25, 0.32], [0, 0, -20]);
+  const card0Scale = useTransform(smoothProgress, [0, 0.25, 0.32], [1, 1, 0.97]);
 
-  const card1Opacity = useTransform(smoothProgress, [0.24, 0.36, 0.62, 0.74], [0, 1, 1, 0]);
-  const card1Y = useTransform(smoothProgress, [0.24, 0.36, 0.62, 0.74], [28, 0, 0, -28]);
-  const card1Scale = useTransform(smoothProgress, [0.24, 0.36, 0.62, 0.74], [0.96, 1, 1, 0.96]);
+  const card1Opacity = useTransform(smoothProgress, [0.32, 0.39, 0.61, 0.68], [0, 1, 1, 0]);
+  const card1Y = useTransform(smoothProgress, [0.32, 0.39, 0.61, 0.68], [20, 0, 0, -20]);
+  const card1Scale = useTransform(smoothProgress, [0.32, 0.39, 0.61, 0.68], [0.97, 1, 1, 0.97]);
 
-  const card2Opacity = useTransform(smoothProgress, [0.62, 0.74, 1], [0, 1, 1]);
-  const card2Y = useTransform(smoothProgress, [0.62, 0.74, 1], [28, 0, 0]);
-  const card2Scale = useTransform(smoothProgress, [0.62, 0.74, 1], [0.96, 1, 1]);
+  const card2Opacity = useTransform(smoothProgress, [0.68, 0.75, 1], [0, 1, 1]);
+  const card2Y = useTransform(smoothProgress, [0.68, 0.75, 1], [20, 0, 0]);
+  const card2Scale = useTransform(smoothProgress, [0.68, 0.75, 1], [0.97, 1, 1]);
 
   // Threshold segmentation only for station disc highlights & pointer-events
   useMotionValueEvent(scrollYProgress, "change", (latest) => {
@@ -350,7 +350,7 @@ const Index = () => {
                 {/* STEP 1 CARD */}
                 <motion.div
                   style={{ opacity: card0Opacity, y: card0Y, scale: card0Scale }}
-                  className={`bg-white/95 backdrop-blur-xl border border-slate-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xl shadow-slate-900/5 relative overflow-hidden transform-gpu ${
+                  className={`bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xl shadow-slate-900/5 relative overflow-hidden transform-gpu ${
                     activeStep === 0 ? "pointer-events-auto z-20" : "pointer-events-none z-10"
                   }`}
                 >
@@ -418,7 +418,7 @@ const Index = () => {
                 {/* STEP 2 CARD */}
                 <motion.div
                   style={{ opacity: card1Opacity, y: card1Y, scale: card1Scale }}
-                  className={`bg-white/95 backdrop-blur-xl border border-slate-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xl shadow-slate-900/5 absolute inset-0 overflow-hidden transform-gpu flex flex-col justify-between ${
+                  className={`bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xl shadow-slate-900/5 absolute inset-0 overflow-hidden transform-gpu flex flex-col justify-between ${
                     activeStep === 1 ? "pointer-events-auto z-20" : "pointer-events-none z-10"
                   }`}
                 >
@@ -490,7 +490,7 @@ const Index = () => {
                 {/* STEP 3 CARD */}
                 <motion.div
                   style={{ opacity: card2Opacity, y: card2Y, scale: card2Scale }}
-                  className={`bg-white/95 backdrop-blur-xl border border-slate-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xl shadow-slate-900/5 absolute inset-0 overflow-hidden transform-gpu flex flex-col justify-between ${
+                  className={`bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xl shadow-slate-900/5 absolute inset-0 overflow-hidden transform-gpu flex flex-col justify-between ${
                     activeStep === 2 ? "pointer-events-auto z-20" : "pointer-events-none z-10"
                   }`}
                 >
