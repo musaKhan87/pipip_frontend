@@ -209,18 +209,18 @@ const Index = () => {
           id="effortless-journey"
           className="relative h-[280vh] sm:h-[300vh] bg-gradient-to-b from-[#F1F5F9]/90 via-white to-[#F8FAFC] border-y border-slate-200/80"
         >
-          <div className="sticky top-14 sm:top-20 h-[calc(100vh-3.5rem)] sm:h-[calc(100vh-5rem)] flex flex-col justify-center py-2 sm:py-6 overflow-hidden">
+          <div className="sticky top-14 sm:top-20 h-[calc(100vh-3.5rem)] sm:h-[calc(100vh-5rem)] flex flex-col justify-center py-2 sm:py-3 overflow-x-clip">
             {/* Subtle Ambient Radial Lighting */}
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[750px] h-[380px] bg-blue-500/5 rounded-full blur-3xl transform-gpu pointer-events-none" />
 
             <div className="container mx-auto px-4 lg:px-8 relative z-10">
               {/* Section Header */}
-              <div className="text-center max-w-2xl mx-auto mb-5 sm:mb-10">
+              <div className="text-center max-w-2xl mx-auto mb-3 sm:mb-5">
                 <motion.div
                   initial={{ opacity: 0, y: -10 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
-                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/10 text-blue-800 border border-blue-300/40 text-xs font-black shadow-2xs mb-2.5 sm:mb-3.5"
+                  className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 text-blue-800 border border-blue-300/40 text-[11px] font-black shadow-2xs mb-2"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-blue-600" />
                   <span>EFFORTLESS 3-STEP JOURNEY</span>
@@ -231,7 +231,7 @@ const Index = () => {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ duration: 0.4 }}
-                  className="text-2xl sm:text-4xl lg:text-5xl font-display font-black text-slate-900 tracking-tight leading-[1.15]"
+                  className="text-2xl sm:text-3xl lg:text-4xl font-display font-black text-slate-900 tracking-tight leading-[1.15]"
                 >
                   Rent in Minutes,{" "}
                   <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500">
@@ -244,7 +244,7 @@ const Index = () => {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ duration: 0.4, delay: 0.1 }}
-                  className="text-xs sm:text-sm md:text-base text-slate-600 mt-2 sm:mt-3 max-w-xl mx-auto leading-relaxed"
+                  className="text-xs sm:text-sm text-slate-600 mt-1.5 max-w-xl mx-auto leading-relaxed"
                 >
                   Choose your ride, reserve with a{" "}
                   <span className="font-bold text-slate-900 underline decoration-amber-400 decoration-2 underline-offset-2">
@@ -255,10 +255,10 @@ const Index = () => {
               </div>
 
               {/* Highway Connected Station Rail (No Plain Cards!) */}
-              <div className="max-w-4xl mx-auto mb-4 sm:mb-7">
+              <div className="max-w-4xl mx-auto mb-3 sm:mb-5">
                 <div className="relative flex items-start justify-between">
                   {/* Connecting Neon Track Line - perfectly centered through the station discs */}
-                  <div className="absolute left-6 sm:left-7 right-6 sm:right-7 top-6 sm:top-7 -translate-y-1/2 h-1.5 bg-slate-200 rounded-full z-0 overflow-hidden">
+                  <div className="absolute left-6 sm:left-7 right-6 sm:right-7 top-5 sm:top-6 -translate-y-1/2 h-1.5 bg-slate-200 rounded-full z-0 overflow-hidden">
                     <motion.div
                       className="h-full bg-gradient-to-r from-blue-600 via-amber-500 to-emerald-500"
                       initial={{ width: "0%" }}
@@ -283,7 +283,7 @@ const Index = () => {
                       >
                         {/* Station Disc */}
                         <div
-                          className={`w-12 sm:w-14 h-12 sm:h-14 rounded-2xl flex items-center justify-center transition-all duration-300 shadow-md ${isActive
+                          className={`w-10 sm:w-12 h-10 sm:h-12 rounded-2xl flex items-center justify-center transition-all duration-300 shadow-md ${isActive
                             ? `bg-gradient-to-br ${step.color} text-white ring-4 ring-blue-500/20 scale-110 shadow-lg`
                             : isDone
                               ? "bg-slate-900 text-emerald-400"
@@ -291,23 +291,23 @@ const Index = () => {
                             }`}
                         >
                           {isDone ? (
-                            <Check className="w-5 h-5 stroke-[3]" />
+                            <Check className="w-4 h-4 sm:w-5 sm:h-5 stroke-[3]" />
                           ) : (
-                            <step.icon className="w-5 sm:w-6 h-5 sm:h-6" />
+                            <step.icon className="w-4 sm:w-5 h-4 sm:h-5" />
                           )}
                         </div>
 
                         {/* Station Label */}
-                        <div className="mt-2 text-center">
+                        <div className="mt-1.5 text-center">
                           <span
-                            className={`text-xs font-black tracking-tight block ${isActive
+                            className={`text-[11px] sm:text-xs font-black tracking-tight block ${isActive
                               ? "text-blue-700 font-extrabold"
                               : "text-slate-600 group-hover:text-slate-900"
                               }`}
                           >
                             {step.label}
                           </span>
-                          <span className="text-[10px] text-slate-400 font-semibold uppercase">
+                          <span className="text-[9px] sm:text-[10px] text-slate-400 font-semibold uppercase">
                             Step {step.stepNum}
                           </span>
                         </div>
@@ -336,7 +336,7 @@ const Index = () => {
                     animate="center"
                     exit="exit"
                     transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-                    className="bg-white/95 backdrop-blur-xl border border-slate-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-xl shadow-slate-900/5 relative overflow-hidden transform-gpu"
+                    className="bg-white/95 backdrop-blur-xl border border-slate-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xl shadow-slate-900/5 relative overflow-hidden transform-gpu"
                   >
                     {/* Subtle Accent Glow (GPU Layer) */}
                     <div
@@ -345,22 +345,22 @@ const Index = () => {
                     />
 
                     {/* Header info */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 sm:pb-5 border-b border-slate-100">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 pb-3 sm:pb-3.5 border-b border-slate-100">
                       <div>
                         <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
                           PHASE {stepsData[activeStep].stepNum} OF 03
                         </span>
-                        <h3 className="text-lg sm:text-2xl font-display font-black text-slate-900 mt-1">
+                        <h3 className="text-base sm:text-xl font-display font-black text-slate-900 mt-1">
                           {stepsData[activeStep].title}
                         </h3>
                       </div>
-                      <p className="text-xs sm:text-sm text-slate-500 max-w-md sm:text-right">
+                      <p className="text-xs text-slate-500 max-w-md sm:text-right">
                         {stepsData[activeStep].desc}
                       </p>
                     </div>
 
                     {/* Body Content based on Step */}
-                    <div className="py-4 sm:py-6">
+                    <div className="pt-3 sm:pt-4">
                       {/* STEP 1: FLEET SHOWCASE */}
                       {activeStep === 0 && (
                         <div className="space-y-4">
