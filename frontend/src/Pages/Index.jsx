@@ -6,7 +6,7 @@ import FeaturedBikes from "../components/FeaturedBIke";
 import MobileBottomNav from "../components/MobileBottomNav";
 import useSEO from "../hooks/useSEO";
 import { useBikes } from "../hooks/useBikes";
-import { motion, AnimatePresence, useScroll, useMotionValueEvent } from "framer-motion";
+import { motion, useScroll, useSpring, useTransform, useMotionValueEvent } from "framer-motion";
 
 // ⚡ Lazy-loaded below-the-fold components (deferred to protect LCP & initial TBT)
 const CarRentalBanner = lazy(() => import("../components/CarRentalBanner"));
@@ -87,24 +87,42 @@ const Index = () => {
   const navigate = useNavigate();
   const { data: bikes } = useBikes();
   const [activeStep, setActiveStep] = useState(0);
-  const [direction, setDirection] = useState(1);
   const journeyRef = useRef(null);
   const activeStepRef = useRef(0);
   const touchStartXRef = useRef(null);
 
   const updateStep = (nextStep) => {
-    setDirection(nextStep >= activeStepRef.current ? 1 : -1);
     activeStepRef.current = nextStep;
     setActiveStep(nextStep);
   };
 
-  // Native sticky scroll: Tracks progress from 0.0 to 1.0 across the 300vh runway
+  // Continuous scroll progress across the sticky runway
   const { scrollYProgress } = useScroll({
     target: journeyRef,
     offset: ["start start", "end end"],
   });
 
-  // Threshold segmentation: 3 discrete steps (0, 1, 2)
+  // Weighted spring smoothing for Squarespace-like fluid momentum
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 120,
+    damping: 24,
+    mass: 0.35,
+  });
+
+  // Continuous GPU-composited transforms for each of the 3 stacked step cards
+  const card0Opacity = useTransform(smoothProgress, [0, 0.25, 0.37], [1, 1, 0]);
+  const card0Y = useTransform(smoothProgress, [0, 0.25, 0.37], [0, 0, -28]);
+  const card0Scale = useTransform(smoothProgress, [0, 0.25, 0.37], [1, 1, 0.96]);
+
+  const card1Opacity = useTransform(smoothProgress, [0.24, 0.36, 0.62, 0.74], [0, 1, 1, 0]);
+  const card1Y = useTransform(smoothProgress, [0.24, 0.36, 0.62, 0.74], [28, 0, 0, -28]);
+  const card1Scale = useTransform(smoothProgress, [0.24, 0.36, 0.62, 0.74], [0.96, 1, 1, 0.96]);
+
+  const card2Opacity = useTransform(smoothProgress, [0.62, 0.74, 1], [0, 1, 1]);
+  const card2Y = useTransform(smoothProgress, [0.62, 0.74, 1], [28, 0, 0]);
+  const card2Scale = useTransform(smoothProgress, [0.62, 0.74, 1], [0.96, 1, 1]);
+
+  // Threshold segmentation only for station disc highlights & pointer-events
   useMotionValueEvent(scrollYProgress, "change", (latest) => {
     const next = latest < 0.33 ? 0 : latest < 0.67 ? 1 : 2;
     if (next !== activeStepRef.current) {
@@ -120,7 +138,7 @@ const Index = () => {
     const rect = el.getBoundingClientRect();
     const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
     const scrollable = el.offsetHeight - window.innerHeight;
-    const targets = [0.02, 0.5, 0.98];
+    const targets = [0.04, 0.5, 0.96];
     const targetY = scrollTop + rect.top + Math.max(0, scrollable * targets[clamped]);
     window.scrollTo({ top: targetY, behavior: "smooth" });
   };
@@ -207,15 +225,8 @@ const Index = () => {
         <section
           ref={journeyRef}
           id="effortless-journey"
-          className="relative h-[280vh] sm:h-[300vh] bg-gradient-to-b from-[#F1F5F9]/90 via-white to-[#F8FAFC] border-y border-slate-200/80"
+          className="relative h-[240vh] sm:h-[260vh] bg-gradient-to-b from-[#F1F5F9]/90 via-white to-[#F8FAFC] border-y border-slate-200/80"
         >
-          {/* 3 Native Scroll-Snap Stops (Enforces One-Step-at-a-Time Inertia Absorption) */}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-            <div className="absolute top-0 left-0 right-0 h-[33.33%] snap-start snap-always" />
-            <div className="absolute top-[33.33%] left-0 right-0 h-[33.33%] snap-start snap-always" />
-            <div className="absolute top-[66.66%] left-0 right-0 h-[33.34%] snap-start snap-always" />
-          </div>
-
           <div className="sticky top-14 sm:top-20 h-[calc(100vh-3.5rem)] sm:h-[calc(100vh-5rem)] flex flex-col justify-center py-2 sm:py-3 overflow-x-clip">
             {/* Subtle Ambient Radial Lighting */}
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[750px] h-[380px] bg-blue-500/5 rounded-full blur-3xl transform-gpu pointer-events-none" />
@@ -274,15 +285,11 @@ const Index = () => {
               {/* Highway Connected Station Rail (No Plain Cards!) */}
               <div className="max-w-4xl mx-auto mb-3 sm:mb-5">
                 <div className="relative flex items-start justify-between">
-                  {/* Connecting Neon Track Line - perfectly centered through the station discs */}
+                  {/* Connecting Neon Track Line - smoothly scrubbed by scrollYProgress */}
                   <div className="absolute left-6 sm:left-7 right-6 sm:right-7 top-5 sm:top-6 -translate-y-1/2 h-1.5 bg-slate-200 rounded-full z-0 overflow-hidden">
                     <motion.div
-                      className="h-full bg-gradient-to-r from-blue-600 via-amber-500 to-emerald-500"
-                      initial={{ width: "0%" }}
-                      animate={{
-                        width: activeStep === 0 ? "0%" : activeStep === 1 ? "50%" : "100%",
-                      }}
-                      transition={{ duration: 0.4 }}
+                      className="h-full w-full bg-gradient-to-r from-blue-600 via-amber-500 to-emerald-500 origin-left transform-gpu"
+                      style={{ scaleX: smoothProgress }}
                     />
                   </div>
 
@@ -334,190 +341,211 @@ const Index = () => {
                 </div>
               </div>
 
-              {/* Interactive Live Stage Display (Dynamic Content based on Active Step) */}
+              {/* Interactive Live Stage Display (Continuous Scroll-Linked Cross-Dissolve Deck) */}
               <div
-                className="max-w-4xl mx-auto"
+                className="max-w-4xl mx-auto relative min-h-[300px] sm:min-h-[280px]"
                 onTouchStart={handleTouchStart}
                 onTouchEnd={handleTouchEnd}
               >
-                <AnimatePresence mode="wait" custom={direction}>
-                  <motion.div
-                    key={activeStep}
-                    custom={direction}
-                    variants={{
-                      enter: (dir) => ({ opacity: 0, x: dir > 0 ? 24 : -24, scale: 0.985 }),
-                      center: { opacity: 1, x: 0, scale: 1 },
-                      exit: (dir) => ({ opacity: 0, x: dir > 0 ? -24 : 24, scale: 0.985 }),
-                    }}
-                    initial="enter"
-                    animate="center"
-                    exit="exit"
-                    transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-                    className="bg-white/95 backdrop-blur-xl border border-slate-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xl shadow-slate-900/5 relative overflow-hidden transform-gpu"
-                  >
-                    {/* Subtle Accent Glow (GPU Layer) */}
-                    <div
-                      className="absolute -top-20 -right-20 w-60 h-60 rounded-full blur-2xl transform-gpu pointer-events-none opacity-50"
-                      style={{ background: stepsData[activeStep].glowColor }}
-                    />
+                {/* STEP 1 CARD */}
+                <motion.div
+                  style={{ opacity: card0Opacity, y: card0Y, scale: card0Scale }}
+                  className={`bg-white/95 backdrop-blur-xl border border-slate-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xl shadow-slate-900/5 relative overflow-hidden transform-gpu ${
+                    activeStep === 0 ? "pointer-events-auto z-20" : "pointer-events-none z-10"
+                  }`}
+                >
+                  <div
+                    className="absolute -top-20 -right-20 w-60 h-60 rounded-full blur-2xl transform-gpu pointer-events-none opacity-50"
+                    style={{ background: stepsData[0].glowColor }}
+                  />
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 pb-3 sm:pb-3.5 border-b border-slate-100">
+                    <div>
+                      <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                        PHASE 01 OF 03
+                      </span>
+                      <h3 className="text-base sm:text-xl font-display font-black text-slate-900 mt-1">
+                        {stepsData[0].title}
+                      </h3>
+                    </div>
+                    <p className="text-xs text-slate-500 max-w-md sm:text-right">
+                      {stepsData[0].desc}
+                    </p>
+                  </div>
+                  <div className="pt-3 sm:pt-4 space-y-4">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+                      {fleetModels.map((model, i) => (
+                        <div
+                          key={i}
+                          className="p-3 sm:p-3.5 rounded-2xl bg-slate-50/80 hover:bg-blue-50/60 border border-slate-200/80 hover:border-blue-300 transition-colors text-center group cursor-pointer"
+                          onClick={() => {
+                            if (model.bikeId) {
+                              navigate(`/book/${model.bikeId}`);
+                            } else {
+                              navigate(`/catalog?cc=${model.fallbackCc}`);
+                            }
+                          }}
+                        >
+                          <span className="text-[9px] font-bold text-blue-700 bg-blue-100/70 px-2 py-0.5 rounded-full inline-block mb-1">
+                            {model.tag}
+                          </span>
+                          <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                            {model.name}
+                          </p>
+                          <p className="text-[11px] text-slate-500">{model.cc}</p>
+                          <p className="text-xs font-black text-blue-600 mt-1">
+                            {model.rate}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="flex items-center justify-between pt-2">
+                      <span className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                        Live Hub Availability • Sanity Inspected
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleStepClick(1)}
+                        className="text-xs font-extrabold text-blue-700 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
+                      >
+                        <span>Next: See How ₹200 Token Works</span>
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </motion.div>
 
-                    {/* Header info */}
+                {/* STEP 2 CARD */}
+                <motion.div
+                  style={{ opacity: card1Opacity, y: card1Y, scale: card1Scale }}
+                  className={`bg-white/95 backdrop-blur-xl border border-slate-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xl shadow-slate-900/5 absolute inset-0 overflow-hidden transform-gpu flex flex-col justify-between ${
+                    activeStep === 1 ? "pointer-events-auto z-20" : "pointer-events-none z-10"
+                  }`}
+                >
+                  <div
+                    className="absolute -top-20 -right-20 w-60 h-60 rounded-full blur-2xl transform-gpu pointer-events-none opacity-50"
+                    style={{ background: stepsData[1].glowColor }}
+                  />
+                  <div>
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 pb-3 sm:pb-3.5 border-b border-slate-100">
                       <div>
                         <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                          PHASE {stepsData[activeStep].stepNum} OF 03
+                          PHASE 02 OF 03
                         </span>
                         <h3 className="text-base sm:text-xl font-display font-black text-slate-900 mt-1">
-                          {stepsData[activeStep].title}
+                          {stepsData[1].title}
                         </h3>
                       </div>
                       <p className="text-xs text-slate-500 max-w-md sm:text-right">
-                        {stepsData[activeStep].desc}
+                        {stepsData[1].desc}
                       </p>
                     </div>
-
-                    {/* Body Content based on Step */}
-                    <div className="pt-3 sm:pt-4">
-                      {/* STEP 1: FLEET SHOWCASE */}
-                      {activeStep === 0 && (
-                        <div className="space-y-4">
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
-                            {fleetModels.map((model, i) => (
-                              <div
-                                key={i}
-                                className="p-3 sm:p-3.5 rounded-2xl bg-slate-50/80 hover:bg-blue-50/60 border border-slate-200/80 hover:border-blue-300 transition-all text-center group cursor-pointer"
-                                onClick={() => {
-                                  if (model.bikeId) {
-                                    navigate(`/book/${model.bikeId}`);
-                                  } else {
-                                    navigate(`/catalog?cc=${model.fallbackCc}`);
-                                  }
-                                }}
-                              >
-                                <span className="text-[9px] font-bold text-blue-700 bg-blue-100/70 px-2 py-0.5 rounded-full inline-block mb-1">
-                                  {model.tag}
-                                </span>
-                                <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                                  {model.name}
-                                </p>
-                                <p className="text-[11px] text-slate-500">{model.cc}</p>
-                                <p className="text-xs font-black text-blue-600 mt-1">
-                                  {model.rate}
-                                </p>
-                              </div>
-                            ))}
-                          </div>
-                          <div className="flex items-center justify-between pt-2">
-                            <span className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                              Live Hub Availability • Sanity Inspected
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleStepClick(1)}
-                              className="text-xs font-extrabold text-blue-700 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
-                            >
-                              <span>Next: See How ₹200 Token Works</span>
-                              <ChevronRight className="w-4 h-4" />
-                            </button>
-                          </div>
+                    <div className="pt-3 sm:pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                      <div className="p-3.5 sm:p-4 rounded-2xl bg-rose-50/60 border border-rose-200/80 space-y-2">
+                        <div className="flex items-center gap-2 text-rose-700 font-bold text-xs uppercase tracking-wider">
+                          <XCircle className="w-4 h-4 text-rose-500" />
+                          <span>Traditional Rentals</span>
                         </div>
-                      )}
+                        <p className="text-xs text-rose-900/80 leading-relaxed">
+                          {stepsData[1].comparison.traditional}
+                        </p>
+                        <span className="inline-block text-[10px] font-extrabold text-rose-700 bg-rose-100/80 px-2 py-0.5 rounded-md">
+                          Heavy Cash Locked Upfront ❌
+                        </span>
+                      </div>
 
-                      {/* STEP 2: ₹200 TOKEN VALUE COMPARISON */}
-                      {activeStep === 1 && (
-                        <div className="space-y-4">
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                            {/* Traditional Way */}
-                            <div className="p-3.5 sm:p-4 rounded-2xl bg-rose-50/60 border border-rose-200/80 space-y-2">
-                              <div className="flex items-center gap-2 text-rose-700 font-bold text-xs uppercase tracking-wider">
-                                <XCircle className="w-4 h-4 text-rose-500" />
-                                <span>Traditional Rentals</span>
-                              </div>
-                              <p className="text-xs text-rose-900/80 leading-relaxed">
-                                {stepsData[1].comparison.traditional}
-                              </p>
-                              <span className="inline-block text-[10px] font-extrabold text-rose-700 bg-rose-100/80 px-2 py-0.5 rounded-md">
-                                Heavy Cash Locked Upfront ❌
-                              </span>
-                            </div>
-
-                            {/* Pipip Flexi-Token */}
-                            <div className="p-3.5 sm:p-4 rounded-2xl bg-emerald-50/80 border border-emerald-300 space-y-2 shadow-xs">
-                              <div className="flex items-center gap-2 text-emerald-800 font-extrabold text-xs uppercase tracking-wider">
-                                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                                <span>Pipip Flexi-Reserve</span>
-                              </div>
-                              <p className="text-xs text-emerald-950 leading-relaxed font-medium">
-                                {stepsData[1].comparison.pipip}
-                              </p>
-                              <span className="inline-block text-[10px] font-black text-emerald-800 bg-emerald-200/70 px-2.5 py-0.5 rounded-md">
-                                Just ₹200 to Lock • 100% Peace of Mind ✅
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center justify-between pt-2">
-                            <button
-                              type="button"
-                              onClick={() => handleStepClick(0)}
-                              className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
-                            >
-                              ← Back to Fleet
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleStepClick(2)}
-                              className="text-xs font-extrabold text-amber-700 hover:text-amber-800 flex items-center gap-1 cursor-pointer"
-                            >
-                              <span>Next: See 60-Second Pickup &amp; Perks</span>
-                              <ChevronRight className="w-4 h-4" />
-                            </button>
-                          </div>
+                      <div className="p-3.5 sm:p-4 rounded-2xl bg-emerald-50/80 border border-emerald-300 space-y-2 shadow-xs">
+                        <div className="flex items-center gap-2 text-emerald-800 font-extrabold text-xs uppercase tracking-wider">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                          <span>Pipip Flexi-Reserve</span>
                         </div>
-                      )}
-
-                      {/* STEP 3: PICKUP CHECKLIST & HANDOVER */}
-                      {activeStep === 2 && (
-                        <div className="space-y-4">
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
-                            {stepsData[2].perks.map((perk, i) => (
-                              <div
-                                key={i}
-                                className="p-2.5 sm:p-3 rounded-xl bg-slate-50/80 border border-slate-200/80 flex items-center gap-2.5"
-                              >
-                                <div className="w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-600 flex items-center justify-center shrink-0">
-                                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                                </div>
-                                <span className="text-xs font-semibold text-slate-800">
-                                  {perk}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-
-                          <div className="flex items-center justify-between pt-2">
-                            <button
-                              type="button"
-                              onClick={() => handleStepClick(1)}
-                              className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
-                            >
-                              ← Back to ₹200 Token
-                            </button>
-                            <button
-                              type="button"
-                              onClick={scrollToFeatured}
-                              className="text-xs font-black text-emerald-700 hover:text-emerald-800 flex items-center gap-1 cursor-pointer"
-                            >
-                              <span>Ready to Ride? Browse Available Vehicles</span>
-                              <ArrowRight className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-                      )}
+                        <p className="text-xs text-emerald-950 leading-relaxed font-medium">
+                          {stepsData[1].comparison.pipip}
+                        </p>
+                        <span className="inline-block text-[10px] font-black text-emerald-800 bg-emerald-200/70 px-2.5 py-0.5 rounded-md">
+                          Just ₹200 to Lock • 100% Peace of Mind ✅
+                        </span>
+                      </div>
                     </div>
-                  </motion.div>
-                </AnimatePresence>
+                  </div>
+                  <div className="flex items-center justify-between pt-3">
+                    <button
+                      type="button"
+                      onClick={() => handleStepClick(0)}
+                      className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+                    >
+                      ← Back to Fleet
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleStepClick(2)}
+                      className="text-xs font-extrabold text-amber-700 hover:text-amber-800 flex items-center gap-1 cursor-pointer"
+                    >
+                      <span>Next: See 60-Second Pickup &amp; Perks</span>
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </motion.div>
+
+                {/* STEP 3 CARD */}
+                <motion.div
+                  style={{ opacity: card2Opacity, y: card2Y, scale: card2Scale }}
+                  className={`bg-white/95 backdrop-blur-xl border border-slate-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xl shadow-slate-900/5 absolute inset-0 overflow-hidden transform-gpu flex flex-col justify-between ${
+                    activeStep === 2 ? "pointer-events-auto z-20" : "pointer-events-none z-10"
+                  }`}
+                >
+                  <div
+                    className="absolute -top-20 -right-20 w-60 h-60 rounded-full blur-2xl transform-gpu pointer-events-none opacity-50"
+                    style={{ background: stepsData[2].glowColor }}
+                  />
+                  <div>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 pb-3 sm:pb-3.5 border-b border-slate-100">
+                      <div>
+                        <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                          PHASE 03 OF 03
+                        </span>
+                        <h3 className="text-base sm:text-xl font-display font-black text-slate-900 mt-1">
+                          {stepsData[2].title}
+                        </h3>
+                      </div>
+                      <p className="text-xs text-slate-500 max-w-md sm:text-right">
+                        {stepsData[2].desc}
+                      </p>
+                    </div>
+                    <div className="pt-3 sm:pt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+                      {stepsData[2].perks.map((perk, i) => (
+                        <div
+                          key={i}
+                          className="p-2.5 sm:p-3 rounded-xl bg-slate-50/80 border border-slate-200/80 flex items-center gap-2.5"
+                        >
+                          <div className="w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-600 flex items-center justify-center shrink-0">
+                            <Check className="w-3.5 h-3.5 stroke-[3]" />
+                          </div>
+                          <span className="text-xs font-semibold text-slate-800">
+                            {perk}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between pt-3">
+                    <button
+                      type="button"
+                      onClick={() => handleStepClick(1)}
+                      className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+                    >
+                      ← Back to ₹200 Token
+                    </button>
+                    <button
+                      type="button"
+                      onClick={scrollToFeatured}
+                      className="text-xs font-black text-emerald-700 hover:text-emerald-800 flex items-center gap-1 cursor-pointer"
+                    >
+                      <span>Ready to Ride? Browse Available Vehicles</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </motion.div>
               </div>
             </div>
           </div>
