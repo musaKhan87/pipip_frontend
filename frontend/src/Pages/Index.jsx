@@ -149,16 +149,46 @@ const Index = () => {
 
   // Cooldown-gated step controller: prevents fast trackpad/wheel/touch flicks from skipping steps
   useEffect(() => {
-    const isJourneyPinned = () => {
+    let wasAbove = false;
+    let wasBelow = false;
+
+    const getBounds = () => {
       const el = journeyRef.current;
-      if (!el) return false;
+      if (!el) return null;
       const rect = el.getBoundingClientRect();
       const headerOffset = window.innerWidth >= 640 ? 80 : 56;
-      return rect.top <= headerOffset + 24 && rect.bottom >= window.innerHeight - 24;
+      const pinned = rect.top <= headerOffset + 24 && rect.bottom >= window.innerHeight - 24;
+      return { rect, headerOffset, pinned };
+    };
+
+    // Catch fast mobile/trackpad flicks entering the section from Hero or from below
+    const onScroll = () => {
+      const bounds = getBounds();
+      if (!bounds) return;
+      const { rect, headerOffset, pinned } = bounds;
+
+      if (!bypassLockRef.current && pinned) {
+        if (wasAbove) {
+          wasAbove = false;
+          wasBelow = false;
+          handleStepClick(0);
+          return;
+        }
+        if (wasBelow) {
+          wasAbove = false;
+          wasBelow = false;
+          handleStepClick(2);
+          return;
+        }
+      }
+
+      wasAbove = rect.top > headerOffset + 24;
+      wasBelow = rect.bottom < window.innerHeight - 24;
     };
 
     const onWheel = (e) => {
-      if (bypassLockRef.current || !isJourneyPinned()) return;
+      const bounds = getBounds();
+      if (bypassLockRef.current || !bounds?.pinned) return;
       const dy = e.deltaY;
       if (Math.abs(dy) < 6) return;
 
@@ -185,7 +215,8 @@ const Index = () => {
     };
 
     const onTouchMove = (e) => {
-      if (bypassLockRef.current || touchStartYRef.current === null || !isJourneyPinned()) return;
+      const bounds = getBounds();
+      if (bypassLockRef.current || touchStartYRef.current === null || !bounds?.pinned) return;
       const currentY = e.touches?.[0]?.clientY;
       if (currentY === undefined) return;
       const dy = touchStartYRef.current - currentY; // > 0 means scrolling down
@@ -200,7 +231,7 @@ const Index = () => {
         return;
       }
 
-      if (Math.abs(dy) > 22) {
+      if (Math.abs(dy) > 12) {
         e.preventDefault();
         if (now < lockUntilRef.current) return;
         touchStartYRef.current = currentY;
@@ -208,10 +239,13 @@ const Index = () => {
       }
     };
 
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("touchstart", onTouchStart, { passive: true });
     window.addEventListener("touchmove", onTouchMove, { passive: false });
     return () => {
+      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("touchstart", onTouchStart);
       window.removeEventListener("touchmove", onTouchMove);
