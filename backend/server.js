@@ -171,6 +171,7 @@ app.use(
 app.use("/api/areas", areaRoutes);
 app.use("/api/bikes", bikeRoutes);
 app.use("/api/rentals", rentalRoutes);
+app.use("/api/car-rentals", require("./routes/carRentalRoutes"));
 app.use("/api/customers", require("./routes/CustomerRoutes"));
 app.use("/api/bookings", require("./routes/BookingRoutes"));
 app.use("/api/availability", require("./routes/AvailabilityRoutes"));

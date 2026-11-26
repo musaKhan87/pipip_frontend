@@ -9,6 +9,7 @@ import { useBikes } from "../hooks/useBikes";
 import { motion, AnimatePresence } from "framer-motion";
 
 // ⚡ Lazy-loaded below-the-fold components (deferred to protect LCP & initial TBT)
+const CarRentalBanner = lazy(() => import("../components/CarRentalBanner"));
 const CustomerReviews = lazy(() => import("../components/CustomerReviews"));
 const CustomerStories = lazy(() => import("../components/CustomerStories"));
 const Footer = lazy(() => import("../components/Footer"));
@@ -558,6 +559,13 @@ const Index = () => {
         {/* Featured Rides Section */}
         <div className="content-auto">
           <FeaturedBikes />
+        </div>
+
+        {/* Car Rental Promotional Banner */}
+        <div className="content-auto">
+          <Suspense fallback={<div className="min-h-[160px]" />}>
+            <CarRentalBanner />
+          </Suspense>
         </div>
 
         {/* Customer Google Reviews (Video Reviews & Customer Stories remain commented out) */}

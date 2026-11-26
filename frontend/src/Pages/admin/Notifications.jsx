@@ -11,6 +11,8 @@ import {
   Layers,
   ArrowRight,
   AlertTriangle,
+  Car,
+  Phone,
 } from "lucide-react";
 import axios from "axios";
 import { useOutletContext, useNavigate } from "react-router-dom";
@@ -36,6 +38,7 @@ export default function NotificationsCenter() {
   const filteredLogs = useMemo(() => {
     return logs.filter((log) => {
       if (activeFilter === "order") return log.type === "order";
+      if (activeFilter === "car_rental") return log.type === "car_rental";
       if (activeFilter === "expiry") return log.type === "expiry";
       if (activeFilter === "unread") return !log.read;
       return true;
@@ -253,6 +256,7 @@ export default function NotificationsCenter() {
           {[
             { id: "all", label: "All Alerts", count: logs.length },
             { id: "order", label: "Orders", count: logs.filter((l) => l.type === "order").length },
+            { id: "car_rental", label: "Car Rentals", count: logs.filter((l) => l.type === "car_rental").length },
             { id: "expiry", label: "Expiry / Compliance", count: logs.filter((l) => l.type === "expiry").length },
             { id: "unread", label: "Unread Only", count: logs.filter((l) => !l.read).length },
           ].map((tab) => {
@@ -332,6 +336,8 @@ export default function NotificationsCenter() {
                         "p-2 rounded-xl shrink-0 mt-0.5",
                         log.type === "order"
                           ? "bg-blue-500/15 text-blue-600 animate-pulse"
+                          : log.type === "car_rental"
+                          ? "bg-emerald-500/15 text-emerald-600 animate-pulse"
                           : log.type === "expiry"
                           ? "bg-amber-500/15 text-amber-600"
                           : "bg-muted text-muted-foreground",
@@ -339,6 +345,8 @@ export default function NotificationsCenter() {
                     >
                       {log.type === "order" ? (
                         <Volume2 className="w-4 h-4" />
+                      ) : log.type === "car_rental" ? (
+                        <Car className="w-4 h-4" />
                       ) : log.type === "expiry" ? (
                         <AlertTriangle className="w-4 h-4" />
                       ) : (
@@ -370,6 +378,23 @@ export default function NotificationsCenter() {
                       <p className="text-xs text-muted-foreground mt-1 whitespace-pre-line leading-relaxed break-words">
                         {log.message}
                       </p>
+                      {log.type === "car_rental" && log.data?.phone && (
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 text-[10px] font-bold">
+                            <Car className="w-3 h-3" />
+                            <span className="capitalize">{log.data.preference}</span>
+                            <span>• {log.data.withDriver ? "With Driver" : "Self-Drive"}</span>
+                          </span>
+                          <a
+                            href={`tel:${log.data.phone}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold transition-colors"
+                          >
+                            <Phone className="w-3 h-3" />
+                            <span>Call {log.data.phone}</span>
+                          </a>
+                        </div>
+                      )}
                     </div>
                   </div>
 
