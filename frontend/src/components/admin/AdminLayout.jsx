@@ -8,8 +8,9 @@ import { useAdminArea } from "../../lib/AreaContext";
 import HubChecklistDropdown from "./HubChecklistDropdown";
 import { useEffect, useRef, useState, useMemo } from "react";
 import io from "socket.io-client";
+import axios from "axios";
 import { useBikes } from "../../hooks/useBikes";
-import { BACKEND_URL } from "../../config/api";
+import { BACKEND_URL, API_BASE_URL } from "../../config/api";
 
 export default function AdminLayout() {
 
@@ -156,6 +157,62 @@ export default function AdminLayout() {
     }
   }, [bikes, isSuperAdmin, userAssignedAreaIds]);
 
+  // Sync Car Rental inquiries from backend so notifications appear even if admin tab was closed
+  useEffect(() => {
+    if (!user || !isAdminOrStaff) return;
+    let cancelled = false;
+
+    const syncCarRentals = async () => {
+      try {
+        const res = await axios.get(`${API_BASE_URL}/car-rentals`);
+        const requests = res.data?.data;
+        if (cancelled || !Array.isArray(requests) || requests.length === 0) return;
+
+        let dismissed = [];
+        try {
+          const savedDismissed = localStorage.getItem("pipip_dismissed_notifications");
+          dismissed = savedDismissed ? JSON.parse(savedDismissed) : [];
+        } catch (e) {}
+
+        setLogs((prev) => {
+          const existingIds = new Set(prev.map((l) => l.id));
+          const incoming = requests
+            .map((req) => {
+              const id = `car-rental-${req._id}`;
+              if (existingIds.has(id) || dismissed.includes(id)) return null;
+              const mode = req.withDriver ? "With Chauffeur" : "Self-Drive";
+              const createdLabel = req.createdAt
+                ? new Date(req.createdAt).toLocaleString("en-IN", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })
+                : "Recent";
+              return {
+                id,
+                type: "car_rental",
+                title: "🚗 New Car Rental Inquiry",
+                message: `${req.name} (${req.phone}) requested a ${req.preference} (${mode}) from ${req.startLocation} to ${req.endLocation}.`,
+                data: req,
+                read: false,
+                time: createdLabel,
+                createdAt: req.createdAt,
+              };
+            })
+            .filter(Boolean);
+
+          return incoming.length > 0 ? [...incoming, ...prev] : prev;
+        });
+      } catch (err) {
+        console.error("Failed to sync car rental notifications:", err);
+      }
+    };
+
+    syncCarRentals();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, isAdminOrStaff]);
+
   // Global socket listener for new order alerts
   useEffect(() => {
     if (!user || !isAdminOrStaff) return;
@@ -201,10 +258,17 @@ export default function AdminLayout() {
           ),
         );
 
-      setLogs((prev) => [
-        { ...incomingAlert, id: Date.now(), read: false, time: "Just Now" },
-        ...prev,
-      ]);
+      const alertId = incomingAlert.data?._id
+        ? `car-rental-${incomingAlert.data._id}`
+        : Date.now();
+
+      setLogs((prev) => {
+        if (prev.some((log) => log.id === alertId)) return prev;
+        return [
+          { ...incomingAlert, id: alertId, read: false, time: "Just Now" },
+          ...prev,
+        ];
+      });
     });
 
     return () => {

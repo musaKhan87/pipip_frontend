@@ -229,14 +229,18 @@ export default function NotificationsCenter() {
             <span className="text-border">|</span>
             <button
               onClick={() => {
-                const expiryIds = logs
-                  .filter((l) => l.id.toString().startsWith("expiry-"))
+                const dismissibleIds = logs
+                  .filter(
+                    (l) =>
+                      l.id.toString().startsWith("expiry-") ||
+                      l.id.toString().startsWith("car-rental-")
+                  )
                   .map((l) => l.id);
-                if (expiryIds.length > 0) {
+                if (dismissibleIds.length > 0) {
                   try {
                     const saved = localStorage.getItem("pipip_dismissed_notifications");
                     const dismissed = saved ? JSON.parse(saved) : [];
-                    const updated = Array.from(new Set([...dismissed, ...expiryIds]));
+                    const updated = Array.from(new Set([...dismissed, ...dismissibleIds]));
                     localStorage.setItem("pipip_dismissed_notifications", JSON.stringify(updated));
                   } catch (e) {
                     console.error("Failed to dismiss alerts during reset", e);
@@ -421,7 +425,10 @@ export default function NotificationsCenter() {
                         e.stopPropagation();
                         setLogs((prev) => prev.filter((item) => item.id !== log.id));
                         
-                        if (log.id.toString().startsWith("expiry-")) {
+                        if (
+                          log.id.toString().startsWith("expiry-") ||
+                          log.id.toString().startsWith("car-rental-")
+                        ) {
                           try {
                             const saved = localStorage.getItem("pipip_dismissed_notifications");
                             const dismissed = saved ? JSON.parse(saved) : [];

@@ -1,6 +1,7 @@
 const webpush = require("web-push");
 const CarRentalRequest = require("../models/CarRentalRequest");
 const Subscription = require("../models/Subscription");
+const SystemSettings = require("../models/SystemSettings");
 const { sendBrevoEmail } = require("../utils/brevo");
 
 const VALID_STATUSES = ["pending", "confirmed", "cancelled"];
@@ -100,12 +101,32 @@ exports.createCarRentalRequest = async (req, res) => {
 
     const drivingModeLabel = savedRequest.withDriver ? "With Chauffeur" : "Self-Drive";
 
-    // 1. Send Brevo Email notification to Admin (non-blocking for API response)
-    const adminEmail = process.env.ADMIN_EMAIL;
-    if (adminEmail && process.env.BREVO_API_KEY) {
-      const subject = `🚗 New Car Rental Inquiry: ${savedRequest.name} (${savedRequest.preference})`;
+    // 1. Send Brevo Email notification to Admin (awaited via allSettled so delivery always completes)
+    const recipientSet = new Set();
+    if (process.env.ADMIN_EMAIL) {
+      process.env.ADMIN_EMAIL.split(",")
+        .map((e) => e.trim())
+        .filter(Boolean)
+        .forEach((e) => recipientSet.add(e));
+    }
+    try {
+      const settings = await SystemSettings.findOne().lean();
+      if (settings && Array.isArray(settings.admin_emails)) {
+        settings.admin_emails
+          .map((e) => String(e).trim())
+          .filter(Boolean)
+          .forEach((e) => recipientSet.add(e));
+      }
+    } catch (settingsErr) {
+      console.error("Failed to load SystemSettings admin_emails:", settingsErr.message);
+    }
+
+    const recipients = Array.from(recipientSet);
+    if (recipients.length > 0 && process.env.BREVO_API_KEY) {
+      const shortId = String(savedRequest._id).slice(-5).toUpperCase();
+      const subject = `🚗 New Car Rental Inquiry: ${savedRequest.name} (${savedRequest.preference}) [#${shortId}]`;
       const textContent = [
-        `New Car Rental Inquiry Received`,
+        `New Car Rental Inquiry Received (#${shortId})`,
         `Customer: ${savedRequest.name}`,
         `Phone: ${savedRequest.phone}`,
         `Email: ${savedRequest.email || "Not provided"}`,
@@ -120,7 +141,7 @@ exports.createCarRentalRequest = async (req, res) => {
       const htmlContent = `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
           <div style="background: linear-gradient(135deg, #0f172a, #1e293b); color: #ffffff; padding: 20px 24px;">
-            <h2 style="margin: 0; font-size: 18px;">🚗 New Car Rental Inquiry</h2>
+            <h2 style="margin: 0; font-size: 18px;">🚗 New Car Rental Inquiry (#${shortId})</h2>
             <p style="margin: 4px 0 0; font-size: 13px; color: #cbd5e1;">Submitted via Pipip Car Rentals</p>
           </div>
           <div style="padding: 20px 24px; color: #0f172a; font-size: 14px; line-height: 1.6;">
@@ -139,8 +160,13 @@ exports.createCarRentalRequest = async (req, res) => {
         </div>
       `;
 
-      sendBrevoEmail(adminEmail, subject, textContent, htmlContent).catch((err) => {
-        console.error("Car rental Brevo email error:", err.message);
+      const emailResults = await Promise.allSettled(
+        recipients.map((email) => sendBrevoEmail(email, subject, textContent, htmlContent))
+      );
+      emailResults.forEach((result, idx) => {
+        if (result.status === "rejected") {
+          console.error(`Car rental Brevo email error (${recipients[idx]}):`, result.reason?.message || result.reason);
+        }
       });
     }
 
