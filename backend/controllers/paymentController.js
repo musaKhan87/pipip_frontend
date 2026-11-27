@@ -314,7 +314,73 @@
 
 const { Cashfree, CFEnvironment } = require("cashfree-pg");
 const Booking = require("../models/Booking");
+const Bike = require("../models/Bike");
 const { sendOrderAlerts } = require("./notificationController");
+
+/**
+ * Idempotently confirms a pre-created booking once Cashfree reports payment success
+ * (invoked by both the Cashfree Webhook and /api/payment/verify/:orderId).
+ */
+async function confirmBookingPayment(orderId, paidAmountFromGateway, io) {
+  if (!orderId) return null;
+
+  const booking = await Booking.findOne({ payment_order_id: orderId });
+  if (!booking) return null;
+
+  const alreadyRecorded =
+    (booking.status === "confirmed" || booking.status === "active" || booking.status === "completed") &&
+    Array.isArray(booking.payments) &&
+    booking.payments.some(
+      (p) => p.transaction_id === orderId || (p.notes && p.notes.includes(orderId))
+    );
+
+  if (alreadyRecorded) {
+    return booking;
+  }
+
+  const paidAmt = Number(paidAmountFromGateway) || Number(booking.paid_amount) || 0;
+  const totalAmt = Number(booking.total_amount) || 0;
+  const isPaidInFull = totalAmt > 0 ? paidAmt >= totalAmt : paidAmt > 0;
+
+  booking.paid_amount = paidAmt;
+  booking.payment_status = isPaidInFull ? "paid" : paidAmt > 0 ? "partial" : "paid";
+  booking.status = "confirmed";
+  booking.booking_source = "online";
+  booking.supports_partial_payments = true;
+
+  const hasPaymentEntry =
+    Array.isArray(booking.payments) &&
+    booking.payments.some((p) => p.notes && p.notes.includes(orderId));
+
+  if (!hasPaymentEntry && paidAmt > 0) {
+    booking.payments.push({
+      amount: paidAmt,
+      payment_method: "online",
+      paid_at: new Date(),
+      notes: `Online token advance payment via Cashfree (${orderId})`,
+      recorded_by: "Customer (Online)",
+    });
+  }
+
+  await booking.save();
+
+  // Lock bike immediately once payment is confirmed
+  if (booking.bike_id) {
+    try {
+      await Bike.findByIdAndUpdate(booking.bike_id, { status: "booked" });
+    } catch (bikeErr) {
+      console.warn("Failed to sync bike status on payment confirmation:", bikeErr.message);
+    }
+  }
+
+  try {
+    sendOrderAlerts(booking, io);
+  } catch (alertErr) {
+    console.warn("Failed to broadcast order alert:", alertErr.message);
+  }
+
+  return booking;
+}
 
 // 1. Logs to verify environment on Render
 console.log("--- CASHFREE CONFIG CHECK ---");
@@ -728,28 +794,25 @@ exports.verifyWebhook = async (req, res) => {
     const { data, type } = webhookData;
 
     if (type === "PAYMENT_SUCCESS_WEBHOOK") {
-      const orderId = data.order.order_id;
-      
-      // Look for the booking
-      const booking = await Booking.findOneAndUpdate({ payment_order_id: orderId , payment_status: {$ne: "paid"} },{
+      const orderId = data?.order?.order_id;
+      const paidAmt = data?.payment?.payment_amount || data?.order?.order_amount || 0;
 
-        payment_status: "paid",
-        booking_source: "online",
-
-      },
-      {new : true}
-    );
-      
+      const booking = await confirmBookingPayment(orderId, paidAmt, req.app.get("io"));
       if (booking) {
-        booking.payment_status = "paid";
-        booking.status = "confirmed";
-        await booking.save();
-        sendOrderAlerts(booking, req.app.get("io"));
-        console.log(`Webhook: Updated existing booking ${orderId}`);
+        console.log(`Webhook: Confirmed booking ${booking._id} for order ${orderId}`);
       } else {
-        // If booking doesn't exist yet, it means the frontend is still processing.
-        // The frontend will handle the creation shortly.
-        console.log(`Webhook: Payment received for ${orderId}, but booking not in DB yet.`);
+        console.log(`Webhook: Payment received for ${orderId}, no pre-created booking found.`);
+      }
+    } else if (
+      type === "PAYMENT_FAILED_WEBHOOK" ||
+      type === "PAYMENT_USER_DROPPED_WEBHOOK"
+    ) {
+      const orderId = data?.order?.order_id;
+      if (orderId) {
+        await Booking.findOneAndUpdate(
+          { payment_order_id: orderId, status: "pending", payment_status: "pending" },
+          { payment_status: "failed", status: "cancelled" }
+        );
       }
     }
 
@@ -1074,26 +1137,25 @@ exports.verifyPayment = async (req, res) => {
     const response = await Cashfree.PGOrderFetchPayments("2023-08-01", orderId);
     
     // Check if any of the payments for this order are successful
-    const isPaid = response.data.some(payment => payment.payment_status === "SUCCESS");
+    const successPayment = Array.isArray(response.data)
+      ? response.data.find((payment) => payment.payment_status === "SUCCESS")
+      : null;
 
-    if (isPaid) {
-      // ✅ FIX: Fetch the booking from the database so it's defined for sendOrderAlerts
-      const booking = await Booking.findOne({ payment_order_id: orderId });
+    if (successPayment) {
+      const booking = await confirmBookingPayment(
+        orderId,
+        successPayment.payment_amount,
+        req.app.get("io")
+      );
 
-      if (booking) {
-        booking.payment_status = "paid";
-        booking.status = "confirmed";
-        await booking.save();
-        // Only trigger live alerts if the booking row exists in your DB
-        sendOrderAlerts(booking, req.app.get("io"));
-      } else {
+      if (!booking) {
         console.log(`Verification: Payment SUCCESS for ${orderId}, but booking not created in DB yet.`);
       }
 
       return res.status(200).json({
         success: true,
         status: "PAID",
-        booking: booking || null // Send booking details back if found
+        booking: booking || null,
       });
 
     } else {

@@ -558,7 +558,33 @@ export default function BookBike() {
     setIsSubmitting(true);
 
     try {
-      // 1. Create Cashfree Order for Token Amount
+      // 1. Upload documents & create customer BEFORE payment so failures never happen post-debit
+      const formData = new FormData();
+      Object.entries(customerData).forEach(([key, value]) => {
+        if (value !== null) formData.append(key, value);
+      });
+
+      const targetAreaId =
+        bike?.area_id?._id ||
+        bike?.area_id ||
+        (Array.isArray(bike?.area_ids)
+          ? bike.area_ids[0]?._id || bike.area_ids[0]
+          : null) ||
+        areaParam ||
+        null;
+
+      if (targetAreaId) {
+        formData.append(
+          "area_id",
+          typeof targetAreaId === "object"
+            ? targetAreaId._id || targetAreaId
+            : targetAreaId
+        );
+      }
+
+      const customer = await createCustomer.mutateAsync(formData);
+
+      // 2. Create Cashfree Order for Token Amount
       const res = await fetch(`${API_BASE_URL}/payment/create-order`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -571,13 +597,39 @@ export default function BookBike() {
       });
 
       const paymentOrder = await res.json();
-      if (!paymentOrder.paymentSessionId) {
+      if (!paymentOrder.paymentSessionId || !paymentOrder.orderId) {
         throw new Error(
           "Failed to initialize payment session. Please try again."
         );
       }
 
-      // 2. Open Cashfree Checkout Modal (Loaded dynamically on-demand)
+      // 3. Pre-create PENDING Booking in DB BEFORE opening Cashfree
+      // Guarantees the webhook can always confirm the booking even if the mobile tab closes
+      const totalRental = calculatePrice(false);
+      const pendingBooking = await createBooking.mutateAsync({
+        bike_id: isCluster ? null : bike._id,
+        cluster_id: isCluster ? bike._id : null,
+        vehicle_make_model: bike?.name || bike?.model || "Bike",
+        customer_id: customer._id,
+        customer_name: customerData.name,
+        contact_number: customerData.phone,
+        customer_email: customerData.email || undefined,
+        start_datetime: new Date(startDate).toISOString(),
+        end_datetime: new Date(endDate).toISOString(),
+        total_amount: totalRental,
+        paid_amount: 0,
+        deposit_amount: SECURITY_DEPOSIT,
+        notes: notes || undefined,
+        booking_source: "online",
+        status: "pending",
+        payment_status: "pending",
+        payment_order_id: paymentOrder.orderId,
+        supports_partial_payments: true,
+        payments: [],
+        turnstile_token: turnstileToken,
+      });
+
+      // 4. Open Cashfree Checkout Modal (Loaded dynamically on-demand)
       const CashfreeSDK = await loadCashfreeSDK();
       const cashfree = new CashfreeSDK({ mode: "production" });
       await cashfree.checkout({
@@ -585,76 +637,21 @@ export default function BookBike() {
         redirectTarget: "_modal",
       });
 
-      // 3. Verify Payment Status with Backend
-      const verifyRes = await fetch(
-        `${API_BASE_URL}/payment/verify/${paymentOrder.orderId}`
-      );
-      const verifyData = await verifyRes.json();
-
-      if (verifyData.status === "PAID") {
-        // 4. Save Customer and Booking Records
-        const formData = new FormData();
-        Object.entries(customerData).forEach(([key, value]) => {
-          if (value !== null) formData.append(key, value);
-        });
-
-        const targetAreaId =
-          bike?.area_id?._id ||
-          bike?.area_id ||
-          (Array.isArray(bike?.area_ids)
-            ? bike.area_ids[0]?._id || bike.area_ids[0]
-            : null) ||
-          areaParam ||
-          null;
-
-        if (targetAreaId) {
-          formData.append(
-            "area_id",
-            typeof targetAreaId === "object"
-              ? targetAreaId._id || targetAreaId
-              : targetAreaId
-          );
+      // 5. Verify Payment Status with Backend (confirmBookingPayment runs idempotently)
+      let verifyData = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const verifyRes = await fetch(
+          `${API_BASE_URL}/payment/verify/${paymentOrder.orderId}`
+        );
+        verifyData = await verifyRes.json();
+        if (verifyData?.status === "PAID") break;
+        if (attempt < 2) {
+          await new Promise((r) => setTimeout(r, 1200));
         }
+      }
 
-        const customer = await createCustomer.mutateAsync(formData);
-
-        const tokenPaid = TOKEN_AMOUNT;
-        const totalRental = calculatePrice(false);
-        const isPaidInFull = tokenPaid >= totalRental;
-
-        const booking = await createBooking.mutateAsync({
-          bike_id: isCluster ? null : bike._id,
-          cluster_id: isCluster ? bike._id : null,
-          vehicle_make_model: bike?.name || bike?.model || "Bike",
-          customer_id: customer._id,
-          customer_name: customerData.name,
-          contact_number: customerData.phone,
-          customer_email: customerData.email || undefined,
-          start_datetime: new Date(startDate).toISOString(),
-          end_datetime: new Date(endDate).toISOString(),
-          total_amount: totalRental,
-          paid_amount: tokenPaid,
-          deposit_amount: SECURITY_DEPOSIT,
-          notes: notes || undefined,
-          booking_source: "online",
-          status: "confirmed",
-          payment_status: isPaidInFull ? "paid" : "partial",
-          payment_order_id: paymentOrder.orderId,
-          supports_partial_payments: true,
-          payments: [
-            {
-              amount: tokenPaid,
-              payment_method: "online",
-              transaction_id: paymentOrder.orderId,
-              paid_at: new Date().toISOString(),
-              notes: "Online token advance payment via Cashfree",
-              recorded_by: "Customer (Online)",
-            },
-          ],
-          turnstile_token: turnstileToken,
-        });
-
-        setConfirmedBookingId(booking._id);
+      if (verifyData?.status === "PAID") {
+        setConfirmedBookingId(verifyData.booking?._id || pendingBooking._id);
         setBookingComplete(true);
         toast.success("Payment Received & Booking Confirmed!");
       } else {

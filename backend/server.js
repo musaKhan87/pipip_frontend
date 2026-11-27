@@ -215,4 +215,26 @@ server.listen(PORT, () => {
   // Start daily report cron automation
   const { initDailyReportScheduler } = require("./controllers/dailyReportController");
   initDailyReportScheduler();
+
+  // Self-clean stale abandoned pending online reservations older than 20 minutes
+  const Booking = require("./models/Booking");
+  setInterval(async () => {
+    try {
+      const cutoff = new Date(Date.now() - 20 * 60 * 1000);
+      const result = await Booking.updateMany(
+        {
+          status: "pending",
+          booking_source: "online",
+          payment_status: { $in: ["pending", "failed"] },
+          createdAt: { $lt: cutoff },
+        },
+        { $set: { status: "cancelled" } }
+      );
+      if (result.modifiedCount > 0) {
+        console.log(`[Pending Cleanup] Cancelled ${result.modifiedCount} stale abandoned online booking(s).`);
+      }
+    } catch (cleanupErr) {
+      console.error("[Pending Cleanup] Error:", cleanupErr.message);
+    }
+  }, 10 * 60 * 1000);
 });
