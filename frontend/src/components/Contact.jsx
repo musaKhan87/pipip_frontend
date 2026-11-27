@@ -56,13 +56,13 @@ const Contact = () => {
       id: "andheri",
       city: "Mumbai",
       name: "Andheri (Mumbai) Pickup Hub",
-      address: "Andheri West, Near Andheri Railway & Metro Station, Mumbai, Maharashtra 400053",
-      landmark: "Near Andheri Railway Station & Western Express Highway",
+      address: "NADCO Shopping Centre, Parking, Swami Vivekanand Rd, opposite Andheri Station (West), Railway Colony, Andheri West, Mumbai, Maharashtra 400058",
+      landmark: "Opposite Andheri Railway Station (West) & SV Road, NADCO Shopping Centre",
       status: "Open Now",
       mapEmbedUrl:
-        "https://maps.google.com/maps?q=Andheri+West+Mumbai+Maharashtra+400053&t=&z=14&ie=UTF8&iwloc=&output=embed",
+        "https://maps.google.com/maps?q=NADCO+Shopping+Centre,+Swami+Vivekanand+Rd,+opposite+Andheri+Station+West,+Mumbai,+Maharashtra+400058&t=&z=16&ie=UTF8&iwloc=&output=embed",
       directionsUrl:
-        "https://www.google.com/maps/dir//Andheri+West,+Mumbai,+Maharashtra+400053",
+        "https://maps.google.com/maps?ftid=0x3be7b7feddfba801:0x21fc76cb7a2cc44",
     },
     {
       id: "thane",

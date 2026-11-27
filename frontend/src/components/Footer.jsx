@@ -138,7 +138,7 @@ const Footer = () => {
                 <div className="p-3.5 pt-1 space-y-2 text-xs text-slate-600 bg-slate-50/60 border-t border-slate-100">
                   <div className="flex items-start gap-2">
                     <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
-                    <span className="text-slate-700">City hubs: Mumbai Hub (Dongri), Andheri Hub (Mumbai), Thane Hub (Near Majiwada / Station), Surat Hubs (Adajan & Vesu)</span>
+                    <span className="text-slate-700">City hubs: Mumbai Hub (Dongri), Andheri Hub (NADCO Shopping Centre, Opp. Andheri West Station), Thane Hub (Near Majiwada / Station), Surat Hubs (Adajan & Vesu)</span>
                   </div>
                   <div className="flex items-center gap-2 text-[11px] text-slate-500">
                     <Clock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -381,7 +381,7 @@ const Footer = () => {
                   <div>
                     <p className="text-slate-900 font-bold">Andheri (Mumbai) Pickup Hub</p>
                     <p className="text-[11px] text-slate-500 leading-snug">
-                      Andheri West, Near Andheri Railway &amp; Metro Station, Mumbai 400053
+                      NADCO Shopping Centre, Parking, SV Rd, Opp. Andheri Station (W), Mumbai 400058
                     </p>
                   </div>
                 </div>
