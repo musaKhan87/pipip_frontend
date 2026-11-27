@@ -200,14 +200,19 @@ export default function Pricing() {
                   </p>
 
                   {/* Price */}
-                  <div className="flex items-baseline gap-1 mb-6 pb-6 border-b border-slate-100">
-                    <span className="text-base font-bold text-slate-400">₹</span>
-                    <span className="text-4xl sm:text-5xl font-black text-slate-900 tracking-tight tabular-nums font-display">
-                      {plan.price}
+                  <div className="mb-6 pb-6 border-b border-slate-100">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                      Starting at
                     </span>
-                    <span className="text-xs sm:text-sm text-slate-400 font-medium ml-1">
-                      {plan.unit}
-                    </span>
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-base font-bold text-slate-400">₹</span>
+                      <span className="text-4xl sm:text-5xl font-black text-slate-900 tracking-tight tabular-nums font-display">
+                        {plan.price}
+                      </span>
+                      <span className="text-xs sm:text-sm text-slate-400 font-medium ml-1">
+                        {plan.unit}
+                      </span>
+                    </div>
                   </div>
 
                   {/* Features List */}

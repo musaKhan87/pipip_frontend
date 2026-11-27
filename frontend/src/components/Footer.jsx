@@ -101,6 +101,7 @@ const Footer = () => {
                   <Link to="/pricing" className="py-1 text-slate-700 hover:text-blue-600 font-medium">Tariff Rates</Link>
                   <Link to="/about" className="py-1 text-slate-700 hover:text-blue-600 font-medium">About Pipip</Link>
                   <Link to="/contact" className="py-1 text-slate-700 hover:text-blue-600 font-medium">Contact & Hubs</Link>
+                  <Link to="/faqs" className="py-1 text-slate-700 hover:text-blue-600 font-medium">FAQs</Link>
                 </div>
               )}
             </div>
@@ -119,6 +120,7 @@ const Footer = () => {
                   <Link to="/privacy-policy" className="py-1 text-slate-700 hover:text-blue-600 font-medium">Privacy Policy</Link>
                   <Link to="/terms-and-conditions" className="py-1 text-slate-700 hover:text-blue-600 font-medium">Terms & Conditions</Link>
                   <Link to="/refund-policy" className="py-1 text-slate-700 hover:text-blue-600 font-medium">Refund Policy</Link>
+                  <Link to="/faqs" className="py-1 text-slate-700 hover:text-blue-600 font-medium">FAQs</Link>
                 </div>
               )}
             </div>
@@ -136,7 +138,7 @@ const Footer = () => {
                 <div className="p-3.5 pt-1 space-y-2 text-xs text-slate-600 bg-slate-50/60 border-t border-slate-100">
                   <div className="flex items-start gap-2">
                     <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
-                    <span className="text-slate-700">City hubs: Mumbai Hub (Dongri), Thane Hub (Near Majiwada / Station), Surat Hubs (Adajan & Vesu)</span>
+                    <span className="text-slate-700">City hubs: Mumbai Hub (Dongri), Andheri Hub (Mumbai), Thane Hub (Near Majiwada / Station), Surat Hubs (Adajan & Vesu)</span>
                   </div>
                   <div className="flex items-center gap-2 text-[11px] text-slate-500">
                     <Clock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -335,6 +337,11 @@ const Footer = () => {
                     Contact & Hubs
                   </Link>
                 </li>
+                <li>
+                  <Link to="/faqs" className="hover:text-blue-600 transition-colors">
+                    FAQs
+                  </Link>
+                </li>
                 <li className="pt-2 border-t border-slate-200/80">
                   <Link to="/privacy-policy" className="hover:text-blue-600 transition-colors">
                     Privacy Policy
@@ -365,6 +372,16 @@ const Footer = () => {
                     <p className="text-slate-900 font-bold">Mumbai Pickup Hub</p>
                     <p className="text-[11px] text-slate-500 leading-snug">
                       Rahat Tower, Nishanpada Road, Khadak, Dongri, Mandvi, Mumbai 400009
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-2.5 p-2 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
+                  <MapPin className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-slate-900 font-bold">Andheri (Mumbai) Pickup Hub</p>
+                    <p className="text-[11px] text-slate-500 leading-snug">
+                      Andheri West, Near Andheri Railway &amp; Metro Station, Mumbai 400053
                     </p>
                   </div>
                 </div>

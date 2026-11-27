@@ -21,6 +21,7 @@ const PrivacyPolicy = lazy(() => import("./Pages/PrivacyPolicy"));
 const TermsAndConditions = lazy(() => import("./Pages/TermsAndConditions"));
 const RefundPolicy = lazy(() => import("./Pages/RefundPolicy"));
 const PricingPage = lazy(() => import("./Pages/PricingPage"));
+const FAQPage = lazy(() => import("./Pages/FAQPage"));
 const PaymentStatus = lazy(() => import("./Pages/PaymentStatus"));
 
 // ⚡ Lazy-loaded Admin Routes (Never downloaded by public visitors)
@@ -91,6 +92,7 @@ const App = () => {
               <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
               <Route path="/refund-policy" element={<RefundPolicy />} />
               <Route path="/pricing" element={<PricingPage />} />
+              <Route path="/faqs" element={<FAQPage />} />
               <Route path="/payment-status" element={<PaymentStatus />} />
 
               {/* Admin Panel Nested Routes */}

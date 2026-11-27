@@ -62,7 +62,7 @@ const faqs = [
     category: "booking",
     question: "Can I extend my rental duration after picking up the vehicle?",
     answer:
-      "Yes! You can extend your active rental by calling our hub manager at least 2 hours before your scheduled return time. Extensions are granted subject to fleet availability at the standard daily/hourly rate without penalty fees.",
+      "No, rental extensions are not provided once a trip has started. You must return the vehicle at your scheduled drop-off time. To continue riding, please place a new booking online subject to availability.",
   },
   {
     category: "documents",

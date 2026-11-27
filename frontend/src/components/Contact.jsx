@@ -53,6 +53,18 @@ const Contact = () => {
         "https://www.google.com/maps/dir//Rahat+Tower,+Nishanpada+Rd,+Khadak,+Dongri,+Mandvi,+Mumbai,+Maharashtra+400009",
     },
     {
+      id: "andheri",
+      city: "Mumbai",
+      name: "Andheri (Mumbai) Pickup Hub",
+      address: "Andheri West, Near Andheri Railway & Metro Station, Mumbai, Maharashtra 400053",
+      landmark: "Near Andheri Railway Station & Western Express Highway",
+      status: "Open Now",
+      mapEmbedUrl:
+        "https://maps.google.com/maps?q=Andheri+West+Mumbai+Maharashtra+400053&t=&z=14&ie=UTF8&iwloc=&output=embed",
+      directionsUrl:
+        "https://www.google.com/maps/dir//Andheri+West,+Mumbai,+Maharashtra+400053",
+    },
+    {
       id: "thane",
       city: "Thane",
       name: "Thane Pickup Hub",
