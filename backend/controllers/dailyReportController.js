@@ -42,11 +42,8 @@ exports.calculateReportData = async (dateVal) => {
   const depositResult = await Booking.aggregate([
     {
       $match: {
-        deposit_amount: { $gt: 0 },
-        $or: [
-          { status: { $in: ["active", "extended"] } },
-          { status: "confirmed", payment_status: "paid" },
-        ],
+        payment_status: "paid",
+        status: { $in: ["confirmed", "active", "completed"] },
       },
     },
     {
@@ -58,53 +55,11 @@ exports.calculateReportData = async (dateVal) => {
   ]);
   const depositAmountFloat = depositResult[0]?.totalDeposit || 0;
 
-  // 4. Daily Net Deposit Float for the ongoing day (deposits collected today minus deposits refunded/completed today)
-  const [collectedTodayResult, completedTodayResult] = await Promise.all([
-    Booking.aggregate([
-      {
-        $match: {
-          deposit_amount: { $gt: 0 },
-          createdAt: { $gte: startOfDay, $lte: endOfDay },
-          $or: [
-            { status: { $in: ["active", "extended", "completed"] } },
-            { status: "confirmed", payment_status: "paid" },
-          ],
-        },
-      },
-      {
-        $group: {
-          _id: null,
-          totalDeposit: { $sum: "$deposit_amount" },
-        },
-      },
-    ]),
-    Booking.aggregate([
-      {
-        $match: {
-          deposit_amount: { $gt: 0 },
-          status: "completed",
-          updatedAt: { $gte: startOfDay, $lte: endOfDay },
-        },
-      },
-      {
-        $group: {
-          _id: null,
-          totalDeposit: { $sum: "$deposit_amount" },
-        },
-      },
-    ]),
-  ]);
-
-  const collectedToday = collectedTodayResult[0]?.totalDeposit || 0;
-  const completedToday = completedTodayResult[0]?.totalDeposit || 0;
-  const dailyDepositFloat = collectedToday - completedToday;
-
   return {
     date: startOfDay,
     total_expense: totalExpense,
     total_amount_received: totalAmountReceived,
     deposit_amount: depositAmountFloat,
-    daily_deposit_amount: dailyDepositFloat,
   };
 };
 
@@ -214,7 +169,7 @@ exports.initDailyReportScheduler = async () => {
         if (settings.admin_emails?.length > 0) {
           const formattedDate = reportData.date.toLocaleDateString("en-GB"); // DD/MM/YYYY
           const subject = `Daily Business Report - ${formattedDate}`;
-          const messageText = `Daily Business Report\n\nDate:\n${formattedDate}\n\nTotal Expense:\n₹ ${reportData.total_expense}\n\nTotal Amount Received:\n₹ ${reportData.total_amount_received}\n\nToday's Deposit Float (Net):\n₹ ${reportData.daily_deposit_amount || 0}\n\nOverall Deposit Float:\n₹ ${reportData.deposit_amount}\n\nThis report was generated automatically by the Pipip Admin System.`;
+          const messageText = `Daily Business Report\n\nDate:\n${formattedDate}\n\nTotal Expense:\n₹ ${reportData.total_expense}\n\nTotal Amount Received:\n₹ ${reportData.total_amount_received}\n\nDeposit Amount (Float):\n₹ ${reportData.deposit_amount}\n\nThis report was generated automatically by the Pipip Admin System.`;
 
           const { getReportHtmlTemplate } = require("../utils/emailTemplate");
           const htmlContent = getReportHtmlTemplate(reportData);

@@ -22,11 +22,6 @@ const DailyReportSchema = new mongoose.Schema(
       required: true,
       default: 0,
     },
-    daily_deposit_amount: {
-      type: Number,
-      required: true,
-      default: 0,
-    },
     generated_at: {
       type: Date,
       default: Date.now,
