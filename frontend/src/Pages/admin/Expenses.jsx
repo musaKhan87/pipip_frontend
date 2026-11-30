@@ -1916,7 +1916,7 @@ export default function Expenses() {
                       <Loader2 className="w-6 h-6 animate-spin text-primary" />
                     </div>
                   ) : todayReport ? (
-                    <div className="grid sm:grid-cols-3 gap-4 pt-2">
+                    <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
                       <div className="bg-muted/30 p-4 rounded-2xl border border-border/60">
                         <span className="text-xs text-muted-foreground block mb-1">Total Expense</span>
                         <span className="text-2xl font-black text-foreground">{formatCurrency(todayReport.total_expense)}</span>
@@ -1926,8 +1926,14 @@ export default function Expenses() {
                         <span className="text-2xl font-black text-foreground">{formatCurrency(todayReport.total_amount_received)}</span>
                       </div>
                       <div className="bg-muted/30 p-4 rounded-2xl border border-border/60">
-                        <span className="text-xs text-muted-foreground block mb-1">Deposit Amount (Float)</span>
+                        <span className="text-xs text-muted-foreground block mb-1">Today's Deposit Float</span>
+                        <span className="text-2xl font-black text-foreground">{formatCurrency(todayReport.daily_deposit_amount ?? 0)}</span>
+                        <span className="text-[10px] text-muted-foreground block mt-0.5">Collected − Completed today</span>
+                      </div>
+                      <div className="bg-muted/30 p-4 rounded-2xl border border-border/60">
+                        <span className="text-xs text-muted-foreground block mb-1">Overall Deposit Float</span>
                         <span className="text-2xl font-black text-foreground">{formatCurrency(todayReport.deposit_amount)}</span>
+                        <span className="text-[10px] text-muted-foreground block mt-0.5">Active rides held</span>
                       </div>
                     </div>
                   ) : (
@@ -1959,7 +1965,8 @@ export default function Expenses() {
                             <th className="px-6 py-4">Date</th>
                             <th className="px-6 py-4">Total Expense</th>
                             <th className="px-6 py-4">Amount Received</th>
-                            <th className="px-6 py-4">Deposit Amount (Float)</th>
+                            <th className="px-6 py-4">Daily Deposit</th>
+                            <th className="px-6 py-4">Overall Deposit Float</th>
                             <th className="px-6 py-4">Generated At</th>
                           </tr>
                         </thead>
@@ -1971,6 +1978,7 @@ export default function Expenses() {
                               </td>
                               <td className="px-6 py-4 font-semibold text-foreground">{formatCurrency(report.total_expense)}</td>
                               <td className="px-6 py-4 font-semibold text-foreground">{formatCurrency(report.total_amount_received)}</td>
+                              <td className="px-6 py-4 font-semibold text-foreground">{formatCurrency(report.daily_deposit_amount ?? 0)}</td>
                               <td className="px-6 py-4 font-semibold text-foreground">{formatCurrency(report.deposit_amount)}</td>
                               <td className="px-6 py-4 text-xs">{format(new Date(report.generated_at), "PPp")}</td>
                             </tr>
@@ -1992,7 +2000,7 @@ export default function Expenses() {
                                 {format(new Date(report.generated_at), "p")}
                               </span>
                             </div>
-                            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border/60 text-xs">
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-border/60 text-xs">
                               <div>
                                 <span className="text-[10px] text-muted-foreground block uppercase">Expense</span>
                                 <span className="font-bold text-foreground">{formatCurrency(report.total_expense)}</span>
@@ -2002,7 +2010,11 @@ export default function Expenses() {
                                 <span className="font-bold text-foreground">{formatCurrency(report.total_amount_received)}</span>
                               </div>
                               <div>
-                                <span className="text-[10px] text-muted-foreground block uppercase">Deposit</span>
+                                <span className="text-[10px] text-muted-foreground block uppercase">Daily Deposit</span>
+                                <span className="font-bold text-foreground">{formatCurrency(report.daily_deposit_amount ?? 0)}</span>
+                              </div>
+                              <div>
+                                <span className="text-[10px] text-muted-foreground block uppercase">Overall Float</span>
                                 <span className="font-bold text-foreground">{formatCurrency(report.deposit_amount)}</span>
                               </div>
                             </div>

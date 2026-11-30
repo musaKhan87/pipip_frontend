@@ -30,6 +30,7 @@ const getReportHtmlTemplate = (reportData) => {
   const expenseStr = formatCurrency(reportData.total_expense);
   const receivedStr = formatCurrency(reportData.total_amount_received);
   const depositStr = formatCurrency(reportData.deposit_amount);
+  const dailyDepositStr = formatCurrency(reportData.daily_deposit_amount || 0);
 
   return `<!DOCTYPE html>
 <html>
@@ -141,8 +142,9 @@ const getReportHtmlTemplate = (reportData) => {
                       <tr>
                         <td style="padding: 16px; text-align: left;">
                           <div style="font-size: 20px; margin-bottom: 8px;">🏦</div>
-                          <div style="font-size: 11px; font-weight: 600; color: #92400e; text-transform: uppercase; letter-spacing: 0.5px;">Deposit Float</div>
+                          <div style="font-size: 11px; font-weight: 600; color: #92400e; text-transform: uppercase; letter-spacing: 0.5px;">Overall Deposit Float</div>
                           <div style="font-size: 18px; font-weight: 800; color: #78350f; margin-top: 4px; white-space: nowrap;">${depositStr}</div>
+                          <div style="font-size: 10px; color: #92400e; margin-top: 4px;">Today Net: ${dailyDepositStr}</div>
                         </td>
                       </tr>
                     </table>
