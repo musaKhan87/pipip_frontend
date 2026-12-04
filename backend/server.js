@@ -46,7 +46,7 @@ const { Server } = require("socket.io"); // 👈 NEW: Socket.io Server import
 const connectDB = require("./config/db");
 const areaRoutes = require("./routes/areaRoutes");
 const bikeRoutes = require("./routes/bikeRoutes");
-const rentalRoutes = require("./routes/rentalRoutes");
+// const rentalRoutes = require("./routes/rentalRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const notificationRoutes = require("./routes/notificationRoutes"); // 👈 NEW: Notification routes import
 // Connect to MongoDB
@@ -170,7 +170,7 @@ app.use(
 // Routes
 app.use("/api/areas", areaRoutes);
 app.use("/api/bikes", bikeRoutes);
-app.use("/api/rentals", rentalRoutes);
+// app.use("/api/rentals", rentalRoutes);
 app.use("/api/car-rentals", require("./routes/carRentalRoutes"));
 app.use("/api/customers", require("./routes/CustomerRoutes"));
 app.use("/api/bookings", require("./routes/BookingRoutes"));
