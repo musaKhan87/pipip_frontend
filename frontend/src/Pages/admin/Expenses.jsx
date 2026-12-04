@@ -216,7 +216,7 @@ export default function Expenses() {
 
       // 3. Payment Status Filter
       if (paymentStatusFilter !== "all") {
-        const status = exp.payment_status === "paid" ? "paid" : "unpaid";
+        const status = exp.payment_status === "unpaid" ? "unpaid" : "paid";
         if (status !== paymentStatusFilter) return false;
       }
 
@@ -235,7 +235,7 @@ export default function Expenses() {
 
     list.forEach((exp) => {
       const amt = Number(exp.expense_amount) || 0;
-      const isPaid = exp.payment_status === "paid";
+      const isPaid = exp.payment_status !== "unpaid";
       if (isPaid) {
         paidAmount += amt;
         paidCount += 1;
@@ -292,7 +292,7 @@ export default function Expenses() {
       Vendor_Receiver: exp.vendor_receiver_name || "",
       Approver: exp.approver_name || "",
       Amount_INR: Number(exp.expense_amount) || 0,
-      Payment_Status: exp.payment_status === "paid" ? "Paid" : "Unpaid",
+      Payment_Status: exp.payment_status !== "unpaid" ? "Paid" : "Unpaid",
       Verified_Paid_By: exp.paid_by_name || exp.paid_by?.fullName || "",
       Paid_At: exp.paid_at ? format(new Date(exp.paid_at), "yyyy-MM-dd HH:mm") : "",
       Invoice_Proofs: (exp.invoice_proofs || []).join(", "),
@@ -1398,7 +1398,7 @@ export default function Expenses() {
                               <Badge className="bg-primary/10 text-primary border-none text-xs font-semibold px-2.5 py-1">
                                 {exp.expense_category}
                               </Badge>
-                              {exp.payment_status === "paid" ? (
+                              {exp.payment_status !== "unpaid" ? (
                                 <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-bold px-2 py-0.5">
                                   Paid
                                 </Badge>
@@ -1441,46 +1441,52 @@ export default function Expenses() {
                           )}
                         </div>
 
-                        <div className="border-t border-border pt-3 flex justify-between items-center">
-                          <div>
-                            <p className="text-[10px] text-muted-foreground uppercase tracking-widest">
-                              Amount
-                            </p>
-                            <p className="text-xl font-black text-foreground">
-                              ₹{exp.expense_amount}
-                            </p>
-                          </div>
+                        <div className="border-t border-border pt-3 space-y-2.5">
+                          <div className="flex justify-between items-center gap-2">
+                            <div className="min-w-0">
+                              <p className="text-[10px] text-muted-foreground uppercase tracking-widest">
+                                Amount
+                              </p>
+                              <p className="text-xl font-black text-foreground truncate">
+                                ₹{exp.expense_amount}
+                              </p>
+                            </div>
 
-                          <div className="flex gap-1.5 flex-wrap justify-end">
-                            {!isStaffOrManager && isAdmin && exp.payment_status !== "paid" && (
+                            <div className="flex items-center gap-1.5 shrink-0">
                               <Button
-                                size="xs"
+                                size="sm"
                                 variant="outline"
-                                disabled={markExpensePaid.isPending}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  markExpensePaid.mutate({ id: exp._id, payment_status: "paid" });
+                                  handleEdit(exp);
                                 }}
-                                className="border-emerald-500/40 text-emerald-600 hover:bg-emerald-500/10 gap-1"
+                                className="h-7 px-2.5 text-xs border-border gap-1"
                               >
-                                <CheckCircle2 className="w-3.5 h-3.5" /> Mark Paid
+                                <Pencil className="w-3 h-3" /> Edit
                               </Button>
-                            )}
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 px-2.5 text-xs text-primary gap-1"
+                              >
+                                <Eye className="w-3.5 h-3.5" /> View
+                              </Button>
+                            </div>
+                          </div>
+
+                          {!isStaffOrManager && isAdmin && exp.payment_status === "unpaid" && (
                             <Button
-                              size="xs"
-                              variant="outline"
+                              size="sm"
+                              disabled={markExpensePaid.isPending}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                handleEdit(exp);
+                                markExpensePaid.mutate({ id: exp._id, payment_status: "paid" });
                               }}
-                              className="border-border gap-1"
+                              className="w-full h-8 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 shadow-xs"
                             >
-                              <Pencil className="w-3.5 h-3.5" /> Edit
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Verify & Mark Paid
                             </Button>
-                            <Button size="xs" variant="ghost" className="text-primary gap-1">
-                              <Eye className="w-4 h-4" /> View
-                            </Button>
-                          </div>
+                          )}
                         </div>
                       </CardContent>
                     </Card>
@@ -1612,7 +1618,7 @@ export default function Expenses() {
                         </div>
                         <div className="text-right">
                           <span className="text-xs text-muted-foreground block mb-1">Payment Status</span>
-                          {selectedExpense.payment_status === "paid" ? (
+                          {selectedExpense.payment_status !== "unpaid" ? (
                             <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 font-bold">
                               Verified & Paid
                             </Badge>
@@ -1624,7 +1630,7 @@ export default function Expenses() {
                         </div>
                       </div>
 
-                      {selectedExpense.payment_status === "paid" && (selectedExpense.paid_by_name || selectedExpense.paid_at) && (
+                      {selectedExpense.payment_status !== "unpaid" && (selectedExpense.paid_by_name || selectedExpense.paid_at) && (
                         <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-3 text-xs text-emerald-700 dark:text-emerald-300">
                           Verified & Paid by{" "}
                           <span className="font-bold">
@@ -1680,7 +1686,7 @@ export default function Expenses() {
                     </div>
 
                     <div className="flex flex-wrap gap-2.5 pt-3">
-                      {!isStaffOrManager && isAdmin && selectedExpense.payment_status !== "paid" && (
+                      {!isStaffOrManager && isAdmin && selectedExpense.payment_status === "unpaid" && (
                         <Button
                           disabled={markExpensePaid.isPending}
                           onClick={() => {

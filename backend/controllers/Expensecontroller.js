@@ -49,6 +49,7 @@ exports.createExpense = async (req, res) => {
       payment_proof: paymentProof,
       created_by: req.user._id,
       area_id: assignedAreaId,
+      payment_status: "unpaid",
     });
 
     res.status(201).json(expense);
@@ -129,7 +130,12 @@ exports.getExpenses = async (req, res) => {
       .populate("paid_by", "fullName email")
       .sort({ expense_date: -1 }).lean();
 
-    res.json(expenses);
+    const normalized = expenses.map((exp) => ({
+      ...exp,
+      payment_status: exp.payment_status || "paid",
+    }));
+
+    res.json(normalized);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -145,6 +151,10 @@ exports.getExpenseById = async (req, res) => {
 
     if (!expense) {
       return res.status(404).json({ message: "Expense not found" });
+    }
+
+    if (!expense.payment_status) {
+      expense.payment_status = "paid";
     }
 
     if (req.user.role !== "super_admin" && req.user.role !== "admin") {
@@ -168,6 +178,10 @@ exports.updateExpense = async (req, res) => {
     const expense = await Expense.findById(req.params.id);
     if (!expense) {
       return res.status(404).json({ message: "Expense not found" });
+    }
+
+    if (!expense.payment_status) {
+      expense.payment_status = "paid";
     }
 
     if (req.user.role !== "super_admin" && req.user.role !== "admin") {
@@ -276,6 +290,10 @@ exports.markExpensePaid = async (req, res) => {
     const expense = await Expense.findById(req.params.id);
     if (!expense) {
       return res.status(404).json({ message: "Expense not found" });
+    }
+
+    if (!expense.payment_status) {
+      expense.payment_status = "paid";
     }
 
     const nextStatus = req.body?.payment_status === "unpaid" ? "unpaid" : "paid";
