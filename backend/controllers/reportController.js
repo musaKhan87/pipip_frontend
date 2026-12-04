@@ -31,6 +31,7 @@ exports.getBookingStats = async (req, res) => {
     }
 
     // 2. Date filtering boundaries
+    const now = new Date();
     let start = null;
     let end = null;
 
@@ -41,7 +42,6 @@ exports.getBookingStats = async (req, res) => {
       end = new Date(endDate);
       end.setHours(23, 59, 59, 999);
     } else if (period !== "all") {
-      const now = new Date();
       if (period === "today") {
         start = startOfDay(now);
         end = endOfDay(now);
@@ -53,6 +53,10 @@ exports.getBookingStats = async (req, res) => {
         end = endOfMonth(now);
       }
     }
+
+    // Cap accrual revenue cutoff to end of today so future days in the month/week are not counted upfront
+    const todayEnd = endOfDay(now);
+    const accrualEnd = end ? new Date(Math.min(end.getTime(), todayEnd.getTime())) : null;
 
     // 3. Construct unified query filters
     const conditions = [];
@@ -122,8 +126,12 @@ exports.getBookingStats = async (req, res) => {
     const expenses = await Expense.find(expenseFilter).select("expense_amount").lean();
     const totalExpensesAmount = expenses.reduce((sum, e) => sum + (e.expense_amount || 0), 0);
 
-    // 5. Pro-Rated Earned Revenue & Cash Inflow
+    // 5. Pro-Rated Earned Revenue (capped at accrualEnd) & Cash Inflow
     const earnedRevenue = bookings.reduce((sum, b) => {
+      return sum + calculateProratedRevenue(b, start, accrualEnd);
+    }, 0);
+
+    const projectedRevenue = bookings.reduce((sum, b) => {
       return sum + calculateProratedRevenue(b, start, end);
     }, 0);
 
@@ -151,18 +159,18 @@ exports.getBookingStats = async (req, res) => {
     const pendingBookingsCount = bookings.filter((b) => b.status === "pending").length;
     const cancelledBookingsCount = bookings.filter((b) => b.status === "cancelled").length;
 
-    // Total bookings initiated or active in the period
+    // Total bookings initiated (created or started) in the period, excluding cancelled
     const totalBookingsCount = bookings.filter((b) => {
+      if (b.status === "cancelled") return false;
       if (!start || !end) return true;
       const bStart = b.start_datetime ? new Date(b.start_datetime).getTime() : 0;
-      const bEnd = b.end_datetime ? new Date(b.end_datetime).getTime() : 0;
       const cTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
       return (bStart >= start.getTime() && bStart <= end.getTime()) ||
-             (bEnd >= start.getTime() && bEnd <= end.getTime()) ||
              (cTime >= start.getTime() && cTime <= end.getTime());
     }).length;
 
     const roundedRevenue = Math.round(earnedRevenue);
+    const roundedProjectedRevenue = Math.round(projectedRevenue);
     const roundedInflow = Math.round(cashInflow);
 
     const stats = {
@@ -173,6 +181,7 @@ exports.getBookingStats = async (req, res) => {
       cancelled_bookings: cancelledBookingsCount,
       total_revenue: roundedRevenue, // Preserved for backwards compatibility with existing UI
       earned_revenue: roundedRevenue,
+      projected_month_revenue: roundedProjectedRevenue,
       cash_inflow: roundedInflow,
       total_bikes: totalBikesCount,
       available_bikes: availableBikesCount,

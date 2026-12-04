@@ -536,7 +536,7 @@ export default function Dashboard() {
             title: "Total Bookings",
             subtitle: "This Month",
             val: stats?.total_bookings,
-            trend: "+12% vs last month",
+            trend: "New bookings this month",
             icon: Calendar,
             gradient: "from-blue-600 to-indigo-600",
             bgGlow: "bg-blue-500/10",
@@ -798,7 +798,7 @@ export default function Dashboard() {
                 },
                 {
                   label: "Today's Collection",
-                  val: `₹${(todayStats?.total_revenue || 0).toLocaleString()}`,
+                  val: `₹${(todayStats?.cash_inflow ?? 0).toLocaleString()}`,
                   color: "text-blue-600 dark:text-blue-400",
                   icon: IndianRupee,
                   bg: "bg-indigo-50 text-indigo-600",
