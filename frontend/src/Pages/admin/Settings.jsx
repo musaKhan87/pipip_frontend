@@ -83,7 +83,7 @@ export default function Settings() {
     fullName: "",
     email: "",
     password: "",
-    areaId: "",
+    assigned_areas: [],
     status: "active",
   });
 
@@ -229,7 +229,7 @@ export default function Settings() {
       fullName: "",
       email: "",
       password: "",
-      areaId: areas && areas.length > 0 ? areas[0]._id : "",
+      assigned_areas: areas && areas.length > 0 ? [areas[0]._id] : [],
       status: "active",
     });
     setIsStaffModalOpen(true);
@@ -238,32 +238,48 @@ export default function Settings() {
   const handleEditStaff = (staff) => {
     setEditingStaff(staff);
     setStaffError("");
-    const assignedArea =
-      staff.areaId?._id ||
-      staff.areaId ||
-      staff.assigned_areas?.[0]?._id ||
-      staff.assigned_areas?.[0] ||
-      "";
+    const areaIdSet = new Set();
+    if (Array.isArray(staff.assigned_areas)) {
+      staff.assigned_areas.forEach((a) => {
+        const id = typeof a === "object" ? a?._id : a;
+        if (id) areaIdSet.add(id.toString());
+      });
+    }
+    if (staff.areaId) {
+      const id = typeof staff.areaId === "object" ? staff.areaId?._id : staff.areaId;
+      if (id) areaIdSet.add(id.toString());
+    }
     setStaffForm({
       fullName: staff.fullName || "",
       email: staff.email || "",
       password: "",
-      areaId: typeof assignedArea === "object" ? assignedArea._id : assignedArea,
+      assigned_areas: Array.from(areaIdSet),
       status: staff.status || "active",
     });
     setIsStaffModalOpen(true);
+  };
+
+  const toggleStaffArea = (areaId) => {
+    setStaffForm((prev) => {
+      const exists = prev.assigned_areas.includes(areaId);
+      const next = exists
+        ? prev.assigned_areas.filter((id) => id !== areaId)
+        : [...prev.assigned_areas, areaId];
+      return { ...prev, assigned_areas: next };
+    });
   };
 
   const executeSaveStaff = async () => {
     try {
       setIsStaffSubmitting(true);
       setConfirmConfig((prev) => ({ ...prev, isLoading: true }));
+      const selectedAreas = staffForm.assigned_areas || [];
       const payload = {
         fullName: staffForm.fullName,
         email: staffForm.email,
         status: staffForm.status,
-        areaId: staffForm.areaId || null,
-        assigned_areas: staffForm.areaId ? [staffForm.areaId] : [],
+        areaId: selectedAreas[0] || null,
+        assigned_areas: selectedAreas,
         role: "staff",
       };
       if (staffForm.password && staffForm.password.trim() !== "") {
@@ -314,7 +330,18 @@ export default function Settings() {
       return;
     }
 
-    const assignedAreaName = areas?.find((a) => a._id === staffForm.areaId)?.name || "All / None";
+    if (!staffForm.assigned_areas || staffForm.assigned_areas.length === 0) {
+      const msg = "Please select at least one assigned hub.";
+      setStaffError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    const assignedAreaName =
+      areas
+        ?.filter((a) => staffForm.assigned_areas.includes(a._id))
+        .map((a) => a.name)
+        .join(", ") || "All / None";
 
     setConfirmConfig({
       open: true,
@@ -328,7 +355,7 @@ export default function Settings() {
         { label: "Role", value: "Staff Member", badge: "Hub Operator" },
         { label: "Full Name", value: staffForm.fullName },
         { label: "Email", value: staffForm.email },
-        { label: "Assigned Hub", value: assignedAreaName },
+        { label: "Assigned Hub(s)", value: assignedAreaName },
         { label: "Login Access", value: staffForm.status === "active" ? "Enabled (Active)" : "Disabled (Inactive)" },
       ],
       onConfirm: executeSaveStaff,
@@ -660,11 +687,24 @@ export default function Settings() {
   };
 
   // Filtered lists
+  const getStaffHubNames = (s) => {
+    const names = [];
+    if (Array.isArray(s.assigned_areas) && s.assigned_areas.length > 0) {
+      s.assigned_areas.forEach((a) => {
+        if (a?.name && !names.includes(a.name)) names.push(a.name);
+      });
+    }
+    if (s.areaId?.name && !names.includes(s.areaId.name)) {
+      names.unshift(s.areaId.name);
+    }
+    return names;
+  };
+
   const filteredStaff = staffList.filter((s) => {
-    const areaName = s.areaId?.name || s.assigned_areas?.[0]?.name || "";
+    const hubNames = getStaffHubNames(s).join(", ");
     const nameMatch = s.fullName?.toLowerCase().includes(staffSearch.toLowerCase());
     const emailMatch = s.email?.toLowerCase().includes(staffSearch.toLowerCase());
-    const areaMatch = areaName.toLowerCase().includes(staffSearch.toLowerCase());
+    const areaMatch = hubNames.toLowerCase().includes(staffSearch.toLowerCase());
     return nameMatch || emailMatch || areaMatch;
   });
 
@@ -822,8 +862,9 @@ export default function Settings() {
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
                     {filteredStaff.map((staff) => {
-                      const areaName = staff.areaId?.name || staff.assigned_areas?.[0]?.name || "Unassigned";
-                      const areaCity = staff.areaId?.city || staff.assigned_areas?.[0]?.city || "";
+                      const hubNames = getStaffHubNames(staff);
+                      const areaName = hubNames.length > 0 ? hubNames.join(", ") : "Unassigned";
+                      const areaCity = hubNames.length <= 1 ? (staff.areaId?.city || staff.assigned_areas?.[0]?.city || "") : `${hubNames.length} Hubs`;
 
                       return (
                         <Card
@@ -1185,24 +1226,63 @@ export default function Settings() {
             </div>
 
             <div className="space-y-2">
-              <Label>Assigned Area</Label>
-              <div className="relative">
-                <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground z-10" />
-                <select
-                  value={staffForm.areaId}
-                  onChange={(e) => setStaffForm({ ...staffForm, areaId: e.target.value })}
-                  required
-                  className="w-full pl-10 pr-4 py-2 bg-input border border-border rounded-md text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                >
-                  <option value="" disabled>
-                    Select Assigned Area
-                  </option>
-                  {areas?.map((area) => (
-                    <option key={area._id} value={area._id}>
-                      {area.name} ({area.city})
-                    </option>
-                  ))}
-                </select>
+              <div className="flex items-center justify-between">
+                <Label className="flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-primary" />
+                  <span>Assigned Hubs ({staffForm.assigned_areas.length} selected)</span>
+                </Label>
+                {areas?.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setStaffForm((prev) => ({
+                        ...prev,
+                        assigned_areas:
+                          prev.assigned_areas.length === areas.length
+                            ? []
+                            : areas.map((a) => a._id),
+                      }))
+                    }
+                    className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    {staffForm.assigned_areas.length === areas.length ? "Clear All" : "Select All"}
+                  </button>
+                )}
+              </div>
+              <div className="max-h-44 overflow-y-auto rounded-lg border border-border bg-input/40 p-2 space-y-1.5">
+                {areas?.map((area) => {
+                  const checked = staffForm.assigned_areas.includes(area._id);
+                  return (
+                    <label
+                      key={area._id}
+                      className={`flex items-center justify-between gap-2.5 px-3 py-2 rounded-md border text-sm cursor-pointer transition-colors ${
+                        checked
+                          ? "bg-primary/10 border-primary/40 text-foreground font-medium"
+                          : "bg-background/60 border-border/60 text-muted-foreground hover:bg-muted/50"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleStaffArea(area._id)}
+                          className="h-4 w-4 rounded border-border accent-primary cursor-pointer shrink-0"
+                        />
+                        <span className="truncate">{area.name}</span>
+                      </div>
+                      {area.city && (
+                        <span className="text-[11px] text-muted-foreground shrink-0">
+                          {area.city}
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
+                {(!areas || areas.length === 0) && (
+                  <p className="text-xs text-muted-foreground text-center py-2">
+                    No hubs available.
+                  </p>
+                )}
               </div>
             </div>
 
