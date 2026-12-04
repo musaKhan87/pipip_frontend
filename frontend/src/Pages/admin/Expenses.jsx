@@ -27,9 +27,12 @@ import {
   Phone,
   Wrench,
   MapPin,
+  Download,
+  CheckCircle2,
 } from "lucide-react";
 import { format } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
+import { toast } from "sonner";
 
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -45,7 +48,7 @@ import {
 import { Label } from "../../components/ui/label";
 import { useAuth } from "../../lib/AuthProvider";
 import { useArea } from "../../lib/AreaContext";
-import { useExpenses, useCreateExpense, useUpdateExpense } from "../../hooks/useExpenses";
+import { useExpenses, useCreateExpense, useUpdateExpense, useMarkExpensePaid } from "../../hooks/useExpenses";
 import {
   useDailyAccounts,
   useCreateDailyAccount,
@@ -141,6 +144,7 @@ export default function Expenses() {
   const [paymentFile, setPaymentFile] = useState(null);
   const [editingExpense, setEditingExpense] = useState(null);
   const [remainingInvoices, setRemainingInvoices] = useState([]);
+  const [imageError, setImageError] = useState("");
 
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 24;
@@ -150,13 +154,15 @@ export default function Expenses() {
   const [customStartDate, setCustomStartDate] = useState("");
   const [customEndDate, setCustomEndDate] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState("all"); // "all" | "paid" | "unpaid"
 
   const { data: expenses, isLoading } = useExpenses(searchQuery, {
-    enabled: activeTab === "claims",
+    enabled: activeTab === "claims" || activeTab === "expense_report",
     staleTime: 1000 * 60 * 2,
   });
   const createExpense = useCreateExpense();
   const updateExpense = useUpdateExpense();
+  const markExpensePaid = useMarkExpensePaid();
 
   // 🎯 Comprehensive Filter Computation
   const filteredExpenses = useMemo(() => {
@@ -208,9 +214,127 @@ export default function Expenses() {
         if (exp.expense_category !== categoryFilter) return false;
       }
 
+      // 3. Payment Status Filter
+      if (paymentStatusFilter !== "all") {
+        const status = exp.payment_status === "paid" ? "paid" : "unpaid";
+        if (status !== paymentStatusFilter) return false;
+      }
+
       return true;
     });
-  }, [expenses, periodFilter, customStartDate, customEndDate, categoryFilter]);
+  }, [expenses, periodFilter, customStartDate, customEndDate, categoryFilter, paymentStatusFilter]);
+
+  const expenseReportStats = useMemo(() => {
+    const list = filteredExpenses || [];
+    let paidAmount = 0;
+    let paidCount = 0;
+    let unpaidAmount = 0;
+    let unpaidCount = 0;
+    const byCategory = {};
+    const byHub = {};
+
+    list.forEach((exp) => {
+      const amt = Number(exp.expense_amount) || 0;
+      const isPaid = exp.payment_status === "paid";
+      if (isPaid) {
+        paidAmount += amt;
+        paidCount += 1;
+      } else {
+        unpaidAmount += amt;
+        unpaidCount += 1;
+      }
+
+      const cat = exp.expense_category || "Other";
+      if (!byCategory[cat]) {
+        byCategory[cat] = { category: cat, count: 0, total: 0, paid: 0, unpaid: 0 };
+      }
+      byCategory[cat].count += 1;
+      byCategory[cat].total += amt;
+      if (isPaid) byCategory[cat].paid += amt;
+      else byCategory[cat].unpaid += amt;
+
+      const hub = exp.area_id?.name || "Unassigned / Global";
+      if (!byHub[hub]) {
+        byHub[hub] = { hub, count: 0, total: 0, paid: 0, unpaid: 0 };
+      }
+      byHub[hub].count += 1;
+      byHub[hub].total += amt;
+      if (isPaid) byHub[hub].paid += amt;
+      else byHub[hub].unpaid += amt;
+    });
+
+    return {
+      paidAmount,
+      paidCount,
+      unpaidAmount,
+      unpaidCount,
+      categoryRows: Object.values(byCategory).sort((a, b) => b.total - a.total),
+      hubRows: Object.values(byHub).sort((a, b) => b.total - a.total),
+    };
+  }, [filteredExpenses]);
+
+  const handleDownloadExpenseExcel = async () => {
+    const list = filteredExpenses || [];
+    if (list.length === 0) {
+      toast.error("No expenses available to export");
+      return;
+    }
+
+    const XLSX = await import("xlsx");
+
+    const detailRows = list.map((exp, idx) => ({
+      S_No: idx + 1,
+      Date: exp.expense_date ? format(new Date(exp.expense_date), "yyyy-MM-dd") : "",
+      Expense_Name: exp.expense_name || "",
+      Category: exp.expense_category || "",
+      Hub_Area: exp.area_id?.name || "Unassigned",
+      Done_By: exp.expense_done_by || "",
+      Vendor_Receiver: exp.vendor_receiver_name || "",
+      Approver: exp.approver_name || "",
+      Amount_INR: Number(exp.expense_amount) || 0,
+      Payment_Status: exp.payment_status === "paid" ? "Paid" : "Unpaid",
+      Verified_Paid_By: exp.paid_by_name || exp.paid_by?.fullName || "",
+      Paid_At: exp.paid_at ? format(new Date(exp.paid_at), "yyyy-MM-dd HH:mm") : "",
+      Invoice_Proofs: (exp.invoice_proofs || []).join(", "),
+      Payment_Proof: exp.payment_proof || "",
+      Remarks: exp.remarks || "",
+    }));
+
+    const categorySheetRows = expenseReportStats.categoryRows.map((r) => ({
+      Category: r.category,
+      Count: r.count,
+      Total_Amount_INR: r.total,
+      Paid_Amount_INR: r.paid,
+      Unpaid_Amount_INR: r.unpaid,
+    }));
+
+    const hubSheetRows = expenseReportStats.hubRows.map((r) => ({
+      Hub_Area: r.hub,
+      Count: r.count,
+      Total_Amount_INR: r.total,
+      Paid_Amount_INR: r.paid,
+      Unpaid_Amount_INR: r.unpaid,
+    }));
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detailRows), "Expense Report");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(categorySheetRows), "By Category");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(hubSheetRows), "By Hub");
+
+    const excelBuffer = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+    const blob = new Blob([excelBuffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `Expense_Report_${format(new Date(), "yyyy-MM-dd")}.xlsx`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success("Expense report downloaded");
+  };
 
   // 📊 Total Expense Calculations
   const totalExpenseAmount = useMemo(() => {
@@ -248,12 +372,14 @@ export default function Expenses() {
       return;
     }
     setInvoiceFiles((prev) => [...prev, ...files]);
+    if (files.length > 0) setImageError("");
   };
 
   const handlePaymentChange = (e) => {
     const file = e.target.files[0];
     if (file) {
       setPaymentFile(file);
+      setImageError("");
     }
   };
 
@@ -306,11 +432,22 @@ export default function Expenses() {
       setPaymentFile(null);
       setEditingExpense(null);
       setRemainingInvoices([]);
+      setImageError("");
     }
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
+
+    const hasInvoiceProof = invoiceFiles.length > 0 || remainingInvoices.length > 0;
+    const hasPaymentProof = Boolean(paymentFile || editingExpense?.payment_proof);
+    if (!hasInvoiceProof && !hasPaymentProof) {
+      const msg = "Image upload is mandatory. Please upload an invoice or payment proof image before submitting.";
+      setImageError(msg);
+      toast.error(msg);
+      return;
+    }
+    setImageError("");
 
     const data = new FormData();
     Object.entries(formData).forEach(([key, val]) => {
@@ -723,6 +860,16 @@ export default function Expenses() {
             >
               Daily Report
             </button>
+            <button
+              onClick={() => setActiveTab("expense_report")}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
+                activeTab === "expense_report"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "bg-muted/70 hover:bg-muted text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Expense Report
+            </button>
           </>
         )}
 
@@ -894,6 +1041,25 @@ export default function Expenses() {
                     ))}
                   </select>
                 </div>
+
+                {/* Payment Status Dropdown Filter */}
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-muted-foreground whitespace-nowrap hidden sm:inline">
+                    Status:
+                  </span>
+                  <select
+                    value={paymentStatusFilter}
+                    onChange={(e) => {
+                      setPaymentStatusFilter(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="h-8 px-2.5 rounded-lg border border-border bg-input text-foreground text-xs font-medium focus:outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer"
+                  >
+                    <option value="all">All Status</option>
+                    <option value="paid">Paid (Verified)</option>
+                    <option value="unpaid">Unpaid (Pending)</option>
+                  </select>
+                </div>
               </div>
 
               {/* Custom Date-to-Date Filter Range Picker */}
@@ -963,6 +1129,18 @@ export default function Expenses() {
                   className="pl-10 bg-input border-border"
                 />
               </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDownloadExpenseExcel}
+                  className="w-full sm:w-auto border-border gap-1.5"
+                >
+                  <Download className="w-4 h-4" />
+                  Download Excel
+                </Button>
 
               <Dialog open={isOpen} onOpenChange={handleOpenChange}>
                 <DialogTrigger asChild>
@@ -1101,8 +1279,11 @@ export default function Expenses() {
 
                     {/* Invoice upload */}
                     <div className="space-y-2">
-                      <Label>Invoice or Other Proofs (Max 5 files)</Label>
-                      <div className="border border-dashed border-border rounded-xl p-4 text-center cursor-pointer hover:bg-muted/30 transition relative">
+                      <Label className="flex items-center gap-1">
+                        Invoice or Receipt Image <span className="text-red-500 font-bold">*</span>
+                        <span className="text-[11px] text-muted-foreground font-normal">(Mandatory — Max 5 files)</span>
+                      </Label>
+                      <div className={`border border-dashed rounded-xl p-4 text-center cursor-pointer hover:bg-muted/30 transition relative ${imageError ? "border-red-500 bg-red-500/5" : "border-border"}`}>
                         <input
                           type="file"
                           multiple
@@ -1110,9 +1291,15 @@ export default function Expenses() {
                           onChange={handleInvoiceChange}
                           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                         />
-                        <UploadCloud className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+                        <UploadCloud className={`w-8 h-8 mx-auto mb-2 ${imageError ? "text-red-500" : "text-muted-foreground"}`} />
                         <p className="text-xs text-muted-foreground">Click or Drag images here (Max 10MB per file)</p>
                       </div>
+                      {imageError && (
+                        <p className="text-xs font-medium text-red-500 flex items-center gap-1.5">
+                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                          {imageError}
+                        </p>
+                      )}
                       {(remainingInvoices.length > 0 || invoiceFiles.length > 0) && (
                         <div className="flex flex-wrap gap-2 mt-2">
                           {remainingInvoices.map((url, index) => (
@@ -1181,6 +1368,7 @@ export default function Expenses() {
                   </form>
                 </DialogContent>
               </Dialog>
+              </div>
             </div>
 
             {/* Claims Grid Listing */}
@@ -1206,9 +1394,20 @@ export default function Expenses() {
                       <CardContent className="p-5 flex flex-col justify-between h-full space-y-4">
                         <div className="space-y-3">
                           <div className="flex justify-between items-center gap-2">
-                            <Badge className="bg-primary/10 text-primary border-none text-xs font-semibold px-2.5 py-1">
-                              {exp.expense_category}
-                            </Badge>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <Badge className="bg-primary/10 text-primary border-none text-xs font-semibold px-2.5 py-1">
+                                {exp.expense_category}
+                              </Badge>
+                              {exp.payment_status === "paid" ? (
+                                <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-bold px-2 py-0.5">
+                                  Paid
+                                </Badge>
+                              ) : (
+                                <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] font-bold px-2 py-0.5">
+                                  Unpaid
+                                </Badge>
+                              )}
+                            </div>
                             <span className="text-xs text-muted-foreground flex items-center gap-1.5 shrink-0">
                               <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
                               {format(new Date(exp.expense_date), "PP")}
@@ -1252,7 +1451,21 @@ export default function Expenses() {
                             </p>
                           </div>
 
-                          <div className="flex gap-1.5">
+                          <div className="flex gap-1.5 flex-wrap justify-end">
+                            {!isStaffOrManager && isAdmin && exp.payment_status !== "paid" && (
+                              <Button
+                                size="xs"
+                                variant="outline"
+                                disabled={markExpensePaid.isPending}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  markExpensePaid.mutate({ id: exp._id, payment_status: "paid" });
+                                }}
+                                className="border-emerald-500/40 text-emerald-600 hover:bg-emerald-500/10 gap-1"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" /> Mark Paid
+                              </Button>
+                            )}
                             <Button
                               size="xs"
                               variant="outline"
@@ -1392,10 +1605,36 @@ export default function Expenses() {
                         </div>
                       </div>
 
-                      <div>
-                        <span className="text-xs text-muted-foreground block">Expense Amount</span>
-                        <span className="font-black text-2xl text-foreground">₹{selectedExpense.expense_amount}</span>
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <span className="text-xs text-muted-foreground block">Expense Amount</span>
+                          <span className="font-black text-2xl text-foreground">₹{selectedExpense.expense_amount}</span>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-xs text-muted-foreground block mb-1">Payment Status</span>
+                          {selectedExpense.payment_status === "paid" ? (
+                            <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 font-bold">
+                              Verified & Paid
+                            </Badge>
+                          ) : (
+                            <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 font-bold">
+                              Unpaid / Pending Verification
+                            </Badge>
+                          )}
+                        </div>
                       </div>
+
+                      {selectedExpense.payment_status === "paid" && (selectedExpense.paid_by_name || selectedExpense.paid_at) && (
+                        <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-3 text-xs text-emerald-700 dark:text-emerald-300">
+                          Verified & Paid by{" "}
+                          <span className="font-bold">
+                            {selectedExpense.paid_by_name || selectedExpense.paid_by?.fullName || "Admin"}
+                          </span>
+                          {selectedExpense.paid_at && (
+                            <> on {format(new Date(selectedExpense.paid_at), "PPp")}</>
+                          )}
+                        </div>
+                      )}
 
                       {selectedExpense.remarks && (
                         <div className="bg-muted/50 p-3 rounded-xl border border-border">
@@ -1440,7 +1679,30 @@ export default function Expenses() {
                       )}
                     </div>
 
-                    <div className="flex gap-3 pt-3">
+                    <div className="flex flex-wrap gap-2.5 pt-3">
+                      {!isStaffOrManager && isAdmin && selectedExpense.payment_status !== "paid" && (
+                        <Button
+                          disabled={markExpensePaid.isPending}
+                          onClick={() => {
+                            markExpensePaid.mutate(
+                              { id: selectedExpense._id, payment_status: "paid" },
+                              {
+                                onSuccess: (updated) => {
+                                  setSelectedExpense(updated);
+                                },
+                              }
+                            );
+                          }}
+                          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 font-bold"
+                        >
+                          {markExpensePaid.isPending ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="w-4 h-4" />
+                          )}
+                          Verify & Mark Paid
+                        </Button>
+                      )}
                       <Button
                         variant="outline"
                         onClick={() => {
@@ -1460,6 +1722,137 @@ export default function Expenses() {
                 </DialogContent>
               )}
             </Dialog>
+          </motion.div>
+        )}
+
+        {!isStaffOrManager && isAdmin && activeTab === "expense_report" && (
+          <motion.div
+            key="expense-report-tab"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            transition={{ duration: 0.15 }}
+            className="space-y-6"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card border border-border rounded-2xl p-4">
+              <div>
+                <h2 className="text-lg font-bold text-foreground">Expense Verification & Financial Report</h2>
+                <p className="text-xs text-muted-foreground">
+                  Summary of operational expenses, verification status, category totals, and hub breakdown
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="hero"
+                size="sm"
+                onClick={handleDownloadExpenseExcel}
+                className="gap-2 shrink-0"
+              >
+                <Download className="w-4 h-4" />
+                Download Excel Report
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <Card className="bg-card border-border">
+                <CardContent className="p-4">
+                  <p className="text-xs text-muted-foreground uppercase font-semibold">Total Expenses</p>
+                  <p className="text-2xl font-black text-foreground mt-1">
+                    {formatCurrency(totalExpenseAmount)}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{totalExpenseCount} records</p>
+                </CardContent>
+              </Card>
+              <Card className="bg-emerald-500/5 border-emerald-500/20">
+                <CardContent className="p-4">
+                  <p className="text-xs text-emerald-600 dark:text-emerald-400 uppercase font-semibold">Paid (Verified)</p>
+                  <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
+                    {formatCurrency(expenseReportStats.paidAmount)}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{expenseReportStats.paidCount} records</p>
+                </CardContent>
+              </Card>
+              <Card className="bg-amber-500/5 border-amber-500/20">
+                <CardContent className="p-4">
+                  <p className="text-xs text-amber-600 dark:text-amber-400 uppercase font-semibold">Unpaid (Pending)</p>
+                  <p className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">
+                    {formatCurrency(expenseReportStats.unpaidAmount)}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{expenseReportStats.unpaidCount} records</p>
+                </CardContent>
+              </Card>
+              <Card className="bg-card border-border">
+                <CardContent className="p-4">
+                  <p className="text-xs text-muted-foreground uppercase font-semibold">Average Expense</p>
+                  <p className="text-2xl font-black text-foreground mt-1">
+                    {formatCurrency(averageExpense)}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Highest: {formatCurrency(highestExpense)}</p>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="grid lg:grid-cols-2 gap-4">
+              <Card className="bg-card border-border">
+                <CardContent className="p-4 space-y-3">
+                  <h3 className="text-sm font-bold text-foreground uppercase tracking-wider">Category Breakdown</h3>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="border-b border-border text-muted-foreground text-left">
+                          <th className="py-2 pr-2">Category</th>
+                          <th className="py-2 px-2 text-right">Count</th>
+                          <th className="py-2 px-2 text-right">Paid</th>
+                          <th className="py-2 px-2 text-right">Unpaid</th>
+                          <th className="py-2 pl-2 text-right">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {expenseReportStats.categoryRows.map((row) => (
+                          <tr key={row.category} className="border-b border-border/50">
+                            <td className="py-2 pr-2 font-medium text-foreground">{row.category}</td>
+                            <td className="py-2 px-2 text-right text-muted-foreground">{row.count}</td>
+                            <td className="py-2 px-2 text-right text-emerald-600 dark:text-emerald-400">{formatCurrency(row.paid)}</td>
+                            <td className="py-2 px-2 text-right text-amber-600 dark:text-amber-400">{formatCurrency(row.unpaid)}</td>
+                            <td className="py-2 pl-2 text-right font-bold text-foreground">{formatCurrency(row.total)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="bg-card border-border">
+                <CardContent className="p-4 space-y-3">
+                  <h3 className="text-sm font-bold text-foreground uppercase tracking-wider">Hub / Area Breakdown</h3>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="border-b border-border text-muted-foreground text-left">
+                          <th className="py-2 pr-2">Hub / Area</th>
+                          <th className="py-2 px-2 text-right">Count</th>
+                          <th className="py-2 px-2 text-right">Paid</th>
+                          <th className="py-2 px-2 text-right">Unpaid</th>
+                          <th className="py-2 pl-2 text-right">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {expenseReportStats.hubRows.map((row) => (
+                          <tr key={row.hub} className="border-b border-border/50">
+                            <td className="py-2 pr-2 font-medium text-foreground">{row.hub}</td>
+                            <td className="py-2 px-2 text-right text-muted-foreground">{row.count}</td>
+                            <td className="py-2 px-2 text-right text-emerald-600 dark:text-emerald-400">{formatCurrency(row.paid)}</td>
+                            <td className="py-2 px-2 text-right text-amber-600 dark:text-amber-400">{formatCurrency(row.unpaid)}</td>
+                            <td className="py-2 pl-2 text-right font-bold text-foreground">{formatCurrency(row.total)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
           </motion.div>
         )}
 

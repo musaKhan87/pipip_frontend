@@ -99,3 +99,30 @@ export function useUpdateExpense() {
     },
   });
 }
+
+/* =========================
+   VERIFY & MARK EXPENSE PAID
+   ========================= */
+export function useMarkExpensePaid() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, payment_status = "paid" }) => {
+      const { data } = await axios.patch(`${API_URL}/${id}/pay`, {
+        payment_status,
+      });
+      return data;
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["expenses"] });
+      toast.success(
+        variables?.payment_status === "unpaid"
+          ? "Expense marked as Unpaid"
+          : "Expense verified & marked as Paid"
+      );
+    },
+    onError: (error) => {
+      toast.error(error.response?.data?.message || "Failed to update payment status");
+    },
+  });
+}

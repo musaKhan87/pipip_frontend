@@ -25,6 +25,12 @@ exports.createExpense = async (req, res) => {
 
     const paymentProof = req.files?.payment_proof?.[0]?.path || null;
 
+    if (invoiceProofs.length === 0 && !paymentProof) {
+      return res.status(400).json({
+        message: "Image upload is mandatory. Please upload at least one invoice or payment proof image.",
+      });
+    }
+
     const scope = getAreaScope(req);
     const assignedAreaId = (req.user.role === "manager" || req.user.role === "staff")
       ? (scope && scope[0])
@@ -120,6 +126,7 @@ exports.getExpenses = async (req, res) => {
     const expenses = await Expense.find(query)
       .populate("created_by", "fullName email")
       .populate("area_id", "name code city")
+      .populate("paid_by", "fullName email")
       .sort({ expense_date: -1 }).lean();
 
     res.json(expenses);
@@ -133,7 +140,8 @@ exports.getExpenseById = async (req, res) => {
   try {
     const expense = await Expense.findById(req.params.id)
       .populate("created_by", "fullName email")
-      .populate("area_id", "name code city");
+      .populate("area_id", "name code city")
+      .populate("paid_by", "fullName email");
 
     if (!expense) {
       return res.status(404).json({ message: "Expense not found" });
@@ -233,15 +241,69 @@ exports.updateExpense = async (req, res) => {
       updateData.payment_proof = req.files.payment_proof[0].path;
     }
 
+    const hasInvoice = updateData.invoice_proofs && updateData.invoice_proofs.length > 0;
+    const hasPayment = Boolean(updateData.payment_proof || expense.payment_proof);
+    if (!hasInvoice && !hasPayment) {
+      return res.status(400).json({
+        message: "Image upload is mandatory. Please upload at least one invoice or payment proof image.",
+      });
+    }
+
     const updatedExpense = await Expense.findByIdAndUpdate(
       req.params.id,
       { $set: updateData },
       { new: true }
     )
       .populate("created_by", "fullName email")
-      .populate("area_id", "name code city");
+      .populate("area_id", "name code city")
+      .populate("paid_by", "fullName email");
 
     res.json(updatedExpense);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// VERIFY & MARK EXPENSE AS PAID (Admin / Super Admin only)
+exports.markExpensePaid = async (req, res) => {
+  try {
+    if (req.user.role !== "super_admin" && req.user.role !== "admin") {
+      return res.status(403).json({
+        message: "Only admins can verify and mark expenses as paid",
+      });
+    }
+
+    const expense = await Expense.findById(req.params.id);
+    if (!expense) {
+      return res.status(404).json({ message: "Expense not found" });
+    }
+
+    const nextStatus = req.body?.payment_status === "unpaid" ? "unpaid" : "paid";
+    const updatePayload =
+      nextStatus === "paid"
+        ? {
+            payment_status: "paid",
+            paid_at: new Date(),
+            paid_by: req.user._id,
+            paid_by_name: req.user.fullName || req.user.email || "Admin",
+          }
+        : {
+            payment_status: "unpaid",
+            paid_at: null,
+            paid_by: null,
+            paid_by_name: "",
+          };
+
+    const updated = await Expense.findByIdAndUpdate(
+      req.params.id,
+      { $set: updatePayload },
+      { new: true }
+    )
+      .populate("created_by", "fullName email")
+      .populate("area_id", "name code city")
+      .populate("paid_by", "fullName email");
+
+    res.json(updated);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

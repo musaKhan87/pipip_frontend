@@ -4,6 +4,7 @@ const {
   getExpenses,
   getExpenseById,
   updateExpense,
+  markExpensePaid,
 } = require("../controllers/Expensecontroller");
 const { protect } = require("../middleware/auth");
 const upload = require("../middleware/upload");
@@ -32,6 +33,9 @@ router.put(
   ]),
   updateExpense
 );
+
+// PATCH verify and mark expense as paid (admin only)
+router.patch("/:id/pay", markExpensePaid);
 
 // GET all expenses (filtered by user role and search query)
 router.get("/", getExpenses);
