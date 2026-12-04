@@ -25,9 +25,9 @@ exports.createExpense = async (req, res) => {
 
     const paymentProof = req.files?.payment_proof?.[0]?.path || null;
 
-    if (invoiceProofs.length === 0 && !paymentProof) {
+    if (invoiceProofs.length === 0 || !paymentProof) {
       return res.status(400).json({
-        message: "Image upload is mandatory. Please upload at least one invoice or payment proof image.",
+        message: "Both Invoice/Receipt image and Payment Proof image are mandatory.",
       });
     }
 
@@ -257,9 +257,9 @@ exports.updateExpense = async (req, res) => {
 
     const hasInvoice = updateData.invoice_proofs && updateData.invoice_proofs.length > 0;
     const hasPayment = Boolean(updateData.payment_proof || expense.payment_proof);
-    if (!hasInvoice && !hasPayment) {
+    if (!hasInvoice || !hasPayment) {
       return res.status(400).json({
-        message: "Image upload is mandatory. Please upload at least one invoice or payment proof image.",
+        message: "Both Invoice/Receipt image and Payment Proof image are mandatory.",
       });
     }
 

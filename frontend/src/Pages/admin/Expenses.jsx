@@ -145,6 +145,7 @@ export default function Expenses() {
   const [editingExpense, setEditingExpense] = useState(null);
   const [remainingInvoices, setRemainingInvoices] = useState([]);
   const [imageError, setImageError] = useState("");
+  const [paymentProofError, setPaymentProofError] = useState("");
 
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 24;
@@ -379,7 +380,7 @@ export default function Expenses() {
     const file = e.target.files[0];
     if (file) {
       setPaymentFile(file);
-      setImageError("");
+      setPaymentProofError("");
     }
   };
 
@@ -433,6 +434,7 @@ export default function Expenses() {
       setEditingExpense(null);
       setRemainingInvoices([]);
       setImageError("");
+      setPaymentProofError("");
     }
   };
 
@@ -441,13 +443,26 @@ export default function Expenses() {
 
     const hasInvoiceProof = invoiceFiles.length > 0 || remainingInvoices.length > 0;
     const hasPaymentProof = Boolean(paymentFile || editingExpense?.payment_proof);
-    if (!hasInvoiceProof && !hasPaymentProof) {
-      const msg = "Image upload is mandatory. Please upload an invoice or payment proof image before submitting.";
-      setImageError(msg);
-      toast.error(msg);
+
+    let hasUploadError = false;
+    if (!hasInvoiceProof) {
+      setImageError("Invoice or Receipt Image is mandatory. Please upload at least one image.");
+      hasUploadError = true;
+    } else {
+      setImageError("");
+    }
+
+    if (!hasPaymentProof) {
+      setPaymentProofError("Payment Proof or Screenshot is mandatory. Please upload an image.");
+      hasUploadError = true;
+    } else {
+      setPaymentProofError("");
+    }
+
+    if (hasUploadError) {
+      toast.error("Please upload both Invoice/Receipt image and Payment Proof image before submitting.");
       return;
     }
-    setImageError("");
 
     const data = new FormData();
     Object.entries(formData).forEach(([key, val]) => {
@@ -1160,7 +1175,9 @@ export default function Expenses() {
                   <form onSubmit={handleSubmit} className="space-y-4 mt-2">
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <Label>Expense Date</Label>
+                        <Label>
+                          Expense Date <span className="text-red-500 font-bold">*</span>
+                        </Label>
                         <Input
                           type="date"
                           value={formData.expense_date}
@@ -1171,7 +1188,9 @@ export default function Expenses() {
                       </div>
 
                       <div className="space-y-2">
-                        <Label>Expense Category</Label>
+                        <Label>
+                          Expense Category <span className="text-red-500 font-bold">*</span>
+                        </Label>
                         <select
                           value={formData.expense_category}
                           onChange={(e) => setFormData({ ...formData, expense_category: e.target.value })}
@@ -1188,7 +1207,9 @@ export default function Expenses() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label>Expense Title / Name</Label>
+                      <Label>
+                        Expense Title / Name <span className="text-red-500 font-bold">*</span>
+                      </Label>
                       <Input
                         placeholder="e.g. Fuel refills, Office supplies"
                         value={formData.expense_name}
@@ -1230,7 +1251,9 @@ export default function Expenses() {
 
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <Label>Expense Done By</Label>
+                        <Label>
+                          Expense Done By <span className="text-red-500 font-bold">*</span>
+                        </Label>
                         <Input
                           placeholder="Staff/Admin name"
                           value={formData.expense_done_by}
@@ -1241,7 +1264,9 @@ export default function Expenses() {
                       </div>
 
                       <div className="space-y-2">
-                        <Label>Approver Name</Label>
+                        <Label>
+                          Approver Name <span className="text-red-500 font-bold">*</span>
+                        </Label>
                         <Input
                           placeholder="Manager/Approver name"
                           value={formData.approver_name}
@@ -1254,7 +1279,9 @@ export default function Expenses() {
 
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <Label>Vendor / Receiver Name</Label>
+                        <Label>
+                          Vendor / Receiver Name <span className="text-red-500 font-bold">*</span>
+                        </Label>
                         <Input
                           placeholder="Receiver party name"
                           value={formData.vendor_receiver_name}
@@ -1265,7 +1292,9 @@ export default function Expenses() {
                       </div>
 
                       <div className="space-y-2">
-                        <Label>Expense Amount (INR)</Label>
+                        <Label>
+                          Expense Amount (INR) <span className="text-red-500 font-bold">*</span>
+                        </Label>
                         <Input
                           type="number"
                           placeholder="Amount in ₹"
@@ -1326,19 +1355,28 @@ export default function Expenses() {
 
                     {/* Payment Proof upload */}
                     <div className="space-y-2">
-                      <Label>Payment Proof or Screenshot (Max 1 file)</Label>
-                      <div className="border border-dashed border-border rounded-xl p-4 text-center cursor-pointer hover:bg-muted/30 transition relative">
+                      <Label className="flex items-center gap-1">
+                        Payment Proof or Screenshot <span className="text-red-500 font-bold">*</span>
+                        <span className="text-[11px] text-muted-foreground font-normal">(Mandatory — Max 1 file)</span>
+                      </Label>
+                      <div className={`border border-dashed rounded-xl p-4 text-center cursor-pointer hover:bg-muted/30 transition relative ${paymentProofError ? "border-red-500 bg-red-500/5" : "border-border"}`}>
                         <input
                           type="file"
                           accept="image/*"
                           onChange={handlePaymentChange}
                           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                         />
-                        <UploadCloud className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+                        <UploadCloud className={`w-8 h-8 mx-auto mb-2 ${paymentProofError ? "text-red-500" : "text-muted-foreground"}`} />
                         <p className="text-xs text-muted-foreground">
                           {paymentFile ? `Selected: ${paymentFile.name}` : "Click or Drag image here (Max 10MB)"}
                         </p>
                       </div>
+                      {paymentProofError && (
+                        <p className="text-xs font-medium text-red-500 flex items-center gap-1.5">
+                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                          {paymentProofError}
+                        </p>
+                      )}
                       {editingExpense?.payment_proof && !paymentFile && (
                         <p className="text-xs text-green-500 mt-1 flex items-center gap-1">
                           <CheckCircle className="w-3.5 h-3.5" /> Has existing payment proof. Upload new to replace.
