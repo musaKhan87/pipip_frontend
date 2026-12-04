@@ -666,7 +666,11 @@ export default function Bookings() {
   // Inside Booking.jsx
   const adminCreateMutation = useAdminCreateBooking();
   // Then call: adminCreateMutation.mutateAsync(dataToSend);
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+  const isAdminOnly =
+    (user?.role === "admin" || user?.role === "super_admin" || role === "admin" || role === "super_admin") &&
+    user?.role !== "staff" &&
+    user?.role !== "manager";
 
   // Add this line below your other useState/useMemo hooks
   const [uploading, setUploading] = useState(false);
@@ -2356,6 +2360,10 @@ export default function Bookings() {
   };
 
   const handleEditBooking = (booking) => {
+    if (booking.status === "completed" && !isAdminOnly) {
+      toast.error("Access denied: Only admins can edit completed bookings");
+      return;
+    }
     setHasEditedFields(false);
 
     // setOriginalBookingData({
@@ -4966,7 +4974,8 @@ export default function Bookings() {
 
                             {(booking.status === "active" ||
                               booking.status === "confirmed" ||
-                              booking.status === "pending") && (
+                              booking.status === "pending" ||
+                              (booking.status === "completed" && isAdminOnly)) && (
                                 <Button
                                   size="sm"
                                   variant="outline"

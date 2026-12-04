@@ -1334,6 +1334,14 @@ exports.updateBooking = async (req, res) => {
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
     }
+    if (
+      booking.status === "completed" &&
+      (!req.user || (req.user.role !== "admin" && req.user.role !== "super_admin"))
+    ) {
+      return res.status(403).json({
+        message: "Access denied: Only admins can edit completed bookings",
+      });
+    }
     if (req.user && req.user.role === "staff") {
       const hasAccess = await checkBookingAreaAccess(booking, req.user);
       if (!hasAccess) {
@@ -1446,8 +1454,8 @@ exports.updateBooking = async (req, res) => {
     );
 
     // Sync bike statuses based on changes
-    if (newBikeId !== oldBikeId) {
-      if (oldBikeId) {
+    if (newBikeId && newBikeId !== oldBikeId) {
+      if (oldBikeId && oldStatus !== "completed") {
         await Bike.findByIdAndUpdate(oldBikeId, { status: "available" });
       }
       if (newBikeId) {
@@ -1593,6 +1601,14 @@ exports.updateBookingStatus = async (req, res) => {
     const booking = await Booking.findById(req.params.id);
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
+    }
+    if (
+      booking.status === "completed" &&
+      (!req.user || (req.user.role !== "admin" && req.user.role !== "super_admin"))
+    ) {
+      return res.status(403).json({
+        message: "Access denied: Only admins can edit completed bookings",
+      });
     }
     if (req.user && req.user.role === "staff") {
       const hasAccess = await checkBookingAreaAccess(booking, req.user);
@@ -1998,6 +2014,14 @@ exports.recordBookingPayment = async (req, res) => {
     const booking = await Booking.findById(req.params.id);
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
+    }
+    if (
+      booking.status === "completed" &&
+      (!req.user || (req.user.role !== "admin" && req.user.role !== "super_admin"))
+    ) {
+      return res.status(403).json({
+        message: "Access denied: Only admins can edit completed bookings",
+      });
     }
 
     if (req.user && req.user.role === "staff") {
