@@ -32,10 +32,13 @@ exports.calculateReportData = async (dateVal) => {
   const totalAmountReceived = bookingsPaid.reduce((sum, b) => {
     const isNew = b.createdAt && new Date(b.createdAt) >= NEW_FLOW_CUTOFF;
     const rent = (b.total_amount || 0) + (isNew ? (b.extended_amount || 0) : 0);
+    const pickupDrop = b.pickup_drop_charges || 0;
     const penalty = b.penalty_amount || 0;
+    const fuelAmount = b.fuel_amount || 0;
+    const extraHours = b.extra_hours || 0;
     const challan = b.challan_amount || 0;
     const damage = b.damage_cost || 0;
-    return sum + rent + penalty + challan + damage;
+    return sum + rent + pickupDrop + penalty + fuelAmount + extraHours + challan + damage;
   }, 0);
 
   // 3. Cumulative Deposit Float balance (latest totals in the system)

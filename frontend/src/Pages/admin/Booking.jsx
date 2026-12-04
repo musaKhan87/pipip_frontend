@@ -179,6 +179,7 @@ const emptyFormData = {
   total_amount: "",
   paid_amount: "",
   deposit_amount: "",
+  pickup_drop_charges: "",
   reference_partner_share: "",
   provider_partner_share: "",
   fuel_quantity: "",
@@ -189,7 +190,8 @@ const emptyFormData = {
 
 const emptyCompletionData = {
   fuel_in_liters: "",
-  penalty_amount: "",
+  fuel_amount: "",
+  extra_hours: "",
   challan_amount: "",
   damage_cost: "",
   payment_method: "cash",
@@ -590,9 +592,12 @@ export default function Bookings() {
         Rental_Type: b.rental_type,
         Total_Amount: b.total_amount,
         Deposit: b.deposit_amount,
+        Pickup_Drop_Charges: b.pickup_drop_charges || 0,
         Fuel_Quantity: b.fuel_quantity,
         Fuel_Out: b.fuel_out_liters,
         Fuel_In: b.fuel_in_liters,
+        Fuel_Amount: b.fuel_amount || 0,
+        Extra_Hours: b.extra_hours || 0,
         Penalty: b.penalty_amount,
         Challan: b.challan_amount,
         Damage: b.damage_cost,
@@ -1875,11 +1880,12 @@ export default function Bookings() {
     const booking = bookings?.find((b) => b._id === completionDialog);
     if (!booking) return;
 
-    const penalty = Number(completionData.penalty_amount) || 0;
+    const fuelAmount = Number(completionData.fuel_amount) || 0;
+    const extraHours = Number(completionData.extra_hours) || 0;
     const challan = Number(completionData.challan_amount) || 0;
     const damage = Number(completionData.damage_cost) || 0;
 
-    const totalDeductions = penalty + challan + damage;
+    const totalDeductions = fuelAmount + extraHours + challan + damage;
 
     const effectiveDeposit = (booking.deposit_amount || 0) > 0
       ? booking.deposit_amount
@@ -1898,7 +1904,8 @@ export default function Bookings() {
         "fuel_in_liters",
         Number(completionData.fuel_in_liters) || "",
       );
-      formData.append("penalty_amount", penalty);
+      formData.append("fuel_amount", fuelAmount);
+      formData.append("extra_hours", extraHours);
       formData.append("challan_amount", challan);
       formData.append("damage_cost", damage);
       formData.append("payment_method", completionData.payment_method);
@@ -2272,6 +2279,7 @@ export default function Bookings() {
       bookingData.append("lead_source", formData.lead_source || "other");
       bookingData.append("source_name", formData.source_name || "Direct");
       bookingData.append("deposit_amount", formData.deposit_amount || 0);
+      bookingData.append("pickup_drop_charges", formData.pickup_drop_charges || 0);
       bookingData.append("total_amount", formData.total_amount || 0);
       bookingData.append(
         "paid_amount",
@@ -2393,6 +2401,7 @@ export default function Bookings() {
       rental_type: booking.rental_type || "daily",
       total_amount: String(booking.total_amount || ""),
       deposit_amount: String(booking.deposit_amount || ""),
+      pickup_drop_charges: String(booking.pickup_drop_charges || ""),
       reference_partner_share: String(booking.reference_partner_share || ""),
       provider_partner_share: String(booking.provider_partner_share || ""),
       fuel_quantity: String(booking.fuel_quantity || ""),
@@ -2642,6 +2651,7 @@ export default function Bookings() {
           rental_type: editFormData.rental_type,
 
           deposit_amount: Number(editFormData.deposit_amount) || 0,
+          pickup_drop_charges: Number(editFormData.pickup_drop_charges) || 0,
 
           reference_partner_share:
             Number(editFormData.reference_partner_share) || undefined,
@@ -3259,6 +3269,21 @@ export default function Bookings() {
         </div>
       </div>
 
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label>Pick up & Drop Charges (₹)</Label>
+          <Input
+            type="number"
+            min="0"
+            placeholder="0"
+            value={data.pickup_drop_charges}
+            onChange={(e) =>
+              setData({ ...data, pickup_drop_charges: e.target.value })
+            }
+          />
+        </div>
+      </div>
+
       <div className="space-y-4">
         <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
           Lead Source
@@ -3827,7 +3852,7 @@ export default function Bookings() {
                         </p>
                       )}
                       <p className="text-xs text-muted-foreground mt-1">
-                        Deductions (penalty + challan + damage) will be subtracted from this deposit.
+                        Deductions (fuel + extra hours + challan + damage) will be subtracted from this deposit.
                       </p>
                     </div>
                   ) : null;
@@ -3852,23 +3877,42 @@ export default function Bookings() {
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label className="flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 text-yellow-600" /> Penalty
-                  Amount (₹)
-                </Label>
-                <Input
-                  type="number"
-                  min="0"
-                  value={completionData.penalty_amount}
-                  onChange={(e) =>
-                    setCompletionData({
-                      ...completionData,
-                      penalty_amount: e.target.value,
-                    })
-                  }
-                  placeholder="0"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
+                    <Fuel className="w-4 h-4 text-amber-600" /> Fuel Amount (₹)
+                  </Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    value={completionData.fuel_amount}
+                    onChange={(e) =>
+                      setCompletionData({
+                        ...completionData,
+                        fuel_amount: e.target.value,
+                      })
+                    }
+                    placeholder="0"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-blue-600" /> Extra Hours (₹)
+                  </Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    value={completionData.extra_hours}
+                    onChange={(e) =>
+                      setCompletionData({
+                        ...completionData,
+                        extra_hours: e.target.value,
+                      })
+                    }
+                    placeholder="0"
+                  />
+                </div>
               </div>
 
               <div className="space-y-2">
@@ -3909,10 +3953,11 @@ export default function Bookings() {
               </div>
 
               {(() => {
-                const penalty = Number(completionData.penalty_amount) || 0;
+                const fuelAmount = Number(completionData.fuel_amount) || 0;
+                const extraHours = Number(completionData.extra_hours) || 0;
                 const challan = Number(completionData.challan_amount) || 0;
                 const damage = Number(completionData.damage_cost) || 0;
-                const total = penalty + challan + damage;
+                const total = fuelAmount + extraHours + challan + damage;
                 const b = bookings?.find((x) => x._id === completionDialog);
                 const deposit = (b?.deposit_amount ?? 0) > 0
                   ? b.deposit_amount
@@ -5233,6 +5278,36 @@ export default function Bookings() {
                                 </p>
                               </div>
                               {/* )} */}
+                              {(booking.pickup_drop_charges ?? 0) > 0 && (
+                                <div>
+                                  <span className="text-xs text-muted-foreground uppercase">
+                                    Pick up & Drop
+                                  </span>
+                                  <p className="font-medium">
+                                    ₹{booking.pickup_drop_charges}
+                                  </p>
+                                </div>
+                              )}
+                              {(booking.fuel_amount ?? 0) > 0 && (
+                                <div>
+                                  <span className="text-xs text-muted-foreground uppercase">
+                                    Fuel Amount
+                                  </span>
+                                  <p className="font-medium text-red-600">
+                                    ₹{booking.fuel_amount}
+                                  </p>
+                                </div>
+                              )}
+                              {(booking.extra_hours ?? 0) > 0 && (
+                                <div>
+                                  <span className="text-xs text-muted-foreground uppercase">
+                                    Extra Hours
+                                  </span>
+                                  <p className="font-medium text-red-600">
+                                    ₹{booking.extra_hours}
+                                  </p>
+                                </div>
+                              )}
                               {(booking.penalty_amount ?? 0) > 0 && (
                                 <div>
                                   <span className="text-xs text-muted-foreground uppercase">

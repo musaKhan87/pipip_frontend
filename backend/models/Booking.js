@@ -299,8 +299,11 @@ const bookingSchema = new mongoose.Schema(
 
   // Completion Charges
   penalty_amount: { type: Number, default: 0 },
+  fuel_amount: { type: Number, default: 0 },
+  extra_hours: { type: Number, default: 0 },
   challan_amount: { type: Number, default: 0 },
   damage_cost: { type: Number, default: 0 },
+  pickup_drop_charges: { type: Number, default: 0 },
 
   // Booking Source
   booking_source: {

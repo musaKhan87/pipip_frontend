@@ -774,8 +774,11 @@ exports.adminCreateBooking = async (req, res) => {
       fuel_out_liters,
       fuel_in_liters,
       penalty_amount,
+      fuel_amount,
+      extra_hours,
       challan_amount,
-      damage_cost
+      damage_cost,
+      pickup_drop_charges
 
     } = req.body;
 
@@ -783,8 +786,11 @@ exports.adminCreateBooking = async (req, res) => {
       (manual_total_amount !== undefined && Number(manual_total_amount) < 0) ||
       (deposit_amount !== undefined && Number(deposit_amount) < 0) ||
       (penalty_amount !== undefined && Number(penalty_amount) < 0) ||
+      (fuel_amount !== undefined && Number(fuel_amount) < 0) ||
+      (extra_hours !== undefined && Number(extra_hours) < 0) ||
       (challan_amount !== undefined && Number(challan_amount) < 0) ||
-      (damage_cost !== undefined && Number(damage_cost) < 0)
+      (damage_cost !== undefined && Number(damage_cost) < 0) ||
+      (pickup_drop_charges !== undefined && Number(pickup_drop_charges) < 0)
     ) {
       return res.status(400).json({ message: "Monetary amounts cannot be negative" });
     }
@@ -980,8 +986,11 @@ exports.adminCreateBooking = async (req, res) => {
       fuel_in_liters: fuel_in_liters !== undefined ? Number(fuel_in_liters) : undefined,
 
       penalty_amount: Number(penalty_amount) || 0,
+      fuel_amount: Number(fuel_amount) || 0,
+      extra_hours: Number(extra_hours) || 0,
       challan_amount: Number(challan_amount) || 0,
       damage_cost: Number(damage_cost) || 0,
+      pickup_drop_charges: Number(pickup_drop_charges) || 0,
 
 
      booking_source: "admin",   // ✅ add this back
@@ -1363,8 +1372,11 @@ exports.updateBooking = async (req, res) => {
       (body.total_amount !== undefined && Number(body.total_amount) < 0) ||
       (body.deposit_amount !== undefined && Number(body.deposit_amount) < 0) ||
       (body.penalty_amount !== undefined && Number(body.penalty_amount) < 0) ||
+      (body.fuel_amount !== undefined && Number(body.fuel_amount) < 0) ||
+      (body.extra_hours !== undefined && Number(body.extra_hours) < 0) ||
       (body.challan_amount !== undefined && Number(body.challan_amount) < 0) ||
-      (body.damage_cost !== undefined && Number(body.damage_cost) < 0)
+      (body.damage_cost !== undefined && Number(body.damage_cost) < 0) ||
+      (body.pickup_drop_charges !== undefined && Number(body.pickup_drop_charges) < 0)
     ) {
       return res.status(400).json({ message: "Monetary amounts cannot be negative" });
     }
@@ -1387,6 +1399,16 @@ exports.updateBooking = async (req, res) => {
           ? Number(body.penalty_amount)
           : undefined,
 
+      fuel_amount:
+        body.fuel_amount !== undefined
+          ? Number(body.fuel_amount)
+          : undefined,
+
+      extra_hours:
+        body.extra_hours !== undefined
+          ? Number(body.extra_hours)
+          : undefined,
+
       challan_amount:
         body.challan_amount !== undefined
           ? Number(body.challan_amount)
@@ -1395,6 +1417,11 @@ exports.updateBooking = async (req, res) => {
       damage_cost:
         body.damage_cost !== undefined
           ? Number(body.damage_cost)
+          : undefined,
+
+      pickup_drop_charges:
+        body.pickup_drop_charges !== undefined
+          ? Number(body.pickup_drop_charges)
           : undefined,
     };
 
