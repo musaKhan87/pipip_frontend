@@ -1180,7 +1180,11 @@ exports.getAllBookings = async (req, res) => {
         // // customers: b.customer_id,
         //  customers: isInvestor ? null : b.customer_id,
         ...b,
-        vehicle_make_model: b.vehicle_make_model ? b.vehicle_make_model.replace(/^undefined\s*/i, "").trim() : (b.bike_id ? (b.bike_id.bike_name || b.bike_id.model || "Bike") : "Bike"),
+        vehicle_make_model: (
+          b.bike_id
+            ? (b.bike_id.bike_name || b.bike_id.model || b.vehicle_make_model || "Bike")
+            : (b.vehicle_make_model || "Bike")
+        ).replace(/^undefined\s*/i, "").trim(),
         customers: isInvestor ? null : b.customer_id,
         bikes: b.bike_id,
         ...(() => {
@@ -1273,9 +1277,11 @@ exports.getBookingById = async (req, res) => {
     const bObj = booking.toObject();
     const fin = getBookingFinancials(bObj);
 
-    if (bObj.vehicle_make_model) {
-      bObj.vehicle_make_model = bObj.vehicle_make_model.replace(/^undefined\s*/i, "").trim();
-    }
+    bObj.vehicle_make_model = (
+      booking.bike_id
+        ? (booking.bike_id.bike_name || booking.bike_id.model || bObj.vehicle_make_model || "Bike")
+        : (bObj.vehicle_make_model || "Bike")
+    ).replace(/^undefined\s*/i, "").trim();
     res.json({
       ...bObj,
       customers: booking.customer_id,
@@ -1442,6 +1448,15 @@ exports.updateBooking = async (req, res) => {
     const newBikeId = updateData.bike_id ? updateData.bike_id.toString() : null;
     const oldStatus = booking.status;
     const newStatus = updateData.status;
+
+    if (newBikeId && (newBikeId !== oldBikeId || !updateData.vehicle_make_model)) {
+      const targetBike = await Bike.findById(newBikeId).select("bike_name model").lean();
+      if (targetBike) {
+        updateData.vehicle_make_model = (
+          targetBike.bike_name || targetBike.model || "Bike"
+        ).replace(/^undefined\s*/i, "").trim();
+      }
+    }
 
     // const booking = await Booking.findByIdAndUpdate(
     const updatedBooking = await Booking.findByIdAndUpdate(

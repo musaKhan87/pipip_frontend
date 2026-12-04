@@ -737,7 +737,7 @@ export default function Bookings() {
       customerName: booking.customer_name || booking.customers?.name || "Customer",
       phone: booking.contact_number || booking.customers?.phone || "-",
       bike: {
-        model: (booking.vehicle_make_model || matchingBike?.model || matchingBike?.bike_name || "Bike").replace(/^undefined\s*/i, "").trim(),
+        model: (matchingBike?.bike_name || matchingBike?.model || booking.bikes?.bike_name || booking.bikes?.model || booking.vehicle_make_model || "Bike").replace(/^undefined\s*/i, "").trim(),
         number_plate: matchingBike?.number_plate || booking.bikes?.number_plate || ""
       },
       startDate,
@@ -2637,12 +2637,18 @@ export default function Bookings() {
     }
 
     try {
+      const selectedBike = bikes?.find((b) => b._id === editFormData.bike_id);
+      const syncedVehicleName = selectedBike
+        ? (selectedBike.bike_name || selectedBike.model || "Bike").replace(/^undefined\s*/i, "").trim()
+        : undefined;
+
       // 1️⃣ UPDATE BOOKING
       await updateBooking.mutateAsync({
         id: editingBooking,
         data: {
 
           bike_id: editFormData.bike_id,
+          ...(syncedVehicleName ? { vehicle_make_model: syncedVehicleName } : {}),
 
 
           start_datetime: start.toISOString(),
@@ -4326,7 +4332,7 @@ export default function Bookings() {
               <span className="font-semibold text-foreground">
                 {selectedExtensionChain?.[0]?.customer_name || selectedExtensionChain?.[0]?.customers?.name || "Customer"}
               </span>{" "}
-              · {selectedExtensionChain?.[0]?.vehicle_make_model || selectedExtensionChain?.[0]?.bikes?.model || "Vehicle"}
+              · {selectedExtensionChain?.[0]?.bikes?.bike_name || selectedExtensionChain?.[0]?.bikes?.model || selectedExtensionChain?.[0]?.vehicle_make_model || "Vehicle"}
             </DialogDescription>
           </DialogHeader>
 
@@ -4841,9 +4847,10 @@ export default function Bookings() {
                           </p>
                           <p className="font-bold text-foreground text-sm sm:text-base truncate">
                             {(() => {
-                              const raw = booking.vehicle_make_model ||
-                                booking.bikes?.model ||
+                              const raw =
                                 booking.bikes?.bike_name ||
+                                booking.bikes?.model ||
+                                booking.vehicle_make_model ||
                                 (booking.cluster_id ? booking.cluster_id.name : "—");
                               const cleaned = raw ? raw.replace(/^undefined\s*/i, "").trim() : "";
                               return cleaned || (booking.cluster_id ? booking.cluster_id.name : "Bike");
