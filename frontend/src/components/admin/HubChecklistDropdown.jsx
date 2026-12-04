@@ -14,13 +14,16 @@ import { Badge } from "../ui/badge";
 export default function HubChecklistDropdown() {
   const {
     areas,
+    accessibleAreas,
     selectedAreaIds,
     toggleAreaId,
     selectAllAreas,
     clearAllAreas,
     isAreaSelected,
-    selectedAreaObjects,
+    isSuperAdmin,
   } = useAdminArea();
+
+  const availableAreas = accessibleAreas && accessibleAreas.length > 0 ? accessibleAreas : areas;
 
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -58,28 +61,33 @@ export default function HubChecklistDropdown() {
 
   // Filter areas based on search query
   const filteredAreas = useMemo(() => {
-    if (!searchQuery.trim()) return areas;
+    if (!searchQuery.trim()) return availableAreas;
     const q = searchQuery.toLowerCase().trim();
-    return areas.filter(
+    return availableAreas.filter(
       (a) =>
         a.name?.toLowerCase().includes(q) ||
         a.city?.toLowerCase().includes(q)
     );
-  }, [areas, searchQuery]);
+  }, [availableAreas, searchQuery]);
 
-  const isAllSelected = selectedAreaIds.length === 0;
+  const isAllSelected = isSuperAdmin
+    ? selectedAreaIds.length === 0
+    : availableAreas.length > 0 && selectedAreaIds.length >= availableAreas.length;
 
   // Header display label for button
   const buttonLabel = useMemo(() => {
-    if (isAllSelected) {
+    if (isSuperAdmin && selectedAreaIds.length === 0) {
       return "All Hubs (Global)";
     }
+    if (!isSuperAdmin && isAllSelected && availableAreas.length > 1) {
+      return `All Assigned (${availableAreas.length})`;
+    }
     if (selectedAreaIds.length === 1) {
-      const match = areas.find((a) => a._id?.toString() === selectedAreaIds[0]);
+      const match = availableAreas.find((a) => a._id?.toString() === selectedAreaIds[0]);
       return match ? match.name : "1 Hub Selected";
     }
     return `${selectedAreaIds.length} Hubs Combined`;
-  }, [isAllSelected, selectedAreaIds, areas]);
+  }, [isSuperAdmin, isAllSelected, selectedAreaIds, availableAreas]);
 
   return (
     <div className="relative inline-block text-left" ref={dropdownRef}>
@@ -151,7 +159,7 @@ export default function HubChecklistDropdown() {
                 }`}
               >
                 <Layers className="w-3 h-3" />
-                All Hubs (Global)
+                {isSuperAdmin ? "All Hubs (Global)" : "All Assigned Hubs"}
               </button>
 
               {!isAllSelected && (

@@ -46,29 +46,55 @@ export function AreaProvider({ children }) {
     }
   }, [user]);
 
+  // Compute assigned area IDs for non-superadmin (Manager / Staff)
+  const userAssignedAreaIds = useMemo(() => {
+    if (!user || isSuperAdmin) return [];
+    const assignedIds = [];
+    if (user.areaId) {
+      const aId = user.areaId._id ? user.areaId._id.toString() : user.areaId.toString();
+      if (aId) assignedIds.push(aId);
+    }
+    if (user.assigned_areas && user.assigned_areas.length > 0) {
+      user.assigned_areas.forEach((a) => {
+        const aId = a._id ? a._id.toString() : a.toString();
+        if (aId && !assignedIds.includes(aId)) {
+          assignedIds.push(aId);
+        }
+      });
+    }
+    return assignedIds;
+  }, [user, isSuperAdmin]);
+
+  // Areas accessible to the current user (All areas for Super Admin, only assigned areas for Staff/Manager)
+  const accessibleAreas = useMemo(() => {
+    if (isSuperAdmin) return areas;
+    if (userAssignedAreaIds.length === 0) return [];
+    const matched = areas.filter((a) => userAssignedAreaIds.includes(a._id?.toString()));
+    if (matched.length > 0) return matched;
+    // Fallback to populated user objects if /areas hasn't resolved yet
+    const fallback = [];
+    if (user?.areaId && typeof user.areaId === "object") fallback.push(user.areaId);
+    if (Array.isArray(user?.assigned_areas)) {
+      user.assigned_areas.forEach((a) => {
+        if (a && typeof a === "object" && !fallback.some((f) => f._id === a._id)) {
+          fallback.push(a);
+        }
+      });
+    }
+    return fallback;
+  }, [isSuperAdmin, areas, userAssignedAreaIds, user]);
+
   // Keep selectedAreaIds synced for Manager / Staff vs Super Admin
   useEffect(() => {
     if (!user) return;
 
     if (!isSuperAdmin) {
-      // Manager or Staff: force assigned area(s)
-      const assignedIds = [];
-      if (user.areaId) {
-        const aId = user.areaId._id ? user.areaId._id.toString() : user.areaId.toString();
-        if (aId) assignedIds.push(aId);
-      }
-      if (user.assigned_areas && user.assigned_areas.length > 0) {
-        user.assigned_areas.forEach((a) => {
-          const aId = a._id ? a._id.toString() : a.toString();
-          if (aId && !assignedIds.includes(aId)) {
-            assignedIds.push(aId);
-          }
-        });
-      }
-
-      setSelectedAreaIdsState(assignedIds);
+      setSelectedAreaIdsState((prev) => {
+        const validPrev = prev.filter((id) => userAssignedAreaIds.includes(id));
+        return validPrev.length > 0 ? validPrev : userAssignedAreaIds;
+      });
     }
-  }, [user, isSuperAdmin]);
+  }, [user, isSuperAdmin, userAssignedAreaIds]);
 
   // Sync axios header whenever selectedAreaIds changes
   useEffect(() => {
@@ -113,15 +139,22 @@ export function AreaProvider({ children }) {
   // Toggle single area in/out of checklist
   const toggleAreaId = (areaId) => {
     if (!areaId || areaId === "all") {
-      // "all" clears the specific checklist and selects everything
-      setSelectedAreaIds([]);
+      setSelectedAreaIds(isSuperAdmin ? [] : userAssignedAreaIds);
       return;
     }
 
     const strId = String(areaId);
+    if (!isSuperAdmin && !userAssignedAreaIds.includes(strId)) {
+      return;
+    }
+
     let next;
     if (selectedAreaIds.includes(strId)) {
       next = selectedAreaIds.filter((id) => id !== strId);
+      // For staff/manager, keep at least 1 hub selected (or reset to all assigned hubs)
+      if (!isSuperAdmin && next.length === 0) {
+        next = userAssignedAreaIds;
+      }
     } else {
       next = [...selectedAreaIds, strId];
     }
@@ -130,12 +163,12 @@ export function AreaProvider({ children }) {
 
   // Select all specific areas
   const selectAllAreas = () => {
-    setSelectedAreaIds([]);
+    setSelectedAreaIds(isSuperAdmin ? [] : userAssignedAreaIds);
   };
 
-  // Clear all selections (resets to global All)
+  // Clear all selections (resets to global All or all assigned hubs)
   const clearAllAreas = () => {
-    setSelectedAreaIds([]);
+    setSelectedAreaIds(isSuperAdmin ? [] : userAssignedAreaIds);
   };
 
   // Backward compatibility: selectedAreaId string
@@ -170,6 +203,7 @@ export function AreaProvider({ children }) {
     <AreaContext.Provider
       value={{
         areas,
+        accessibleAreas,
         selectedAreaIds,
         selectedAreaId,
         setSelectedAreaIds,

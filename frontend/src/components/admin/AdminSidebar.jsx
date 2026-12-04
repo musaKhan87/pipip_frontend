@@ -159,7 +159,7 @@ const investorNav = [
 export default function AdminSidebar({ unreadCount }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { signOut, user, role } = useAuth();
-  const { selectedAreaObj, selectedAreaId } = useAdminArea();
+  const { selectedAreaObj, selectedAreaId, selectedAreaObjects } = useAdminArea();
   const location = useLocation();
 
   useEffect(() => {
@@ -190,7 +190,9 @@ export default function AdminSidebar({ unreadCount }) {
       ? selectedAreaId === "all"
         ? "All Hubs"
         : selectedAreaObj?.name || "Selected Hub"
-      : user?.areaId?.name || user?.assigned_areas?.[0]?.name || "Assigned Hub";
+      : selectedAreaObjects.length > 1
+        ? `${selectedAreaObjects.length} Hubs Active`
+        : selectedAreaObjects[0]?.name || user?.areaId?.name || user?.assigned_areas?.[0]?.name || "Assigned Hub";
 
   return (
     <>

@@ -61,6 +61,7 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog";
 import { useAuth } from "../../lib/AuthProvider";
+import { useAdminArea } from "../../lib/AreaContext";
 
 const statusColors = {
   pending: "bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-900/40",
@@ -73,6 +74,7 @@ const statusColors = {
 export default function Dashboard() {
   const navigate = useNavigate();
   const { user, role, loading: authLoading } = useAuth();
+  const { selectedAreaObjects } = useAdminArea();
 
   const [selectedFleet, setSelectedFleet] = useState(null);
   const [fleetSearch, setFleetSearch] = useState("");
@@ -92,9 +94,12 @@ export default function Dashboard() {
   const { data: dailyRevenue } = useDailyRevenueReport(revenueDays, { enabled: !isStaff && !authLoading });
   const { data: expiringBookings } = useActiveBookingsEndingSoon();
 
-  // Special Staff Dashboard View: Only show "Bookings Ending Soon" for staff's assigned area
+  // Special Staff Dashboard View: Only show "Bookings Ending Soon" for staff's selected/assigned area(s)
   if (isStaff) {
-    const staffAreaName = user?.areaId?.name || user?.assigned_areas?.[0]?.name;
+    const staffAreaName =
+      selectedAreaObjects.length > 0
+        ? selectedAreaObjects.map((a) => a.name).join(", ")
+        : user?.areaId?.name || user?.assigned_areas?.[0]?.name;
 
     return (
       <div className="space-y-6">

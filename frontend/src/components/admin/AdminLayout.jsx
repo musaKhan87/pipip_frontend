@@ -15,7 +15,7 @@ import { BACKEND_URL, API_BASE_URL } from "../../config/api";
 export default function AdminLayout() {
 
   const { user, isAdminOrStaff, hasPanelAccess, isSuperAdmin, loading } = useAuth();
-  const { areas, selectedAreaId, selectedAreaIds, setSelectedAreaId } = useAdminArea();
+  const { areas, accessibleAreas, selectedAreaId, selectedAreaIds, setSelectedAreaId } = useAdminArea();
   const location = useLocation();
   const scrollRef = useRef(null); // Create a reference to the scrollable area
 
@@ -434,13 +434,13 @@ export default function AdminLayout() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            {isSuperAdmin ? (
+            {isSuperAdmin || accessibleAreas.length > 1 ? (
               <HubChecklistDropdown />
             ) : (
               <div className="flex items-center gap-1.5 bg-muted/60 border border-border/70 px-2.5 py-1.5 rounded-xl">
                 <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
                 <span className="text-xs font-semibold text-foreground truncate max-w-[130px] sm:max-w-none">
-                  {user?.areaId?.name || user?.assigned_areas?.[0]?.name || "Assigned Hub"}
+                  {accessibleAreas[0]?.name || user?.areaId?.name || user?.assigned_areas?.[0]?.name || "Assigned Hub"}
                 </span>
               </div>
             )}

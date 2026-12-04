@@ -135,20 +135,33 @@ const getAreaScope = (req) => {
   }
 
   // Non-superadmin (Manager / Staff): Strictly enforce assigned area(s)
-  const ids = [];
+  const allowedIds = [];
   if (user.areaId) {
     const aId = user.areaId._id ? user.areaId._id.toString() : user.areaId.toString();
-    ids.push(aId);
+    allowedIds.push(aId);
   }
   if (user.assigned_areas && user.assigned_areas.length > 0) {
     user.assigned_areas.forEach((area) => {
       const aId = area._id ? area._id.toString() : area.toString();
-      if (!ids.includes(aId)) {
-        ids.push(aId);
+      if (!allowedIds.includes(aId)) {
+        allowedIds.push(aId);
       }
     });
   }
-  return ids;
+
+  // Allow filtering within assigned areas via header or query param
+  const requestedAreaHeader = req.headers?.["x-area-id"] || req.query?.areaId || req.query?.area_id;
+  if (requestedAreaHeader && requestedAreaHeader !== "all" && requestedAreaHeader !== "global") {
+    const requestedList = Array.isArray(requestedAreaHeader)
+      ? requestedAreaHeader
+      : String(requestedAreaHeader).split(",").map((id) => id.trim()).filter(Boolean);
+    const validRequested = requestedList.filter((id) => allowedIds.includes(id));
+    if (validRequested.length > 0) {
+      return validRequested;
+    }
+  }
+
+  return allowedIds;
 };
 
 module.exports = {
