@@ -592,6 +592,7 @@ export default function Bookings() {
         Payment_Status: b.payment_status,
         Rental_Type: b.rental_type,
         Total_Amount: b.total_amount,
+        Paid_Amount: b._financials?.paidAmount ?? b.paid_amount ?? 0,
         Deposit: b.deposit_amount,
         Pickup_Drop_Charges: b.pickup_drop_charges || 0,
         Fuel_Quantity: b.fuel_quantity,
@@ -602,7 +603,14 @@ export default function Bookings() {
         Penalty: b.penalty_amount,
         Challan: b.challan_amount,
         Damage: b.damage_cost,
-        Payment_Method: b.payment_method,
+        Payment_Method:
+          Array.isArray(b.payments) && b.payments.length > 1
+            ? b.payments.map((p) => `${p.payment_method}: ₹${p.amount}`).join(" + ")
+            : (b.payment_method || ""),
+        Payment_Breakdown:
+          Array.isArray(b.payments) && b.payments.length > 0
+            ? b.payments.map((p) => `${p.payment_method} ₹${p.amount}`).join(", ")
+            : (b.payment_method ? `${b.payment_method} ₹${b._financials?.paidAmount ?? b.paid_amount ?? 0}` : ""),
         Source: b.booking_source,
         Lead_Source: b.lead_source,
         Source_Name: b.source_name,
@@ -4513,8 +4521,8 @@ export default function Bookings() {
                       <div
                         key={leg._id}
                         className={`p-3.5 rounded-xl border transition-all ${isRoot
-                            ? "bg-card border-border/80"
-                            : "bg-indigo-500/5 border-indigo-500/30"
+                          ? "bg-card border-border/80"
+                          : "bg-indigo-500/5 border-indigo-500/30"
                           }`}
                       >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -4531,8 +4539,8 @@ export default function Bookings() {
                               </Badge>
                               <Badge
                                 className={`${isPaid
-                                    ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
-                                    : "bg-amber-500/15 text-amber-400 border-amber-500/30"
+                                  ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                                  : "bg-amber-500/15 text-amber-400 border-amber-500/30"
                                   } border text-[10px] font-semibold`}
                               >
                                 {isPaid ? "Paid" : `Due: ₹${due.toLocaleString()}`}
@@ -5326,8 +5334,12 @@ export default function Bookings() {
                                   Payment
                                 </span>
                                 <p className="font-medium capitalize">
-                                  {booking.payment_method || "—"} ·{" "}
-                                  {booking.payment_status || "pending"}
+                                  {Array.isArray(booking.payments) && booking.payments.length > 1
+                                    ? booking.payments
+                                      .map((p) => `${p.payment_method} ₹${Number(p.amount).toLocaleString()}`)
+                                      .join(" + ")
+                                    : (booking.payment_method || "—")}{" "}
+                                  · {booking.payment_status || "pending"}
                                 </p>
                               </div>
                               <div>
