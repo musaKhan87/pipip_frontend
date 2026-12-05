@@ -712,7 +712,7 @@ exports.createBooking = async (req, res) => {
 //       notes,
 
 //       payment_method,
-      payment_splits,
+//       payment_splits,
 
 //       status: "confirmed",
 //       updated_by_admin: true,
