@@ -27,7 +27,17 @@ const DailyAccountSchema = new mongoose.Schema(
     },
     farhans_bank_balance: {
       type: Number,
-      required: true,
+      default: 0,
+      min: 0,
+    },
+    hdfc_bank_balance: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    bandhan_bank_balance: {
+      type: Number,
+      default: 0,
       min: 0,
     },
     remarks: {

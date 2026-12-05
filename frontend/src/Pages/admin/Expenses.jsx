@@ -518,7 +518,8 @@ export default function Expenses() {
   const [dailyFormData, setDailyFormData] = useState({
     pipip_bank_balance: "",
     cash_in_hand: "",
-    farhans_bank_balance: "",
+    hdfc_bank_balance: "",
+    bandhan_bank_balance: "",
     entry_type: "Morning",
     remarks: "",
   });
@@ -559,7 +560,8 @@ export default function Expenses() {
       setDailyFormData({
         pipip_bank_balance: "",
         cash_in_hand: "",
-        farhans_bank_balance: "",
+        hdfc_bank_balance: "",
+        bandhan_bank_balance: "",
         entry_type: "Morning",
         remarks: "",
       });
@@ -587,7 +589,8 @@ export default function Expenses() {
     setDailyFormData({
       pipip_bank_balance: String(entry.pipip_bank_balance),
       cash_in_hand: String(entry.cash_in_hand),
-      farhans_bank_balance: String(entry.farhans_bank_balance),
+      hdfc_bank_balance: String(entry.hdfc_bank_balance ?? ""),
+      bandhan_bank_balance: String(entry.bandhan_bank_balance ?? ""),
       entry_type: entry.entry_type,
       remarks: entry.remarks || "",
     });
@@ -1992,26 +1995,38 @@ export default function Expenses() {
                       />
                     </div>
 
+                    <div className="space-y-2">
+                      <Label>Cash in Hand (INR)</Label>
+                      <Input
+                        type="number"
+                        placeholder="Amount in ₹"
+                        value={dailyFormData.cash_in_hand}
+                        onChange={(e) => setDailyFormData({ ...dailyFormData, cash_in_hand: e.target.value })}
+                        required
+                        className="bg-input border-border"
+                      />
+                    </div>
+
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <Label>Cash in Hand (INR)</Label>
+                        <Label>HDFC Bank Balance (INR)</Label>
                         <Input
                           type="number"
-                          placeholder="Amount in ₹"
-                          value={dailyFormData.cash_in_hand}
-                          onChange={(e) => setDailyFormData({ ...dailyFormData, cash_in_hand: e.target.value })}
+                          placeholder="Balance in ₹"
+                          value={dailyFormData.hdfc_bank_balance}
+                          onChange={(e) => setDailyFormData({ ...dailyFormData, hdfc_bank_balance: e.target.value })}
                           required
                           className="bg-input border-border"
                         />
                       </div>
 
                       <div className="space-y-2">
-                        <Label>Farhan's Bank Balance (INR)</Label>
+                        <Label>Bandhan Bank Balance (INR)</Label>
                         <Input
                           type="number"
                           placeholder="Balance in ₹"
-                          value={dailyFormData.farhans_bank_balance}
-                          onChange={(e) => setDailyFormData({ ...dailyFormData, farhans_bank_balance: e.target.value })}
+                          value={dailyFormData.bandhan_bank_balance}
+                          onChange={(e) => setDailyFormData({ ...dailyFormData, bandhan_bank_balance: e.target.value })}
                           required
                           className="bg-input border-border"
                         />
@@ -2090,7 +2105,8 @@ export default function Expenses() {
                         <th className="px-6 py-4">Shift Type</th>
                         <th className="px-6 py-4">Pipip Bank</th>
                         <th className="px-6 py-4">Cash In Hand</th>
-                        <th className="px-6 py-4">Farhan's Bank</th>
+                        <th className="px-6 py-4">HDFC Bank</th>
+                        <th className="px-6 py-4">Bandhan Bank</th>
                         <th className="px-6 py-4">Filled By</th>
                         <th className="px-6 py-4">Logged Time</th>
                         <th className="px-6 py-4">Last Updated</th>
@@ -2115,7 +2131,8 @@ export default function Expenses() {
                           </td>
                           <td className="px-6 py-4 font-semibold text-foreground">₹{entry.pipip_bank_balance}</td>
                           <td className="px-6 py-4 font-semibold text-foreground">₹{entry.cash_in_hand}</td>
-                          <td className="px-6 py-4 font-semibold text-foreground">₹{entry.farhans_bank_balance}</td>
+                          <td className="px-6 py-4 font-semibold text-foreground">₹{entry.hdfc_bank_balance ?? 0}</td>
+                          <td className="px-6 py-4 font-semibold text-foreground">₹{entry.bandhan_bank_balance ?? 0}</td>
                           <td className="px-6 py-4 font-semibold text-foreground">{entry.filled_by?.fullName || "Staff"}</td>
                           <td className="px-6 py-4 font-semibold">{entry.time}</td>
                           <td className="px-6 py-4 text-xs">{format(new Date(entry.updatedAt), "PPp")}</td>
@@ -2172,7 +2189,7 @@ export default function Expenses() {
                           </Badge>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border/60 text-xs">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-border/60 text-xs">
                           <div>
                             <span className="text-[10px] text-muted-foreground block uppercase">Pipip</span>
                             <span className="font-bold text-foreground">₹{entry.pipip_bank_balance}</span>
@@ -2182,8 +2199,12 @@ export default function Expenses() {
                             <span className="font-bold text-foreground">₹{entry.cash_in_hand}</span>
                           </div>
                           <div>
-                            <span className="text-[10px] text-muted-foreground block uppercase">Farhan</span>
-                            <span className="font-bold text-foreground">₹{entry.farhans_bank_balance}</span>
+                            <span className="text-[10px] text-muted-foreground block uppercase">HDFC</span>
+                            <span className="font-bold text-foreground">₹{entry.hdfc_bank_balance ?? 0}</span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-muted-foreground block uppercase">Bandhan</span>
+                            <span className="font-bold text-foreground">₹{entry.bandhan_bank_balance ?? 0}</span>
                           </div>
                         </div>
 
@@ -2261,16 +2282,22 @@ export default function Expenses() {
                           <span className="font-bold text-foreground">₹{selectedDailyEntry.cash_in_hand}</span>
                         </div>
                         <div className="flex justify-between items-center">
-                          <span className="text-xs text-muted-foreground">Farhan's Bank</span>
-                          <span className="font-bold text-foreground">₹{selectedDailyEntry.farhans_bank_balance}</span>
+                          <span className="text-xs text-muted-foreground">HDFC Bank</span>
+                          <span className="font-bold text-foreground">₹{selectedDailyEntry.hdfc_bank_balance ?? 0}</span>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-xs text-muted-foreground">Bandhan Bank</span>
+                          <span className="font-bold text-foreground">₹{selectedDailyEntry.bandhan_bank_balance ?? 0}</span>
                         </div>
                         <div className="border-t border-border/80 pt-2 flex justify-between items-center font-bold text-foreground">
                           <span className="text-xs text-muted-foreground font-semibold">Total Funds</span>
                           <span className="text-primary text-base font-black">
                             ₹
-                            {Number(selectedDailyEntry.pipip_bank_balance) +
-                              Number(selectedDailyEntry.cash_in_hand) +
-                              Number(selectedDailyEntry.farhans_bank_balance)}
+                            {(Number(selectedDailyEntry.pipip_bank_balance) || 0) +
+                              (Number(selectedDailyEntry.cash_in_hand) || 0) +
+                              (Number(selectedDailyEntry.hdfc_bank_balance) || 0) +
+                              (Number(selectedDailyEntry.bandhan_bank_balance) || 0) +
+                              (Number(selectedDailyEntry.farhans_bank_balance) || 0)}
                           </span>
                         </div>
                       </div>

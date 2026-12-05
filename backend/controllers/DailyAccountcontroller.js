@@ -7,6 +7,8 @@ exports.createEntry = async (req, res) => {
       entry_type,
       pipip_bank_balance,
       cash_in_hand,
+      hdfc_bank_balance,
+      bandhan_bank_balance,
       farhans_bank_balance,
       remarks,
     } = req.body;
@@ -47,7 +49,9 @@ exports.createEntry = async (req, res) => {
       entry_type,
       pipip_bank_balance: Number(pipip_bank_balance),
       cash_in_hand: Number(cash_in_hand),
-      farhans_bank_balance: Number(farhans_bank_balance),
+      hdfc_bank_balance: Number(hdfc_bank_balance) || 0,
+      bandhan_bank_balance: Number(bandhan_bank_balance) || 0,
+      farhans_bank_balance: Number(farhans_bank_balance) || 0,
       remarks,
       filled_by: req.user._id,
     });
@@ -180,6 +184,8 @@ exports.updateEntry = async (req, res) => {
       entry_type,
       pipip_bank_balance,
       cash_in_hand,
+      hdfc_bank_balance,
+      bandhan_bank_balance,
       farhans_bank_balance,
       remarks,
       date,
@@ -216,7 +222,11 @@ exports.updateEntry = async (req, res) => {
     entry.entry_type = targetType;
     entry.pipip_bank_balance = Number(pipip_bank_balance);
     entry.cash_in_hand = Number(cash_in_hand);
-    entry.farhans_bank_balance = Number(farhans_bank_balance);
+    entry.hdfc_bank_balance = Number(hdfc_bank_balance) || 0;
+    entry.bandhan_bank_balance = Number(bandhan_bank_balance) || 0;
+    if (farhans_bank_balance !== undefined) {
+      entry.farhans_bank_balance = Number(farhans_bank_balance) || 0;
+    }
     entry.remarks = remarks;
 
     const updatedEntry = await entry.save();
