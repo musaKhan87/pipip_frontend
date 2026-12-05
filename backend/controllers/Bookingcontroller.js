@@ -712,6 +712,7 @@ exports.createBooking = async (req, res) => {
 //       notes,
 
 //       payment_method,
+      payment_splits,
 
 //       status: "confirmed",
 //       updated_by_admin: true,
@@ -769,6 +770,7 @@ exports.adminCreateBooking = async (req, res) => {
       notes,
 
       payment_method,
+      payment_splits,
 
       // ✅ NEW FIELDS (added)
       fuel_out_liters,
@@ -909,6 +911,32 @@ exports.adminCreateBooking = async (req, res) => {
       }
     }
 
+    let parsedSplits = [];
+    if (payment_splits) {
+      try {
+        const rawSplits = typeof payment_splits === "string" ? JSON.parse(payment_splits) : payment_splits;
+        if (Array.isArray(rawSplits)) {
+          parsedSplits = rawSplits
+            .map((s) => ({
+              amount: Math.max(0, Number(s.amount) || 0),
+              payment_method: s.payment_method || "cash",
+            }))
+            .filter((s) => s.amount > 0);
+        }
+      } catch (e) {
+        parsedSplits = [];
+      }
+    }
+
+    const computedInitialPaid = (() => {
+      if (parsedSplits.length > 0) {
+        return parsedSplits.reduce((sum, s) => sum + s.amount, 0);
+      }
+      if (paid_amount !== undefined && paid_amount !== "") return Math.max(0, Number(paid_amount) || 0);
+      if (initial_paid_amount !== undefined && initial_paid_amount !== "") return Math.max(0, Number(initial_paid_amount) || 0);
+      return final_total_amount;
+    })();
+
     const booking = await Booking.create({
 
       customer_id,
@@ -931,35 +959,31 @@ exports.adminCreateBooking = async (req, res) => {
 
       total_amount: final_total_amount,
 
-      paid_amount: (() => {
-        if (paid_amount !== undefined && paid_amount !== "") return Math.max(0, Number(paid_amount) || 0);
-        if (initial_paid_amount !== undefined && initial_paid_amount !== "") return Math.max(0, Number(initial_paid_amount) || 0);
-        return final_total_amount;
-      })(),
+      paid_amount: computedInitialPaid,
 
       payment_status: (() => {
-        let initialPaid = 0;
-        if (paid_amount !== undefined && paid_amount !== "") initialPaid = Math.max(0, Number(paid_amount) || 0);
-        else if (initial_paid_amount !== undefined && initial_paid_amount !== "") initialPaid = Math.max(0, Number(initial_paid_amount) || 0);
-        else initialPaid = final_total_amount;
-
-        if (initialPaid >= final_total_amount && final_total_amount > 0) return "paid";
-        if (initialPaid > 0) return "partial";
+        if (computedInitialPaid >= final_total_amount && final_total_amount > 0) return "paid";
+        if (computedInitialPaid > 0) return "partial";
         return "pending";
       })(),
 
       supports_partial_payments: true,
 
       payments: (() => {
-        let initialPaid = 0;
-        if (paid_amount !== undefined && paid_amount !== "") initialPaid = Math.max(0, Number(paid_amount) || 0);
-        else if (initial_paid_amount !== undefined && initial_paid_amount !== "") initialPaid = Math.max(0, Number(initial_paid_amount) || 0);
-        else initialPaid = final_total_amount;
+        if (parsedSplits.length > 0) {
+          return parsedSplits.map((s) => ({
+            amount: s.amount,
+            payment_method: s.payment_method,
+            paid_at: new Date(),
+            notes: notes || "Split payment on creation",
+            recorded_by: req.user?.fullName || req.user?.name || "Admin",
+          }));
+        }
 
-        if (initialPaid > 0) {
+        if (computedInitialPaid > 0) {
           return [
             {
-              amount: initialPaid,
+              amount: computedInitialPaid,
               payment_method: payment_method || "cash",
               paid_at: new Date(),
               notes: notes || "Initial payment on creation",
@@ -1002,6 +1026,7 @@ exports.adminCreateBooking = async (req, res) => {
       notes,
 
       payment_method,
+      payment_splits,
 
       status: "confirmed",
       updated_by_admin: true,
@@ -1783,6 +1808,7 @@ exports.extendBooking = async (req, res) => {
       extra_amount,
       payment_status,
       payment_method,
+      payment_splits,
       notes,
     } = req.body;
 

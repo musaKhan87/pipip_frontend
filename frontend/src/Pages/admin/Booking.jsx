@@ -186,6 +186,7 @@ const emptyFormData = {
   account_manager: "",
   remarks: "",
   payment_method: "cash",
+  payment_splits: [],
 };
 
 const emptyCompletionData = {
@@ -2285,13 +2286,32 @@ export default function Bookings() {
       bookingData.append("deposit_amount", formData.deposit_amount || 0);
       bookingData.append("pickup_drop_charges", formData.pickup_drop_charges || 0);
       bookingData.append("total_amount", formData.total_amount || 0);
-      bookingData.append(
-        "paid_amount",
-        formData.paid_amount !== undefined && formData.paid_amount !== ""
-          ? formData.paid_amount
-          : (formData.total_amount || 0)
-      );
-      bookingData.append("payment_method", formData.payment_method || "cash");
+      const baseSplits = Array.isArray(formData.payment_splits) ? formData.payment_splits : [];
+      const pendingAmt = formData.paid_amount !== undefined && formData.paid_amount !== "" ? Number(formData.paid_amount) || 0 : 0;
+      const finalSplits = [
+        ...baseSplits.map((s) => ({
+          payment_method: s.payment_method || "cash",
+          amount: Number(s.amount) || 0,
+        })).filter((s) => s.amount > 0),
+        ...(pendingAmt > 0
+          ? [{ payment_method: formData.payment_method || "cash", amount: pendingAmt }]
+          : []),
+      ];
+
+      if (finalSplits.length > 0) {
+        const splitSum = finalSplits.reduce((sum, s) => sum + s.amount, 0);
+        bookingData.append("paid_amount", splitSum);
+        bookingData.append("payment_splits", JSON.stringify(finalSplits));
+        bookingData.append("payment_method", finalSplits[0].payment_method);
+      } else {
+        bookingData.append(
+          "paid_amount",
+          formData.paid_amount !== undefined && formData.paid_amount !== ""
+            ? formData.paid_amount
+            : (formData.total_amount || 0)
+        );
+        bookingData.append("payment_method", formData.payment_method || "cash");
+      }
       bookingData.append(
         "provider_partner_share",
         formData.provider_partner_share || 0,
@@ -3238,30 +3258,73 @@ export default function Bookings() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label>Paid Amount (₹)</Label>
-          <Input
-            type="number"
-            min="0"
-            placeholder={data.total_amount ? `Default: ₹${data.total_amount}` : "0"}
-            value={data.paid_amount ?? ""}
-            onChange={(e) => setData({ ...data, paid_amount: e.target.value })}
-          />
-          {data.total_amount && (
-            <div className="text-[11px] text-muted-foreground flex items-center justify-between">
-              <span>
-                Remaining Due:{" "}
-                <span className={Number(data.total_amount || 0) - Number(data.paid_amount !== undefined && data.paid_amount !== "" ? data.paid_amount : data.total_amount || 0) > 0 ? "font-bold text-amber-500" : "font-bold text-emerald-500"}>
-                  ₹{Math.max(0, Number(data.total_amount || 0) - Number(data.paid_amount !== undefined && data.paid_amount !== "" ? data.paid_amount : data.total_amount || 0)).toLocaleString()}
-                </span>
-              </span>
-              <button
+          <div className="flex gap-2">
+            <Input
+              type="number"
+              min="0"
+              placeholder={data.total_amount ? `Default: ₹${data.total_amount}` : "0"}
+              value={data.paid_amount ?? ""}
+              onChange={(e) => setData({ ...data, paid_amount: e.target.value })}
+            />
+            {!isEdit && (
+              <Button
                 type="button"
-                className="text-[11px] text-primary hover:underline font-semibold cursor-pointer"
-                onClick={() => setData({ ...data, paid_amount: data.total_amount })}
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const amt = Number(data.paid_amount);
+                  if (!amt || amt <= 0) {
+                    toast.error("Enter a valid paid amount to add");
+                    return;
+                  }
+                  const currentSplits = Array.isArray(data.payment_splits) ? data.payment_splits : [];
+                  setData({
+                    ...data,
+                    payment_splits: [
+                      ...currentSplits,
+                      {
+                        id: `${Date.now()}-${Math.random()}`,
+                        payment_method: data.payment_method || "cash",
+                        amount: amt,
+                      },
+                    ],
+                    paid_amount: "",
+                  });
+                }}
+                className="shrink-0 h-10 px-3 border-primary/40 text-primary hover:bg-primary/10 font-semibold"
               >
-                Mark Full
-              </button>
-            </div>
-          )}
+                <Plus className="w-3.5 h-3.5 mr-1" /> Add
+              </Button>
+            )}
+          </div>
+          {data.total_amount && (() => {
+            const splitsTotal = (Array.isArray(data.payment_splits) ? data.payment_splits : []).reduce(
+              (sum, s) => sum + (Number(s.amount) || 0),
+              0
+            );
+            const currentInput = data.paid_amount !== undefined && data.paid_amount !== ""
+              ? Number(data.paid_amount) || 0
+              : (splitsTotal > 0 ? 0 : Number(data.total_amount) || 0);
+            const totalPaidPreview = splitsTotal + currentInput;
+            const remainingDue = Math.max(0, Number(data.total_amount || 0) - totalPaidPreview);
+            return (
+              <div className="text-[11px] text-muted-foreground flex items-center justify-between">
+                <span>
+                  Remaining Due:{" "}
+                  <span className={remainingDue > 0 ? "font-bold text-amber-500" : "font-bold text-emerald-500"}>
+                    ₹{remainingDue.toLocaleString()}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  className="text-[11px] text-primary hover:underline font-semibold cursor-pointer"
+                  onClick={() => setData({ ...data, paid_amount: String(Math.max(0, Number(data.total_amount || 0) - splitsTotal)) })}
+                >
+                  Mark Full
+                </button>
+              </div>
+            );
+          })()}
         </div>
         <div className="space-y-2">
           <Label>Payment Mode</Label>
@@ -3282,6 +3345,64 @@ export default function Bookings() {
           </Select>
         </div>
       </div>
+
+      {!isEdit && Array.isArray(data.payment_splits) && data.payment_splits.length > 0 && (
+        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5" /> Payment Checklist ({data.payment_splits.length})
+            </span>
+            <span className="font-bold text-foreground">
+              Total Added: ₹
+              {data.payment_splits
+                .reduce((sum, s) => sum + (Number(s.amount) || 0), 0)
+                .toLocaleString()}
+            </span>
+          </div>
+          <div className="space-y-1.5">
+            {data.payment_splits.map((split, idx) => {
+              const methodLabels = {
+                cash: "Cash",
+                upi: "UPI / Online",
+                online: "Online / Web",
+                card: "Card",
+                bank_transfer: "Bank Transfer",
+              };
+              return (
+                <div
+                  key={split.id || idx}
+                  className="flex items-center justify-between bg-background/80 border border-border/70 rounded-lg px-3 py-1.5 text-xs"
+                >
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    <span className="font-semibold text-foreground">
+                      {methodLabels[split.payment_method] || split.payment_method}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                      ₹{Number(split.amount).toLocaleString()}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setData({
+                          ...data,
+                          payment_splits: data.payment_splits.filter((_, i) => i !== idx),
+                        })
+                      }
+                      className="text-muted-foreground hover:text-red-500 transition cursor-pointer"
+                      title="Remove payment entry"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-2">
