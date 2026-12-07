@@ -191,6 +191,7 @@ const emptyFormData = {
 
 const emptyCompletionData = {
   fuel_in_liters: "",
+  km_out: "",
   fuel_amount: "",
   extra_hours: "",
   challan_amount: "",
@@ -500,7 +501,7 @@ export default function Bookings() {
 
   // Start ride dialog
   const [startRideDialog, setStartRideDialog] = useState(null);
-  const [startRideData, setStartRideData] = useState({ fuel_out_liters: "" });
+  const [startRideData, setStartRideData] = useState({ fuel_out_liters: "", km_in: "" });
 
   // const handleExport = () => {
   //   if (!bookings || bookings.length === 0) {
@@ -598,6 +599,12 @@ export default function Bookings() {
         Fuel_Quantity: b.fuel_quantity,
         Fuel_Out: b.fuel_out_liters,
         Fuel_In: b.fuel_in_liters,
+        KM_In: b.km_in ?? "",
+        KM_Out: b.km_out ?? "",
+        KM_Driven:
+          b.km_in !== undefined && b.km_in !== null && b.km_out !== undefined && b.km_out !== null && b.km_out >= b.km_in
+            ? b.km_out - b.km_in
+            : "",
         Fuel_Amount: b.fuel_amount || 0,
         Extra_Hours: b.extra_hours || 0,
         Penalty: b.penalty_amount,
@@ -1821,7 +1828,7 @@ export default function Bookings() {
   const handleStatusUpdate = async (bookingId, newStatus) => {
     if (newStatus === "active") {
       setStartRideDialog(bookingId);
-      setStartRideData({ fuel_out_liters: "" });
+      setStartRideData({ fuel_out_liters: "", km_in: "" });
       return;
     }
     if (newStatus === "completed") {
@@ -1836,11 +1843,18 @@ export default function Bookings() {
   const handleStartRideConfirm = async () => {
     if (!startRideDialog) return;
     const fuelValue = Number(startRideData.fuel_out_liters) || null;
+    const kmInValue = startRideData.km_in !== "" && startRideData.km_in !== undefined
+      ? Number(startRideData.km_in)
+      : undefined;
+    if (kmInValue !== undefined && (isNaN(kmInValue) || kmInValue < 0)) {
+      toast.error("KM In must be a valid non-negative odometer reading");
+      return;
+    }
     await updateBooking.mutateAsync({
       id: startRideDialog,
-      // fuel_out_liters: fuelValue,
       data: {
         fuel_out_liters: fuelValue,
+        ...(kmInValue !== undefined ? { km_in: kmInValue } : {}),
       },
     });
     await updateStatus.mutateAsync({ id: startRideDialog, status: "active" });
@@ -1917,6 +1931,14 @@ export default function Bookings() {
         "fuel_in_liters",
         Number(completionData.fuel_in_liters) || "",
       );
+      if (completionData.km_out !== "" && completionData.km_out !== undefined) {
+        const kmOutVal = Number(completionData.km_out);
+        if (isNaN(kmOutVal) || kmOutVal < 0) {
+          toast.error("KM Out must be a valid non-negative odometer reading");
+          return;
+        }
+        formData.append("km_out", kmOutVal);
+      }
       formData.append("fuel_amount", fuelAmount);
       formData.append("extra_hours", extraHours);
       formData.append("challan_amount", challan);
@@ -2659,8 +2681,14 @@ export default function Bookings() {
       return;
     }
 
-    if (!editFormData.total_amount || Number(editFormData.total_amount) <= 0) {
-      toast.error("Please enter rental amount");
+    if (
+      editFormData.total_amount === "" ||
+      editFormData.total_amount === null ||
+      editFormData.total_amount === undefined ||
+      Number(editFormData.total_amount) < 0 ||
+      isNaN(Number(editFormData.total_amount))
+    ) {
+      toast.error("Please enter a valid rental amount (0 or more)");
       return;
     }
 
@@ -3919,25 +3947,40 @@ export default function Bookings() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Fuel className="w-5 h-5 text-primary" /> Start Ride - Record Fuel
+              <Fuel className="w-5 h-5 text-primary" /> Start Ride - Fuel & Odometer
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <p className="text-sm text-muted-foreground">
-              Enter fuel level (liters) before handing over the bike.
+              Enter fuel level (liters) and starting odometer reading (KM In) before handing over the bike.
             </p>
-            <div className="space-y-2">
-              <Label>Fuel Out (Liters)</Label>
-              <Input
-                type="number"
-                min="0"
-                step="0.5"
-                value={startRideData.fuel_out_liters}
-                onChange={(e) =>
-                  setStartRideData({ fuel_out_liters: e.target.value })
-                }
-                placeholder="e.g., 3.5"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Fuel Out (Liters)</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.5"
+                  value={startRideData.fuel_out_liters}
+                  onChange={(e) =>
+                    setStartRideData({ ...startRideData, fuel_out_liters: e.target.value })
+                  }
+                  placeholder="e.g., 3.5"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>KM In (Odometer Start)</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={startRideData.km_in}
+                  onChange={(e) =>
+                    setStartRideData({ ...startRideData, km_in: e.target.value })
+                  }
+                  placeholder="e.g., 14250"
+                />
+              </div>
             </div>
           </div>
           <DialogFooter>
@@ -4001,24 +4044,62 @@ export default function Bookings() {
                   ) : null;
                 })()}
 
-              <div className="space-y-2">
-                <Label className="flex items-center gap-2">
-                  <Fuel className="w-4 h-4" /> End Fuel (Liters)
-                </Label>
-                <Input
-                  type="number"
-                  min="0"
-                  step="0.5"
-                  value={completionData.fuel_in_liters}
-                  onChange={(e) =>
-                    setCompletionData({
-                      ...completionData,
-                      fuel_in_liters: e.target.value,
-                    })
-                  }
-                  placeholder="e.g., 2.0"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
+                    <Fuel className="w-4 h-4" /> End Fuel (Liters)
+                  </Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={completionData.fuel_in_liters}
+                    onChange={(e) =>
+                      setCompletionData({
+                        ...completionData,
+                        fuel_in_liters: e.target.value,
+                      })
+                    }
+                    placeholder="e.g., 2.0"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
+                    <Bike className="w-4 h-4 text-primary" /> KM Out (Odometer End)
+                  </Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={completionData.km_out}
+                    onChange={(e) =>
+                      setCompletionData({
+                        ...completionData,
+                        km_out: e.target.value,
+                      })
+                    }
+                    placeholder="e.g., 14385"
+                  />
+                </div>
               </div>
+
+              {(() => {
+                const b = bookings?.find((x) => x._id === completionDialog);
+                if (!b || b.km_in === undefined || b.km_in === null) return null;
+                const kmOutVal = completionData.km_out !== "" ? Number(completionData.km_out) : null;
+                const driven = kmOutVal !== null && !isNaN(kmOutVal) ? kmOutVal - b.km_in : null;
+                return (
+                  <div className="text-xs text-muted-foreground bg-muted/40 border border-border rounded-lg px-3 py-2 flex items-center justify-between">
+                    <span>KM In (Start): <strong className="text-foreground">{b.km_in} km</strong></span>
+                    {driven !== null && (
+                      <span className={driven < 0 ? "text-red-500 font-semibold" : "text-emerald-600 dark:text-emerald-400 font-semibold"}>
+                        {driven < 0 ? "KM Out < KM In" : `Driven: ${driven} km`}
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
@@ -5404,6 +5485,36 @@ export default function Bookings() {
                                   </span>
                                   <p className="font-medium">
                                     {booking.fuel_in_liters} L
+                                  </p>
+                                </div>
+                              )}
+                              {booking.km_in !== undefined && booking.km_in !== null && (
+                                <div>
+                                  <span className="text-xs text-muted-foreground uppercase">
+                                    KM In
+                                  </span>
+                                  <p className="font-medium">
+                                    {booking.km_in} km
+                                  </p>
+                                </div>
+                              )}
+                              {booking.km_out !== undefined && booking.km_out !== null && (
+                                <div>
+                                  <span className="text-xs text-muted-foreground uppercase">
+                                    KM Out
+                                  </span>
+                                  <p className="font-medium">
+                                    {booking.km_out} km
+                                  </p>
+                                </div>
+                              )}
+                              {booking.km_in !== undefined && booking.km_in !== null && booking.km_out !== undefined && booking.km_out !== null && booking.km_out >= booking.km_in && (
+                                <div>
+                                  <span className="text-xs text-muted-foreground uppercase">
+                                    KM Driven
+                                  </span>
+                                  <p className="font-medium text-primary">
+                                    {booking.km_out - booking.km_in} km
                                   </p>
                                 </div>
                               )}

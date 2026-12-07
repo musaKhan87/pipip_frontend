@@ -296,6 +296,8 @@ const bookingSchema = new mongoose.Schema(
   // Ride Tracking
   fuel_out_liters: Number,
   fuel_in_liters: Number,
+  km_in: { type: Number, min: 0 },
+  km_out: { type: Number, min: 0 },
 
   // Completion Charges
   penalty_amount: { type: Number, default: 0 },

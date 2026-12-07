@@ -775,6 +775,8 @@ exports.adminCreateBooking = async (req, res) => {
       // ✅ NEW FIELDS (added)
       fuel_out_liters,
       fuel_in_liters,
+      km_in,
+      km_out,
       penalty_amount,
       fuel_amount,
       extra_hours,
@@ -787,6 +789,8 @@ exports.adminCreateBooking = async (req, res) => {
     if (
       (manual_total_amount !== undefined && Number(manual_total_amount) < 0) ||
       (deposit_amount !== undefined && Number(deposit_amount) < 0) ||
+      (km_in !== undefined && km_in !== "" && Number(km_in) < 0) ||
+      (km_out !== undefined && km_out !== "" && Number(km_out) < 0) ||
       (penalty_amount !== undefined && Number(penalty_amount) < 0) ||
       (fuel_amount !== undefined && Number(fuel_amount) < 0) ||
       (extra_hours !== undefined && Number(extra_hours) < 0) ||
@@ -962,7 +966,7 @@ exports.adminCreateBooking = async (req, res) => {
       paid_amount: computedInitialPaid,
 
       payment_status: (() => {
-        if (computedInitialPaid >= final_total_amount && final_total_amount > 0) return "paid";
+        if (computedInitialPaid >= final_total_amount) return "paid";
         if (computedInitialPaid > 0) return "partial";
         return "pending";
       })(),
@@ -1006,8 +1010,10 @@ exports.adminCreateBooking = async (req, res) => {
       fuel_quantity: Number(fuel_quantity) || 0,
 
       // ✅ NEW FIELDS ADDED
-      fuel_out_liters: fuel_out_liters !== undefined ? Number(fuel_out_liters) : undefined,
-      fuel_in_liters: fuel_in_liters !== undefined ? Number(fuel_in_liters) : undefined,
+      fuel_out_liters: fuel_out_liters !== undefined && fuel_out_liters !== "" ? Number(fuel_out_liters) : undefined,
+      fuel_in_liters: fuel_in_liters !== undefined && fuel_in_liters !== "" ? Number(fuel_in_liters) : undefined,
+      km_in: km_in !== undefined && km_in !== "" ? Number(km_in) : undefined,
+      km_out: km_out !== undefined && km_out !== "" ? Number(km_out) : undefined,
 
       penalty_amount: Number(penalty_amount) || 0,
       fuel_amount: Number(fuel_amount) || 0,
@@ -1411,6 +1417,8 @@ exports.updateBooking = async (req, res) => {
       (body.total_amount !== undefined && Number(body.total_amount) < 0) ||
       (body.deposit_amount !== undefined && Number(body.deposit_amount) < 0) ||
       (body.penalty_amount !== undefined && Number(body.penalty_amount) < 0) ||
+      (body.km_in !== undefined && body.km_in !== "" && Number(body.km_in) < 0) ||
+      (body.km_out !== undefined && body.km_out !== "" && Number(body.km_out) < 0) ||
       (body.fuel_amount !== undefined && Number(body.fuel_amount) < 0) ||
       (body.extra_hours !== undefined && Number(body.extra_hours) < 0) ||
       (body.challan_amount !== undefined && Number(body.challan_amount) < 0) ||
@@ -1429,8 +1437,18 @@ exports.updateBooking = async (req, res) => {
           : undefined,
 
       fuel_in_liters:
-        body.fuel_in_liters !== undefined
+        body.fuel_in_liters !== undefined && body.fuel_in_liters !== ""
           ? Number(body.fuel_in_liters)
+          : undefined,
+
+      km_in:
+        body.km_in !== undefined && body.km_in !== ""
+          ? Number(body.km_in)
+          : undefined,
+
+      km_out:
+        body.km_out !== undefined && body.km_out !== ""
+          ? Number(body.km_out)
           : undefined,
 
       penalty_amount:
