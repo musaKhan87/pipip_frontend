@@ -2380,18 +2380,30 @@ export default function Expenses() {
                       <Loader2 className="w-6 h-6 animate-spin text-primary" />
                     </div>
                   ) : todayReport ? (
-                    <div className="grid sm:grid-cols-3 gap-4 pt-2">
-                      <div className="bg-muted/30 p-4 rounded-2xl border border-border/60">
-                        <span className="text-xs text-muted-foreground block mb-1">Total Expense</span>
-                        <span className="text-2xl font-black text-foreground">{formatCurrency(todayReport.total_expense)}</span>
+                    <div className="space-y-4 pt-2">
+                      <div className="grid sm:grid-cols-3 gap-4">
+                        <div className="bg-muted/30 p-4 rounded-2xl border border-border/60">
+                          <span className="text-xs text-muted-foreground block mb-1">Total Expense</span>
+                          <span className="text-2xl font-black text-foreground">{formatCurrency(todayReport.total_expense)}</span>
+                        </div>
+                        <div className="bg-muted/30 p-4 rounded-2xl border border-border/60">
+                          <span className="text-xs text-muted-foreground block mb-1">Total Amount Received</span>
+                          <span className="text-2xl font-black text-foreground">{formatCurrency(todayReport.total_amount_received)}</span>
+                        </div>
+                        <div className="bg-muted/30 p-4 rounded-2xl border border-border/60">
+                          <span className="text-xs text-muted-foreground block mb-1">Deposit Float Held (Active)</span>
+                          <span className="text-2xl font-black text-foreground">{formatCurrency(todayReport.deposit_amount)}</span>
+                        </div>
                       </div>
-                      <div className="bg-muted/30 p-4 rounded-2xl border border-border/60">
-                        <span className="text-xs text-muted-foreground block mb-1">Total Amount Received</span>
-                        <span className="text-2xl font-black text-foreground">{formatCurrency(todayReport.total_amount_received)}</span>
-                      </div>
-                      <div className="bg-muted/30 p-4 rounded-2xl border border-border/60">
-                        <span className="text-xs text-muted-foreground block mb-1">Deposit Amount (Float)</span>
-                        <span className="text-2xl font-black text-foreground">{formatCurrency(todayReport.deposit_amount)}</span>
+                      <div className="grid sm:grid-cols-2 gap-3">
+                        <div className="bg-emerald-500/5 border border-emerald-500/20 rounded-xl px-4 py-2.5 flex items-center justify-between">
+                          <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Deposits Collected Today</span>
+                          <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">+{formatCurrency(todayReport.deposits_collected_today || 0)}</span>
+                        </div>
+                        <div className="bg-amber-500/5 border border-amber-500/20 rounded-xl px-4 py-2.5 flex items-center justify-between">
+                          <span className="text-xs font-medium text-amber-700 dark:text-amber-400">Deposits Settled / Returned Today</span>
+                          <span className="text-sm font-bold text-amber-700 dark:text-amber-400">-{formatCurrency(todayReport.deposits_settled_today || 0)}</span>
+                        </div>
                       </div>
                     </div>
                   ) : (

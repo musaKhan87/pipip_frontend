@@ -41,28 +41,65 @@ exports.calculateReportData = async (dateVal) => {
     return sum + rent + pickupDrop + penalty + fuelAmount + extraHours + challan + damage;
   }, 0);
 
-  // 3. Cumulative Deposit Float balance (latest totals in the system)
-  const depositResult = await Booking.aggregate([
-    {
-      $match: {
-        payment_status: "paid",
-        status: { $in: ["confirmed", "active", "completed"] },
+  // 3. Active Deposit Float Held Right Now (only active & extended rides, always >= 0)
+  const [depositResult, collectedTodayResult, settledTodayResult] = await Promise.all([
+    Booking.aggregate([
+      {
+        $match: {
+          deposit_amount: { $gt: 0 },
+          status: { $in: ["active", "extended"] },
+        },
       },
-    },
-    {
-      $group: {
-        _id: null,
-        totalDeposit: { $sum: "$deposit_amount" },
+      {
+        $group: {
+          _id: null,
+          totalDeposit: { $sum: "$deposit_amount" },
+        },
       },
-    },
+    ]),
+    Booking.aggregate([
+      {
+        $match: {
+          deposit_amount: { $gt: 0 },
+          activated_at: { $gte: startOfDay, $lte: endOfDay },
+          status: { $ne: "cancelled" },
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          totalDeposit: { $sum: "$deposit_amount" },
+        },
+      },
+    ]),
+    Booking.aggregate([
+      {
+        $match: {
+          deposit_amount: { $gt: 0 },
+          completed_at: { $gte: startOfDay, $lte: endOfDay },
+          status: "completed",
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          totalDeposit: { $sum: "$deposit_amount" },
+        },
+      },
+    ]),
   ]);
-  const depositAmountFloat = depositResult[0]?.totalDeposit || 0;
+
+  const depositAmountFloat = Math.max(0, depositResult[0]?.totalDeposit || 0);
+  const depositsCollectedToday = Math.max(0, collectedTodayResult[0]?.totalDeposit || 0);
+  const depositsSettledToday = Math.max(0, settledTodayResult[0]?.totalDeposit || 0);
 
   return {
     date: startOfDay,
     total_expense: totalExpense,
     total_amount_received: totalAmountReceived,
     deposit_amount: depositAmountFloat,
+    deposits_collected_today: depositsCollectedToday,
+    deposits_settled_today: depositsSettledToday,
   };
 };
 

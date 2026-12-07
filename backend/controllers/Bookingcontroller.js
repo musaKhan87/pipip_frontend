@@ -1492,6 +1492,14 @@ exports.updateBooking = async (req, res) => {
     const oldStatus = booking.status;
     const newStatus = updateData.status;
 
+    if (newStatus && newStatus !== oldStatus) {
+      if (newStatus === "active" && !booking.activated_at) {
+        updateData.activated_at = new Date();
+      } else if (newStatus === "completed" && !booking.completed_at) {
+        updateData.completed_at = new Date();
+      }
+    }
+
     if (newBikeId && (newBikeId !== oldBikeId || !updateData.vehicle_make_model)) {
       const targetBike = await Bike.findById(newBikeId).select("bike_name model").lean();
       if (targetBike) {
@@ -1533,6 +1541,7 @@ exports.updateBooking = async (req, res) => {
               const parent = await Booking.findById(currentParentId);
               if (parent && parent.status !== "completed") {
                 parent.status = "completed";
+                if (!parent.completed_at) parent.completed_at = new Date();
                 await parent.save();
                 currentParentId = parent.parent_booking_id;
               } else {
@@ -1687,9 +1696,16 @@ exports.updateBookingStatus = async (req, res) => {
       }
     }
 
+    const statusUpdatePayload = { status, updated_by_admin: true };
+    if (status === "active" && !booking.activated_at) {
+      statusUpdatePayload.activated_at = new Date();
+    } else if (status === "completed" && !booking.completed_at) {
+      statusUpdatePayload.completed_at = new Date();
+    }
+
     const updatedBooking = await Booking.findByIdAndUpdate(
       req.params.id,
-      { status, updated_by_admin: true },
+      statusUpdatePayload,
       { new: true },
     );
 
@@ -1702,6 +1718,7 @@ exports.updateBookingStatus = async (req, res) => {
           const parent = await Booking.findById(currentParentId);
           if (parent && parent.status !== "completed") {
             parent.status = "completed";
+            if (!parent.completed_at) parent.completed_at = new Date();
             await parent.save();
             currentParentId = parent.parent_booking_id;
           } else {

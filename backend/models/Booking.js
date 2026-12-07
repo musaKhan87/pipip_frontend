@@ -324,6 +324,8 @@ const bookingSchema = new mongoose.Schema(
     enum: ["pending", "confirmed", "active", "completed", "cancelled", "extended"],
     default: "pending",
   },
+  activated_at: { type: Date, default: null },
+  completed_at: { type: Date, default: null },
 
   notes: String,
 
