@@ -1336,7 +1336,9 @@ export default function BookBike() {
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <div className="space-y-1">
-                              <span className="text-[11px] font-semibold text-slate-600 block">Pickup Date & Time</span>
+                              <span className="text-[11px] font-semibold text-slate-600 block">
+                                Pickup Date &amp; Time <span className="text-red-500">*</span>
+                              </span>
                               <Input
                                 type="datetime-local"
                                 value={startDate}
@@ -1349,7 +1351,9 @@ export default function BookBike() {
                               />
                             </div>
                             <div className="space-y-1">
-                              <span className="text-[11px] font-semibold text-slate-600 block">Return Date & Time</span>
+                              <span className="text-[11px] font-semibold text-slate-600 block">
+                                Return Date &amp; Time <span className="text-red-500">*</span>
+                              </span>
                               <Input
                                 type="datetime-local"
                                 value={endDate}

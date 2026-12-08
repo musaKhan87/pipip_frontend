@@ -8,12 +8,21 @@ const API_URL = `${API_BASE_URL}/customers`;
 /* =========================
    GET ALL CUSTOMERS
 ========================= */
-export function useCustomers(search = "", options = {}) {
+export function useCustomers(searchOrParams = "", options = {}) {
+  const params =
+    typeof searchOrParams === "object" && searchOrParams !== null
+      ? {
+          search: searchOrParams.search || "",
+          ...(searchOrParams.limit ? { limit: searchOrParams.limit } : {}),
+        }
+      : { search: searchOrParams };
+
   return useQuery({
-    queryKey: ["customers", search],
-    queryFn: async () => {
+    queryKey: ["customers", params],
+    queryFn: async ({ signal }) => {
       const { data } = await axios.get(API_URL, {
-        params: { search },
+        params,
+        signal,
       });
       return data;
     },

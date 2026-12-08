@@ -191,33 +191,19 @@ export function useBikeAvailability() {
       startDate,
       endDate,
       isClusterOrBookingId = false,
-      bookingId = null
+      bookingId = null,
+      signal = undefined
     ) => {
-      // if (!bikeId || !startDate || !endDate) {
-      //   return {
-      //     isAvailable: false,
-      //     message: "Invalid date selection",
-      //   };
-      // }
-
-
       if (!bikeId || !startDate || !endDate) {
-  console.log("DEBUG");
-  console.log("bikeId:", bikeId);
-  console.log("startDate:", startDate);
-  console.log("endDate:", endDate);
-
-  return {
-    isAvailable: false,
-    message: "Invalid date selection",
-  };
-}
+        return {
+          isAvailable: false,
+          message: "Invalid date selection",
+        };
+      }
 
       setChecking(true);
 
       try {
-        console.trace("CHECK AVAILABILITY CALLED");
-
         let finalBookingId = null;
         let isCluster = false;
 
@@ -239,7 +225,7 @@ export function useBikeAvailability() {
         const payload = {
           start_datetime: startDate.toISOString(),
           end_datetime: endDate.toISOString(),
-          bookingId: finalBookingId, // Cleaned target string string passed explicitly
+          bookingId: finalBookingId,
         };
 
         if (isCluster === true) {
@@ -248,13 +234,13 @@ export function useBikeAvailability() {
           payload.bikeId = bikeId;
         }
 
-        console.log("===== Availability Check =====");
-        console.log("payload being sent:", payload);
-
-        const res = await axios.post(`${API_BASE_URL}/availability`, payload);
+        const res = await axios.post(`${API_BASE_URL}/availability`, payload, { signal });
         return res.data;
 
       } catch (error) {
+        if (axios.isCancel(error) || error?.name === "CanceledError" || error?.code === "ERR_CANCELED") {
+          return { cancelled: true };
+        }
         console.error("Availability check failed:", error);
         return {
           isAvailable: false,

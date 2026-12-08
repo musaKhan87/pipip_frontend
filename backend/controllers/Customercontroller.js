@@ -100,10 +100,19 @@ exports.getCustomer = async (req, res) => {
     }
 
     const query = andConditions.length > 0 ? { $and: andConditions } : {};
-    const customers = await Customer.find(query)
+    const limitVal = req.query.limit
+      ? Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 25))
+      : null;
+
+    let customerQuery = Customer.find(query)
       .populate("area_id", "name city")
-      .sort({ createdAt: -1 })
-      .lean();
+      .sort({ createdAt: -1 });
+
+    if (limitVal) {
+      customerQuery = customerQuery.limit(limitVal);
+    }
+
+    const customers = await customerQuery.lean();
 
     // For customers without direct area_id, resolve from their latest booking's bike
     const customersWithoutArea = customers.filter((c) => !c.area_id);

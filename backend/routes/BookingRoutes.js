@@ -2,6 +2,7 @@ const express = require("express");
 const {
   createBooking,
   getAllBookings,
+  getBookingChain,
   getBookingById,
   updateBooking,
   updateBookingStatus,
@@ -23,6 +24,7 @@ router.post("/", bookingCreationLimiter, verifyTurnstile, createBooking);
 // Protected Routes (Admin / Staff / Manager)
 router.post("/admin", protect, upload.any(), adminCreateBooking);
 router.get("/", protect, getAllBookings);
+router.get("/:id/chain", protect, getBookingChain);
 router.get("/:id", protect, getBookingById);
 router.put("/:id", protect, upload.single("payment_screenshot"), updateBooking);
 router.patch("/:id/status", protect, updateBookingStatus);

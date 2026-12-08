@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import axios from "axios";
 import { toast } from "sonner";
 import { API_BASE_URL } from "../config/api";
@@ -37,14 +37,38 @@ export function useBookings(filterOrStatus = "all", options = {}) {
    GET PAGINATED BOOKINGS (SERVER-SIDE)
 ========================= */
 export function usePaginatedBookings(filters = {}, options = {}) {
+  const cleanParams = { ...filters };
+  if (cleanParams.status === "all") delete cleanParams.status;
+  if (cleanParams.paymentFilter === "all" || !cleanParams.paymentFilter) delete cleanParams.paymentFilter;
+  if (!cleanParams.search) delete cleanParams.search;
+
   return useQuery({
-    queryKey: ["bookings-paginated", filters],
-    queryFn: async () => {
-      const { data } = await axios.get(API_URL, { params: filters });
+    queryKey: ["bookings-paginated", cleanParams],
+    queryFn: async ({ signal }) => {
+      const { data } = await axios.get(API_URL, { params: cleanParams, signal });
       return data;
     },
+    placeholderData: keepPreviousData,
     ...options,
   });
+}
+
+export async function fetchAllFilteredBookings(filters = {}) {
+  const cleanParams = { ...filters };
+  delete cleanParams.page;
+  delete cleanParams.limit;
+  if (cleanParams.status === "all") delete cleanParams.status;
+  if (cleanParams.paymentFilter === "all" || !cleanParams.paymentFilter) delete cleanParams.paymentFilter;
+  if (!cleanParams.search) delete cleanParams.search;
+
+  const { data } = await axios.get(API_URL, { params: cleanParams });
+  if (data && Array.isArray(data.bookings)) return data.bookings;
+  return Array.isArray(data) ? data : [];
+}
+
+export async function fetchBookingChain(bookingId) {
+  const { data } = await axios.get(`${API_URL}/${bookingId}/chain`);
+  return Array.isArray(data) ? data : [];
 }
 
 /* =========================

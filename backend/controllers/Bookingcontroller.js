@@ -229,6 +229,18 @@ const {
   getBookingFinancials,
 } = require("../utils/bookingFinancials");
 
+// Hoisted formatter to avoid constructing Intl.DateTimeFormat per booking row
+const istDateTimeFormatter = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: true,
+});
+
 // Helper to check if a booking belongs to a staff/manager's assigned areas
 const checkBookingAreaAccess = async (booking, user) => {
   if (!user || user.role === "super_admin" || user.role === "admin") return true;
@@ -1088,53 +1100,152 @@ exports.adminCreateBooking = async (req, res) => {
 
 exports.getAllBookings = async (req, res) => {
   try {
-    // const bookings = await Booking.find()
-    const filter = {};
+    const andConditions = [];
 
     if (req.query.status && req.query.status !== "all") {
-      filter.status = req.query.status;
+      andConditions.push({ status: req.query.status });
     }
 
     const areaScope = req.user ? getAreaScope(req) : null;
 
     if (areaScope && areaScope.length > 0) {
-      const bikesInAreas = await Bike.find({ area_id: { $in: areaScope } }).select("_id").lean();
+      const [bikesInAreas, clustersInAreas] = await Promise.all([
+        Bike.find({ area_id: { $in: areaScope } }).select("_id").lean(),
+        Cluster.find({ area_id: { $in: areaScope } }).select("_id").lean(),
+      ]);
       const bikeIds = bikesInAreas.map((b) => b._id);
-      const clustersInAreas = await Cluster.find({ area_id: { $in: areaScope } }).select("_id").lean();
       const clusterIds = clustersInAreas.map((c) => c._id);
-      filter.$or = [
-        { bike_id: { $in: bikeIds } },
-        { cluster_id: { $in: clusterIds } }
-      ];
+      andConditions.push({
+        $or: [
+          { bike_id: { $in: bikeIds } },
+          { cluster_id: { $in: clusterIds } },
+        ],
+      });
     } else if (req.user && req.user.role === "investor") {
-      const escapeRegex = (text) => text ? text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '';
-      const nameRegex = new RegExp(`^${escapeRegex(req.user.fullName)}$`, 'i');
-      const emailRegex = new RegExp(`^${escapeRegex(req.user.email)}$`, 'i');
+      const escapeRegex = (text) => (text ? text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : "");
+      const nameRegex = new RegExp(`^${escapeRegex(req.user.fullName)}$`, "i");
+      const emailRegex = new RegExp(`^${escapeRegex(req.user.email)}$`, "i");
       const investorBikes = await Bike.find({
         $or: [
           { bike_owner: { $regex: nameRegex } },
-          { bike_owner: { $regex: emailRegex } }
-        ]
+          { bike_owner: { $regex: emailRegex } },
+        ],
       }).select("_id").lean();
-      const investorBikeIds = investorBikes.map((b) => b._id);
-      filter.bike_id = { $in: investorBikeIds };
+      andConditions.push({ bike_id: { $in: investorBikes.map((b) => b._id) } });
     }
 
-    // Server-side search filter
-    if (req.query.search && typeof req.query.search === "string") {
-      const searchRegex = new RegExp(req.query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), "i");
+    // Server-side search filter (matches customer, phone, vehicle, number plate, or booking ID/suffix)
+    if (req.query.search && typeof req.query.search === "string" && req.query.search.trim() !== "") {
+      const trimmedSearch = req.query.search.trim();
+      const escapedSearch = trimmedSearch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const searchRegex = new RegExp(escapedSearch, "i");
+
+      const matchedBikes = await Bike.find({
+        $or: [
+          { number_plate: { $regex: searchRegex } },
+          { model: { $regex: searchRegex } },
+          { bike_name: { $regex: searchRegex } },
+        ],
+      }).select("_id").lean();
+
       const searchConditions = [
         { customer_name: { $regex: searchRegex } },
         { contact_number: { $regex: searchRegex } },
         { vehicle_make_model: { $regex: searchRegex } },
       ];
-      if (filter.$or) {
-        filter.$and = [{ $or: filter.$or }, { $or: searchConditions }];
-        delete filter.$or;
-      } else {
-        filter.$or = searchConditions;
+
+      if (matchedBikes.length > 0) {
+        searchConditions.push({ bike_id: { $in: matchedBikes.map((b) => b._id) } });
       }
+
+      if (/^[0-9a-fA-F]{24}$/.test(trimmedSearch)) {
+        searchConditions.push({ _id: trimmedSearch });
+      } else if (/^[0-9a-fA-F]{4,23}$/.test(trimmedSearch)) {
+        searchConditions.push({
+          $expr: {
+            $regexMatch: {
+              input: { $toString: "$_id" },
+              regex: `${escapedSearch}$`,
+              options: "i",
+            },
+          },
+        });
+      }
+
+      andConditions.push({ $or: searchConditions });
     }
+
+    const baseFilter = andConditions.length > 0 ? { $and: [...andConditions] } : {};
+
+    const isNewCond = {
+      $or: [
+        { is_extension: true },
+        { has_extension: true },
+        { createdAt: { $gte: NEW_FLOW_CUTOFF } },
+      ],
+    };
+
+    const totalDueExpr = {
+      $cond: [
+        { $eq: ["$is_extension", true] },
+        { $ifNull: ["$total_amount", 0] },
+        { $add: [{ $ifNull: ["$total_amount", 0] }, { $ifNull: ["$extended_amount", 0] }] },
+      ],
+    };
+
+    const pendingDueFilterParts = [
+      isNewCond,
+      { status: { $ne: "cancelled" } },
+      { payment_status: { $ne: "paid" } },
+      { $expr: { $gt: [totalDueExpr, { $ifNull: ["$paid_amount", 0] }] } },
+    ];
+
+    const paymentFilter = req.query.paymentFilter;
+    const filterParts = [...andConditions];
+    if (paymentFilter === "pending_due") {
+      filterParts.push(...pendingDueFilterParts);
+    } else if (paymentFilter === "partial") {
+      filterParts.push(isNewCond, {
+        $or: [
+          { payment_status: "partial" },
+          {
+            $and: [
+              { payment_status: { $ne: "paid" } },
+              {
+                $expr: {
+                  $and: [
+                    { $gt: [{ $ifNull: ["$paid_amount", 0] }, 0] },
+                    { $gt: [totalDueExpr, { $ifNull: ["$paid_amount", 0] }] },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      });
+    } else if (paymentFilter === "paid") {
+      filterParts.push({
+        $or: [
+          { payment_status: "paid" },
+          {
+            $and: [
+              isNewCond,
+              {
+                $expr: {
+                  $and: [
+                    { $gt: [{ $ifNull: ["$paid_amount", 0] }, 0] },
+                    { $lte: [totalDueExpr, { $ifNull: ["$paid_amount", 0] }] },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      });
+    }
+
+    const filter = filterParts.length > 0 ? { $and: filterParts } : {};
+    const pendingDuesFilter = { $and: [...andConditions, ...pendingDueFilterParts] };
 
     const isInvestor = req.user && req.user.role === "investor";
     const isPaginated = req.query.page !== undefined || req.query.limit !== undefined;
@@ -1142,12 +1253,8 @@ exports.getAllBookings = async (req, res) => {
     const limit = Math.max(1, parseInt(req.query.limit) || 25);
     const skip = (page - 1) * limit;
 
-    let totalCount = 0;
-    if (isPaginated) {
-      totalCount = await Booking.countDocuments(filter);
-    }
-
     let query = Booking.find(filter)
+      .select("-customer_license_files -customer_id_proof_files")
       .populate("customer_id", isInvestor ? "" : "name phone email")
       .populate({
         path: "bike_id",
@@ -1177,22 +1284,13 @@ exports.getAllBookings = async (req, res) => {
       query = query.skip(skip).limit(limit);
     }
 
-    const bookings = await query.lean();
+    const [bookings, totalCount, pendingDuesCount] = await Promise.all([
+      query.lean(),
+      isPaginated ? Booking.countDocuments(filter) : Promise.resolve(0),
+      isPaginated ? Booking.countDocuments(pendingDuesFilter) : Promise.resolve(0),
+    ]);
 
     const formatted = bookings.map((b) => {
-      // const bookingObj = b.toObject();
-
-      //    if (isInvestor) {
-      //   delete bookingObj.customer_name;
-      //   delete bookingObj.contact_number;
-      //   delete bookingObj.customer_email;
-      //   delete bookingObj.customer_location;
-      //   delete bookingObj.customer_id;
-      //   delete bookingObj.customer_license_files;
-      //   delete bookingObj.customer_id_proof_files;
-      //   delete bookingObj.payment_screenshot;
-      //   delete bookingObj.remarks;
-      // }
       if (isInvestor) {
         delete b.customer_name;
         delete b.contact_number;
@@ -1205,11 +1303,9 @@ exports.getAllBookings = async (req, res) => {
         delete b.remarks;
       }
 
-      // ✅ Add formatted IST strings for the frontend to display easily
+      const fin = getBookingFinancials(b);
+
       return {
-        // ...bookingObj,
-        // // customers: b.customer_id,
-        //  customers: isInvestor ? null : b.customer_id,
         ...b,
         vehicle_make_model: (
           b.bike_id
@@ -1218,33 +1314,12 @@ exports.getAllBookings = async (req, res) => {
         ).replace(/^undefined\s*/i, "").trim(),
         customers: isInvestor ? null : b.customer_id,
         bikes: b.bike_id,
-        ...(() => {
-          const fin = getBookingFinancials(b);
-          return {
-            totalDue: fin.totalDue,
-            paid_amount: fin.paidAmount,
-            pending_amount: fin.pendingAmount,
-            supports_partial_payments: fin.isNew,
-          };
-        })(),
-        // Format for display: "21/04/2026, 7:00:00 pm"
-        // start_datetime_display: b.start_datetime.toLocaleString("en-IN", {
-          //  
-          start_datetime_display: b.start_datetime ? new Date(b.start_datetime).toLocaleString("en-IN", {
-          timeZone: "Asia/Kolkata",
-          hour12: true,
-        // }),
-        // end_datetime_display: b.end_datetime.toLocaleString("en-IN", {
-        //         }) : "",
-        // end_datetime_display: b.end_datetime ? b.end_datetime.toLocaleString("en-IN", {
-
-        }) : "",
-        end_datetime_display: b.end_datetime ? new Date(b.end_datetime).toLocaleString("en-IN", {
-
-          timeZone: "Asia/Kolkata",
-          hour12: true,
-        // }),
-        }) : "",
+        totalDue: fin.totalDue,
+        paid_amount: fin.paidAmount,
+        pending_amount: fin.pendingAmount,
+        supports_partial_payments: fin.isNew,
+        start_datetime_display: b.start_datetime ? istDateTimeFormatter.format(new Date(b.start_datetime)) : "",
+        end_datetime_display: b.end_datetime ? istDateTimeFormatter.format(new Date(b.end_datetime)) : "",
       };
     });
 
@@ -1254,8 +1329,82 @@ exports.getAllBookings = async (req, res) => {
         totalCount,
         totalPages: Math.ceil(totalCount / limit) || 1,
         currentPage: page,
+        pendingDuesCount,
       });
     }
+
+    res.json(formatted);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+/**
+ * GET FULL EXTENSION CHAIN FOR A BOOKING (supports multi-hop across pages)
+ */
+exports.getBookingChain = async (req, res) => {
+  try {
+    const target = await Booking.findById(req.params.id).select("_id deposit_held_in parent_booking_id").lean();
+    if (!target) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
+
+    let rootId = target.deposit_held_in || null;
+    if (!rootId) {
+      let cur = target;
+      const seen = new Set([String(cur._id)]);
+      while (cur && cur.parent_booking_id) {
+        const pId = String(cur.parent_booking_id);
+        if (seen.has(pId)) break;
+        seen.add(pId);
+        const parent = await Booking.findById(pId).select("_id deposit_held_in parent_booking_id").lean();
+        if (!parent) {
+          rootId = pId;
+          break;
+        }
+        cur = parent;
+        if (parent.deposit_held_in) {
+          rootId = parent.deposit_held_in;
+          break;
+        }
+      }
+      if (!rootId) rootId = cur._id;
+    }
+
+    const chainDocs = await Booking.find({
+      $or: [
+        { _id: rootId },
+        { deposit_held_in: rootId },
+        { parent_booking_id: rootId },
+      ],
+    })
+      .select("-customer_license_files -customer_id_proof_files")
+      .populate("customer_id", "name phone email")
+      .populate({
+        path: "bike_id",
+        select: "bike_name model number_plate bike_owner area_id",
+        populate: { path: "area_id", select: "name city" },
+      })
+      .populate({
+        path: "cluster_id",
+        select: "name area_id",
+        populate: { path: "area_id", select: "name city" },
+      })
+      .sort({ start_datetime: 1, createdAt: 1 })
+      .lean();
+
+    const formatted = chainDocs.map((b) => {
+      const fin = getBookingFinancials(b);
+      return {
+        ...b,
+        customers: b.customer_id,
+        bikes: b.bike_id,
+        totalDue: fin.totalDue,
+        paid_amount: fin.paidAmount,
+        pending_amount: fin.pendingAmount,
+        supports_partial_payments: fin.isNew,
+      };
+    });
 
     res.json(formatted);
   } catch (err) {
@@ -1467,7 +1616,14 @@ exports.updateBooking = async (req, res) => {
       damage_cost: parseOptionalCharge(body.damage_cost),
 
       pickup_drop_charges: parseOptionalCharge(body.pickup_drop_charges),
+      updated_by_admin: true,
     };
+
+    Object.keys(updateData).forEach((k) => {
+      if (updateData[k] === undefined) {
+        delete updateData[k];
+      }
+    });
 
     // ✅ IMAGE SAVE
     if (req.file) {
