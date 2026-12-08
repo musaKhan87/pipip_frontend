@@ -183,6 +183,15 @@ const emptyFormData = {
   reference_partner_share: "",
   provider_partner_share: "",
   fuel_quantity: "",
+  fuel_out_liters: "",
+  fuel_in_liters: "",
+  km_in: "",
+  km_out: "",
+  fuel_amount: "",
+  extra_hours: "",
+  penalty_amount: "",
+  challan_amount: "",
+  damage_cost: "",
   account_manager: "",
   remarks: "",
   payment_method: "cash",
@@ -2459,10 +2468,49 @@ export default function Bookings() {
       rental_type: booking.rental_type || "daily",
       total_amount: String(booking.total_amount || ""),
       deposit_amount: String(booking.deposit_amount || ""),
-      pickup_drop_charges: String(booking.pickup_drop_charges || ""),
+      pickup_drop_charges:
+        booking.pickup_drop_charges !== undefined && booking.pickup_drop_charges !== null
+          ? String(booking.pickup_drop_charges)
+          : "",
       reference_partner_share: String(booking.reference_partner_share || ""),
       provider_partner_share: String(booking.provider_partner_share || ""),
       fuel_quantity: String(booking.fuel_quantity || ""),
+      fuel_out_liters:
+        booking.fuel_out_liters !== undefined && booking.fuel_out_liters !== null
+          ? String(booking.fuel_out_liters)
+          : "",
+      fuel_in_liters:
+        booking.fuel_in_liters !== undefined && booking.fuel_in_liters !== null
+          ? String(booking.fuel_in_liters)
+          : "",
+      km_in:
+        booking.km_in !== undefined && booking.km_in !== null
+          ? String(booking.km_in)
+          : "",
+      km_out:
+        booking.km_out !== undefined && booking.km_out !== null
+          ? String(booking.km_out)
+          : "",
+      fuel_amount:
+        booking.fuel_amount !== undefined && booking.fuel_amount !== null
+          ? String(booking.fuel_amount)
+          : "",
+      extra_hours:
+        booking.extra_hours !== undefined && booking.extra_hours !== null
+          ? String(booking.extra_hours)
+          : "",
+      penalty_amount:
+        booking.penalty_amount !== undefined && booking.penalty_amount !== null
+          ? String(booking.penalty_amount)
+          : "",
+      challan_amount:
+        booking.challan_amount !== undefined && booking.challan_amount !== null
+          ? String(booking.challan_amount)
+          : "",
+      damage_cost:
+        booking.damage_cost !== undefined && booking.damage_cost !== null
+          ? String(booking.damage_cost)
+          : "",
       account_manager: booking.account_manager || "",
       remarks: booking.remarks || "",
       payment_method: booking.payment_method || "cash",
@@ -2692,6 +2740,37 @@ export default function Bookings() {
       return;
     }
 
+    const editingTarget = bookings?.find((b) => b._id === editingBooking);
+    const isCompletedAdminEdit = editingTarget?.status === "completed" && isAdminOnly;
+
+    if (editingTarget?.status === "completed" && !isAdminOnly) {
+      toast.error("Access denied: Only admins can edit completed bookings");
+      return;
+    }
+
+    if (isCompletedAdminEdit) {
+      const numericFields = [
+        { label: "KM In", val: editFormData.km_in },
+        { label: "KM Out", val: editFormData.km_out },
+        { label: "Fuel Out (L)", val: editFormData.fuel_out_liters },
+        { label: "Fuel In (L)", val: editFormData.fuel_in_liters },
+        { label: "Fuel Amount", val: editFormData.fuel_amount },
+        { label: "Extra Hours", val: editFormData.extra_hours },
+        { label: "Penalty", val: editFormData.penalty_amount },
+        { label: "Challan", val: editFormData.challan_amount },
+        { label: "Damage Cost", val: editFormData.damage_cost },
+      ];
+      for (const f of numericFields) {
+        if (f.val !== "" && f.val !== undefined && f.val !== null) {
+          const n = Number(f.val);
+          if (isNaN(n) || n < 0) {
+            toast.error(`${f.label} must be a valid non-negative number`);
+            return;
+          }
+        }
+      }
+    }
+
     try {
       const selectedBike = bikes?.find((b) => b._id === editFormData.bike_id);
       const syncedVehicleName = selectedBike
@@ -2722,6 +2801,32 @@ export default function Bookings() {
 
           deposit_amount: Number(editFormData.deposit_amount) || 0,
           pickup_drop_charges: Number(editFormData.pickup_drop_charges) || 0,
+
+          ...(isCompletedAdminEdit
+            ? {
+                km_in:
+                  editFormData.km_in !== "" && editFormData.km_in !== undefined && editFormData.km_in !== null
+                    ? Number(editFormData.km_in)
+                    : null,
+                km_out:
+                  editFormData.km_out !== "" && editFormData.km_out !== undefined && editFormData.km_out !== null
+                    ? Number(editFormData.km_out)
+                    : null,
+                fuel_out_liters:
+                  editFormData.fuel_out_liters !== "" && editFormData.fuel_out_liters !== undefined && editFormData.fuel_out_liters !== null
+                    ? Number(editFormData.fuel_out_liters)
+                    : null,
+                fuel_in_liters:
+                  editFormData.fuel_in_liters !== "" && editFormData.fuel_in_liters !== undefined && editFormData.fuel_in_liters !== null
+                    ? Number(editFormData.fuel_in_liters)
+                    : null,
+                fuel_amount: Number(editFormData.fuel_amount) || 0,
+                extra_hours: Number(editFormData.extra_hours) || 0,
+                penalty_amount: Number(editFormData.penalty_amount) || 0,
+                challan_amount: Number(editFormData.challan_amount) || 0,
+                damage_cost: Number(editFormData.damage_cost) || 0,
+              }
+            : {}),
 
           reference_partner_share:
             Number(editFormData.reference_partner_share) || undefined,
@@ -3058,7 +3163,7 @@ export default function Bookings() {
   }, [availableBikes, bikeSearch]);
 
   // Render form fields (shared between create & edit)
-  const renderFormFields = (data, setData, isEdit = false) => (
+  const renderFormFields = (data, setData, isEdit = false, isCompletedAdminEdit = false) => (
     <>
       <div className="space-y-4">
         <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
@@ -3766,6 +3871,135 @@ export default function Bookings() {
         </div>
       </div>
 
+      {isCompletedAdminEdit && (
+        <div className="space-y-4 p-4 rounded-xl border border-amber-500/30 bg-amber-500/5">
+          <h3 className="text-sm font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider">
+            Odometer, Fuel &amp; Post-Ride Charges (Admin Only)
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>KM In (Odometer Start)</Label>
+              <Input
+                type="number"
+                min="0"
+                step="1"
+                placeholder="e.g., 14200"
+                value={data.km_in ?? ""}
+                onChange={(e) => setData({ ...data, km_in: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>KM Out (Odometer End)</Label>
+              <Input
+                type="number"
+                min="0"
+                step="1"
+                placeholder="e.g., 14385"
+                value={data.km_out ?? ""}
+                onChange={(e) => setData({ ...data, km_out: e.target.value })}
+              />
+            </div>
+          </div>
+          {data.km_in !== "" &&
+            data.km_in !== undefined &&
+            data.km_out !== "" &&
+            data.km_out !== undefined && (
+              <div className="text-xs text-muted-foreground bg-muted/40 border border-border rounded-lg px-3 py-2 flex items-center justify-between">
+                <span>
+                  Odometer: <strong className="text-foreground">{data.km_in} km → {data.km_out} km</strong>
+                </span>
+                <span
+                  className={
+                    Number(data.km_out) < Number(data.km_in)
+                      ? "text-red-500 font-semibold"
+                      : "text-emerald-600 dark:text-emerald-400 font-semibold"
+                  }
+                >
+                  {Number(data.km_out) < Number(data.km_in)
+                    ? "KM Out < KM In"
+                    : `Driven: ${Number(data.km_out) - Number(data.km_in)} km`}
+                </span>
+              </div>
+            )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Fuel Out (L)</Label>
+              <Input
+                type="number"
+                min="0"
+                step="0.5"
+                placeholder="0"
+                value={data.fuel_out_liters ?? ""}
+                onChange={(e) => setData({ ...data, fuel_out_liters: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Fuel In (L)</Label>
+              <Input
+                type="number"
+                min="0"
+                step="0.5"
+                placeholder="0"
+                value={data.fuel_in_liters ?? ""}
+                onChange={(e) => setData({ ...data, fuel_in_liters: e.target.value })}
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Fuel Amount (₹)</Label>
+              <Input
+                type="number"
+                min="0"
+                placeholder="0"
+                value={data.fuel_amount ?? ""}
+                onChange={(e) => setData({ ...data, fuel_amount: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Extra Hours (₹)</Label>
+              <Input
+                type="number"
+                min="0"
+                placeholder="0"
+                value={data.extra_hours ?? ""}
+                onChange={(e) => setData({ ...data, extra_hours: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Penalty (₹)</Label>
+              <Input
+                type="number"
+                min="0"
+                placeholder="0"
+                value={data.penalty_amount ?? ""}
+                onChange={(e) => setData({ ...data, penalty_amount: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Challan (₹)</Label>
+              <Input
+                type="number"
+                min="0"
+                placeholder="0"
+                value={data.challan_amount ?? ""}
+                onChange={(e) => setData({ ...data, challan_amount: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label>Damage Cost (₹)</Label>
+              <Input
+                type="number"
+                min="0"
+                placeholder="0"
+                value={data.damage_cost ?? ""}
+                onChange={(e) => setData({ ...data, damage_cost: e.target.value })}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="space-y-4">
         <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
           Partner Shares
@@ -3912,7 +4146,12 @@ export default function Bookings() {
           </DialogHeader>
           <ScrollArea className="flex-1 overflow-auto">
             <div className="space-y-6 p-6">
-              {renderFormFields(editFormData, setEditFormData, true)}
+              {renderFormFields(
+                editFormData,
+                setEditFormData,
+                true,
+                bookings?.find((b) => b._id === editingBooking)?.status === "completed" && isAdminOnly
+              )}
               <div className="flex justify-end gap-3 pt-4 border-t border-border">
                 <Button
                   variant="outline"
@@ -5468,53 +5707,65 @@ export default function Bookings() {
                                 </p>
                               </div>
                               {/* )} */}
-                              {booking.fuel_out_liters && (
+                              {(booking.status === "completed" || (booking.fuel_out_liters !== undefined && booking.fuel_out_liters !== null)) && (
                                 <div>
                                   <span className="text-xs text-muted-foreground uppercase">
                                     Fuel Out
                                   </span>
                                   <p className="font-medium">
-                                    {booking.fuel_out_liters} L
+                                    {booking.fuel_out_liters !== undefined && booking.fuel_out_liters !== null
+                                      ? `${booking.fuel_out_liters} L`
+                                      : "—"}
                                   </p>
                                 </div>
                               )}
-                              {booking.fuel_in_liters && (
+                              {(booking.status === "completed" || (booking.fuel_in_liters !== undefined && booking.fuel_in_liters !== null)) && (
                                 <div>
                                   <span className="text-xs text-muted-foreground uppercase">
                                     Fuel In
                                   </span>
                                   <p className="font-medium">
-                                    {booking.fuel_in_liters} L
+                                    {booking.fuel_in_liters !== undefined && booking.fuel_in_liters !== null
+                                      ? `${booking.fuel_in_liters} L`
+                                      : "—"}
                                   </p>
                                 </div>
                               )}
-                              {booking.km_in !== undefined && booking.km_in !== null && (
+                              {(booking.status === "completed" || (booking.km_in !== undefined && booking.km_in !== null)) && (
                                 <div>
                                   <span className="text-xs text-muted-foreground uppercase">
                                     KM In
                                   </span>
                                   <p className="font-medium">
-                                    {booking.km_in} km
+                                    {booking.km_in !== undefined && booking.km_in !== null
+                                      ? `${booking.km_in} km`
+                                      : "—"}
                                   </p>
                                 </div>
                               )}
-                              {booking.km_out !== undefined && booking.km_out !== null && (
+                              {(booking.status === "completed" || (booking.km_out !== undefined && booking.km_out !== null)) && (
                                 <div>
                                   <span className="text-xs text-muted-foreground uppercase">
                                     KM Out
                                   </span>
                                   <p className="font-medium">
-                                    {booking.km_out} km
+                                    {booking.km_out !== undefined && booking.km_out !== null
+                                      ? `${booking.km_out} km`
+                                      : "—"}
                                   </p>
                                 </div>
                               )}
-                              {booking.km_in !== undefined && booking.km_in !== null && booking.km_out !== undefined && booking.km_out !== null && booking.km_out >= booking.km_in && (
+                              {(booking.status === "completed" || (booking.km_in !== undefined && booking.km_in !== null && booking.km_out !== undefined && booking.km_out !== null && booking.km_out >= booking.km_in)) && (
                                 <div>
                                   <span className="text-xs text-muted-foreground uppercase">
                                     KM Driven
                                   </span>
                                   <p className="font-medium text-primary">
-                                    {booking.km_out - booking.km_in} km
+                                    {booking.km_in !== undefined && booking.km_in !== null && booking.km_out !== undefined && booking.km_out !== null
+                                      ? booking.km_out >= booking.km_in
+                                        ? `${booking.km_out - booking.km_in} km`
+                                        : "Invalid"
+                                      : "—"}
                                   </p>
                                 </div>
                               )}
@@ -5538,63 +5789,63 @@ export default function Bookings() {
                                 </p>
                               </div>
                               {/* )} */}
-                              {(booking.pickup_drop_charges ?? 0) > 0 && (
+                              {(booking.status === "completed" || (booking.pickup_drop_charges ?? 0) > 0) && (
                                 <div>
                                   <span className="text-xs text-muted-foreground uppercase">
                                     Pick up & Drop
                                   </span>
                                   <p className="font-medium">
-                                    ₹{booking.pickup_drop_charges}
+                                    ₹{booking.pickup_drop_charges ?? 0}
                                   </p>
                                 </div>
                               )}
-                              {(booking.fuel_amount ?? 0) > 0 && (
+                              {(booking.status === "completed" || (booking.fuel_amount ?? 0) > 0) && (
                                 <div>
                                   <span className="text-xs text-muted-foreground uppercase">
                                     Fuel Amount
                                   </span>
-                                  <p className="font-medium text-red-600">
-                                    ₹{booking.fuel_amount}
+                                  <p className={`font-medium ${(booking.fuel_amount ?? 0) > 0 ? "text-red-600" : ""}`}>
+                                    ₹{booking.fuel_amount ?? 0}
                                   </p>
                                 </div>
                               )}
-                              {(booking.extra_hours ?? 0) > 0 && (
+                              {(booking.status === "completed" || (booking.extra_hours ?? 0) > 0) && (
                                 <div>
                                   <span className="text-xs text-muted-foreground uppercase">
                                     Extra Hours
                                   </span>
-                                  <p className="font-medium text-red-600">
-                                    ₹{booking.extra_hours}
+                                  <p className={`font-medium ${(booking.extra_hours ?? 0) > 0 ? "text-red-600" : ""}`}>
+                                    ₹{booking.extra_hours ?? 0}
                                   </p>
                                 </div>
                               )}
-                              {(booking.penalty_amount ?? 0) > 0 && (
+                              {(booking.status === "completed" || (booking.penalty_amount ?? 0) > 0) && (
                                 <div>
                                   <span className="text-xs text-muted-foreground uppercase">
                                     Penalty
                                   </span>
-                                  <p className="font-medium text-red-600">
-                                    ₹{booking.penalty_amount}
+                                  <p className={`font-medium ${(booking.penalty_amount ?? 0) > 0 ? "text-red-600" : ""}`}>
+                                    ₹{booking.penalty_amount ?? 0}
                                   </p>
                                 </div>
                               )}
-                              {(booking.challan_amount ?? 0) > 0 && (
+                              {(booking.status === "completed" || (booking.challan_amount ?? 0) > 0) && (
                                 <div>
                                   <span className="text-xs text-muted-foreground uppercase">
                                     Challan
                                   </span>
-                                  <p className="font-medium text-red-600">
-                                    ₹{booking.challan_amount}
+                                  <p className={`font-medium ${(booking.challan_amount ?? 0) > 0 ? "text-red-600" : ""}`}>
+                                    ₹{booking.challan_amount ?? 0}
                                   </p>
                                 </div>
                               )}
-                              {(booking.damage_cost ?? 0) > 0 && (
+                              {(booking.status === "completed" || (booking.damage_cost ?? 0) > 0) && (
                                 <div>
                                   <span className="text-xs text-muted-foreground uppercase">
                                     Damage
                                   </span>
-                                  <p className="font-medium text-red-600">
-                                    ₹{booking.damage_cost}
+                                  <p className={`font-medium ${(booking.damage_cost ?? 0) > 0 ? "text-red-600" : ""}`}>
+                                    ₹{booking.damage_cost ?? 0}
                                   </p>
                                 </div>
                               )}

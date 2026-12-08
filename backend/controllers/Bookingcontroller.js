@@ -1413,73 +1413,60 @@ exports.updateBooking = async (req, res) => {
       }
     }
 
+    const isNegativeOrInvalid = (val) =>
+      val !== undefined && val !== null && val !== "" && (isNaN(Number(val)) || Number(val) < 0);
+
     if (
-      (body.total_amount !== undefined && Number(body.total_amount) < 0) ||
-      (body.deposit_amount !== undefined && Number(body.deposit_amount) < 0) ||
-      (body.penalty_amount !== undefined && Number(body.penalty_amount) < 0) ||
-      (body.km_in !== undefined && body.km_in !== "" && Number(body.km_in) < 0) ||
-      (body.km_out !== undefined && body.km_out !== "" && Number(body.km_out) < 0) ||
-      (body.fuel_amount !== undefined && Number(body.fuel_amount) < 0) ||
-      (body.extra_hours !== undefined && Number(body.extra_hours) < 0) ||
-      (body.challan_amount !== undefined && Number(body.challan_amount) < 0) ||
-      (body.damage_cost !== undefined && Number(body.damage_cost) < 0) ||
-      (body.pickup_drop_charges !== undefined && Number(body.pickup_drop_charges) < 0)
+      isNegativeOrInvalid(body.total_amount) ||
+      isNegativeOrInvalid(body.deposit_amount) ||
+      isNegativeOrInvalid(body.penalty_amount) ||
+      isNegativeOrInvalid(body.km_in) ||
+      isNegativeOrInvalid(body.km_out) ||
+      isNegativeOrInvalid(body.fuel_out_liters) ||
+      isNegativeOrInvalid(body.fuel_in_liters) ||
+      isNegativeOrInvalid(body.fuel_amount) ||
+      isNegativeOrInvalid(body.extra_hours) ||
+      isNegativeOrInvalid(body.challan_amount) ||
+      isNegativeOrInvalid(body.damage_cost) ||
+      isNegativeOrInvalid(body.pickup_drop_charges)
     ) {
-      return res.status(400).json({ message: "Monetary amounts cannot be negative" });
+      return res.status(400).json({ message: "Numeric and monetary amounts must be valid non-negative numbers" });
     }
+
+    const parseOptionalNullableNumber = (val) => {
+      if (val === undefined) return undefined;
+      if (val === null || val === "") return null;
+      return Number(val);
+    };
+
+    const parseOptionalCharge = (val) => {
+      if (val === undefined) return undefined;
+      if (val === null || val === "") return 0;
+      return Number(val);
+    };
 
     const updateData = {
       ...body,
 
-      fuel_out_liters:
-        body.fuel_out_liters !== undefined
-          ? Number(body.fuel_out_liters)
-          : undefined,
+      fuel_out_liters: parseOptionalNullableNumber(body.fuel_out_liters),
 
-      fuel_in_liters:
-        body.fuel_in_liters !== undefined && body.fuel_in_liters !== ""
-          ? Number(body.fuel_in_liters)
-          : undefined,
+      fuel_in_liters: parseOptionalNullableNumber(body.fuel_in_liters),
 
-      km_in:
-        body.km_in !== undefined && body.km_in !== ""
-          ? Number(body.km_in)
-          : undefined,
+      km_in: parseOptionalNullableNumber(body.km_in),
 
-      km_out:
-        body.km_out !== undefined && body.km_out !== ""
-          ? Number(body.km_out)
-          : undefined,
+      km_out: parseOptionalNullableNumber(body.km_out),
 
-      penalty_amount:
-        body.penalty_amount !== undefined
-          ? Number(body.penalty_amount)
-          : undefined,
+      penalty_amount: parseOptionalCharge(body.penalty_amount),
 
-      fuel_amount:
-        body.fuel_amount !== undefined
-          ? Number(body.fuel_amount)
-          : undefined,
+      fuel_amount: parseOptionalCharge(body.fuel_amount),
 
-      extra_hours:
-        body.extra_hours !== undefined
-          ? Number(body.extra_hours)
-          : undefined,
+      extra_hours: parseOptionalCharge(body.extra_hours),
 
-      challan_amount:
-        body.challan_amount !== undefined
-          ? Number(body.challan_amount)
-          : undefined,
+      challan_amount: parseOptionalCharge(body.challan_amount),
 
-      damage_cost:
-        body.damage_cost !== undefined
-          ? Number(body.damage_cost)
-          : undefined,
+      damage_cost: parseOptionalCharge(body.damage_cost),
 
-      pickup_drop_charges:
-        body.pickup_drop_charges !== undefined
-          ? Number(body.pickup_drop_charges)
-          : undefined,
+      pickup_drop_charges: parseOptionalCharge(body.pickup_drop_charges),
     };
 
     // ✅ IMAGE SAVE
