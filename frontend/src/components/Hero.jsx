@@ -19,7 +19,7 @@ import { Button } from "./ui/button";
 import { useEffect, useState, useMemo, useRef } from "react";
 import axios from "axios";
 import { API_BASE_URL } from "../config/api";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { useActiveAreas } from "../hooks/useAreas";
 
 // =========================================================================
@@ -30,8 +30,11 @@ import { useActiveAreas } from "../hooks/useAreas";
 // =========================================================================
 const SeamlessHeroVideo = () => {
   const videoRef = useRef(null);
+  const saveData =
+    typeof navigator !== "undefined" && Boolean(navigator.connection?.saveData);
 
   useEffect(() => {
+    if (saveData) return;
     const video = videoRef.current;
     if (!video) return;
 
@@ -71,7 +74,21 @@ const SeamlessHeroVideo = () => {
       video.removeEventListener("canplay", playVideo);
       video.removeEventListener("loadedmetadata", playVideo);
     };
-  }, []);
+  }, [saveData]);
+
+  if (saveData) {
+    return (
+      <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none select-none">
+        <img
+          src="/hero-bg.webp"
+          alt="Self-Drive Bike and Scooter Rental"
+          width="1600"
+          height="900"
+          className="absolute inset-0 w-full h-full object-cover object-[center_62%] md:object-center"
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none select-none">
@@ -83,7 +100,7 @@ const SeamlessHeroVideo = () => {
         playsInline
         webkit-playsinline="true"
         preload="metadata"
-        poster="/hero-bg.jpg"
+        poster="/hero-bg.webp"
         className="absolute inset-0 w-full h-full object-cover object-[center_62%] md:object-center transform-gpu will-change-transform"
       >
         <source src="/hero-motorcycle.mp4" type="video/mp4" />
@@ -398,11 +415,6 @@ const Hero = () => {
         id="home"
         className="relative min-h-[75vh] sm:min-h-[82vh] lg:min-h-[92vh] flex flex-col justify-center pt-20 sm:pt-24 md:pt-32 pb-12 lg:pb-16 overflow-hidden bg-slate-950"
       >
-        {/* Visually Hidden SEO Header for search engines */}
-        <h1 className="sr-only">
-          Self Drive Bike & Scooty Rentals | Pipip Services
-        </h1>
-
         {/* ======================================================== */}
         {/* 🎨 100% CRYSTAL CLEAR MOTORCYCLE VIDEO BACKGROUND         */}
         {/* Video is completely visible and centered for mobile & web */}
@@ -460,15 +472,15 @@ const Hero = () => {
                   </span>
                 </motion.div>
 
-                {/* Bold Headline: Explore [Rotating City] Your Way! */}
+                {/* Bold Headline: Self-Drive Bike & Scooty Rental across rotating cities */}
                 <motion.div
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.45, delay: 0.05 }}
                   className="mb-4"
                 >
-                  <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-display font-black tracking-tight text-white leading-tight drop-shadow-[0_4px_20px_rgba(0,0,0,0.95)]">
-                    Explore{" "}
+                  <h1 className="text-3xl sm:text-5xl lg:text-[52px] font-display font-black tracking-tight text-white leading-tight drop-shadow-[0_4px_20px_rgba(0,0,0,0.95)]">
+                    Self-Drive Bike &amp; Scooty Rental in{" "}
                     <span className="relative inline-block">
                       <AnimatePresence mode="wait">
                         <motion.span
@@ -482,9 +494,11 @@ const Hero = () => {
                           {rotatingCities[cityIndex]}
                         </motion.span>
                       </AnimatePresence>
-                    </span>{" "}
-                    Your Way!
+                    </span>
                   </h1>
+                  <p className="text-xs sm:text-sm text-slate-200 font-semibold mt-2 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
+                    Mumbai, Thane &amp; Surat Hubs • ₹200 Online Token • Free Sanitized ISI Helmet
+                  </p>
                 </motion.div>
               </div>
 
@@ -557,14 +571,13 @@ const Hero = () => {
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                 </button>
 
-                {/* Secondary Pill Button: View Pricing */}
-                <button
-                  type="button"
-                  onClick={() => navigate("/pricing")}
+                {/* Secondary Pill Link: View Pricing */}
+                <Link
+                  to="/pricing"
                   className="w-full sm:w-auto h-12 px-7 rounded-full font-black text-sm bg-white/10 hover:bg-white/20 text-white border border-white/25 backdrop-blur-md shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <span>View Pricing</span>
-                </button>
+                </Link>
               </motion.div>
             </div>
 

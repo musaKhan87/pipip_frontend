@@ -9,7 +9,8 @@ import useSEO from "../hooks/useSEO";
 const AboutPage = () => {
   useSEO({
     title: "About Us | Pipip Services - Self-Drive Two Wheeler Rental",
-    description: "Learn more about Pipip Services, trusted self-drive bike and scooty rental service. Transparent refundable security deposit, verified papers, and complimentary sanitized helmet.",
+    description: "Learn more about Pipip Services, trusted self-drive bike and scooty rental service in Mumbai, Thane & Surat. Transparent refundable security deposit, verified papers, and complimentary sanitized helmet.",
+    canonicalPath: "/about",
   });
 
   return (

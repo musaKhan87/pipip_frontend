@@ -108,7 +108,7 @@
 
 
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Menu,
@@ -178,8 +178,16 @@ const Header = () => {
       <div className="container mx-auto px-4 lg:px-8 h-16 flex items-center justify-between">
         {/* Brand Logo */}
         <div className="flex items-center gap-3">
-          <button
-            onClick={() => handleNavigation({ id: "home", type: "section" })}
+          <Link
+            to="/"
+            onClick={(e) => {
+              if (location.pathname === "/") {
+                e.preventDefault();
+                handleNavigation({ id: "home", type: "section" });
+              } else {
+                setIsMenuOpen(false);
+              }
+            }}
             className="flex items-center gap-3 cursor-pointer group text-left"
             aria-label="Pipip Home"
           >
@@ -199,20 +207,30 @@ const Header = () => {
                 Self-Drive Rentals
               </span>
             </div>
-          </button>
+          </Link>
         </div>
 
         {/* Desktop Navigation */}
-        <nav className="hidden lg:flex items-center gap-1">
+        <nav className="hidden lg:flex items-center gap-1" aria-label="Main Navigation">
           {navLinks.map((link) => {
             const isActive =
               (link.type === "page" && location.pathname === link.id) ||
               (link.type === "section" && location.pathname === "/" && location.hash === `#${link.id}`);
 
+            const targetTo = link.type === "page" ? link.id : "/";
+
             return (
-              <button
+              <Link
                 key={link.id}
-                onClick={() => handleNavigation(link)}
+                to={targetTo}
+                onClick={(e) => {
+                  if (link.type === "section") {
+                    e.preventDefault();
+                    handleNavigation(link);
+                  } else {
+                    setIsMenuOpen(false);
+                  }
+                }}
                 className={`text-xs font-bold transition-all cursor-pointer px-3 py-1.5 rounded-lg flex items-center gap-1.5 ${
                   isActive
                     ? "text-blue-600 bg-blue-50/90 shadow-2xs"
@@ -225,7 +243,7 @@ const Header = () => {
                     {link.badge}
                   </span>
                 )}
-              </button>
+              </Link>
             );
           })}
         </nav>
@@ -294,18 +312,27 @@ const Header = () => {
               </div>
 
               {/* Navigation list */}
-              <nav className="grid grid-cols-1 gap-1">
+              <nav className="grid grid-cols-1 gap-1" aria-label="Mobile Navigation">
                 {navLinks.map((link) => {
                   const isActive =
                     (link.type === "page" && location.pathname === link.id) ||
                     (link.type === "section" && location.pathname === "/" && location.hash === `#${link.id}`);
 
                   const IconComp = link.icon;
+                  const targetTo = link.type === "page" ? link.id : "/";
 
                   return (
-                    <button
+                    <Link
                       key={link.id}
-                      onClick={() => handleNavigation(link)}
+                      to={targetTo}
+                      onClick={(e) => {
+                        if (link.type === "section") {
+                          e.preventDefault();
+                          handleNavigation(link);
+                        } else {
+                          setIsMenuOpen(false);
+                        }
+                      }}
                       className={`text-left text-xs font-bold py-2.5 px-3 rounded-xl transition-all flex items-center justify-between cursor-pointer ${
                         isActive
                           ? "text-blue-600 bg-blue-50/90 shadow-2xs font-extrabold"
@@ -324,7 +351,7 @@ const Header = () => {
                         )}
                         <ChevronRight className="w-3.5 h-3.5 text-slate-300" />
                       </div>
-                    </button>
+                    </Link>
                   );
                 })}
               </nav>

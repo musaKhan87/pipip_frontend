@@ -11,8 +11,14 @@ import io from "socket.io-client";
 import axios from "axios";
 import { useBikes } from "../../hooks/useBikes";
 import { BACKEND_URL, API_BASE_URL } from "../../config/api";
+import useSEO from "../../hooks/useSEO";
 
 export default function AdminLayout() {
+  useSEO({
+    title: "Admin Panel | Pipip Services",
+    description: "Pipip Services internal operations dashboard.",
+    noindex: true,
+  });
 
   const { user, isAdminOrStaff, hasPanelAccess, isSuperAdmin, loading } = useAuth();
   const { areas, accessibleAreas, selectedAreaId, selectedAreaIds, setSelectedAreaId } = useAdminArea();

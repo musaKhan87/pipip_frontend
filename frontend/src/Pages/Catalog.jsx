@@ -1,5 +1,5 @@
-import { useState, useEffect , useMemo } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useState, useEffect, useMemo } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Bike,
@@ -754,7 +754,13 @@ const BikeCard = ({
           {/* Vehicle Model & Registration Plate */}
           <div className="flex items-start justify-between gap-1 mb-1.5">
             <h3 className="text-base sm:text-lg font-black font-display text-slate-900 group-hover:text-blue-600 transition-colors tracking-tight truncate">
-              {bike.model}
+              <Link
+                to={`/book/${bike._id}`}
+                onClick={(e) => e.stopPropagation()}
+                className="hover:underline focus:outline-none"
+              >
+                {bike.model}
+              </Link>
             </h3>
           </div>
 
@@ -1040,7 +1046,13 @@ const ClusterCard = ({
           {/* Title & Engine CC */}
           <div className="flex items-start justify-between gap-1 mb-1.5">
             <h3 className="text-base sm:text-lg font-black font-display text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1 leading-snug">
-              {cluster.name}
+              <Link
+                to={`/book/${cluster._id}?type=cluster`}
+                onClick={(e) => e.stopPropagation()}
+                className="hover:underline focus:outline-none"
+              >
+                {cluster.name}
+              </Link>
             </h3>
           </div>
 
@@ -1130,11 +1142,7 @@ const Catalog = () => {
   const urlAreaId = searchParams.get("area");
   const urlStart = searchParams.get("start");
   const urlEnd = searchParams.get("end");
-
-  useSEO({
-    title: "Bikes & Scooters Catalog | Rent a Bike Online - Pipip",
-    description: "Choose from our complete catalog of well-maintained self-drive scooters and motorcycles. Activa, KTM, Jupiter, and Royal Enfield available at affordable hourly and daily rates."
-  });
+  const urlQuery = (searchParams.get("q") || "").trim().toLowerCase();
 
   const [selectedArea, setSelectedArea] = useState("all");
   const [ccFilter, setCcFilter] = useState("all");
@@ -1145,6 +1153,59 @@ const Catalog = () => {
   const { data: bikes, isLoading: bikesLoading } = useBikes();
   const { data: clusters, isLoading: clustersLoading } = useClusters();
   const { data: areas } = useActiveAreas();
+
+  const catalogSchema = useMemo(() => {
+    const items = [
+      ...(clusters || []).slice(0, 12).map((c, idx) => ({
+        "@type": "ListItem",
+        position: idx + 1,
+        url: `https://pipip.in/book/${c._id}?type=cluster`,
+        name: c.name,
+      })),
+      ...(bikes || []).slice(0, 12).map((b, idx) => ({
+        "@type": "ListItem",
+        position: (clusters?.length ? Math.min(clusters.length, 12) : 0) + idx + 1,
+        url: `https://pipip.in/book/${b._id}`,
+        name: b.bike_name || b.model || "Self-Drive Two-Wheeler",
+      })),
+    ];
+
+    return {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: "https://pipip.in/" },
+            { "@type": "ListItem", position: 2, name: "Fleet & Catalog", item: "https://pipip.in/catalog" },
+          ],
+        },
+        {
+          "@type": "CollectionPage",
+          name: "Bikes & Scooters Fleet Catalog | Pipip Services",
+          url: "https://pipip.in/catalog",
+          description:
+            "Verified self-drive scooters and motorcycles available for booking across Mumbai, Thane, and Surat.",
+          ...(items.length > 0
+            ? {
+                mainEntity: {
+                  "@type": "ItemList",
+                  itemListElement: items,
+                },
+              }
+            : {}),
+        },
+      ],
+    };
+  }, [bikes, clusters]);
+
+  useSEO({
+    title: "Bikes & Scooters Catalog | Rent a Bike Online - Pipip Services",
+    description:
+      "Choose from our verified catalog of self-drive scooters and motorcycles in Mumbai, Thane & Surat. Activa 6G, Access 125, Burgman & Royal Enfield starting at ₹600/day with ₹200 token lock.",
+    canonicalPath: "/catalog",
+    schema: catalogSchema,
+  });
 
   // Reactively synchronize filters with URL query parameters
   useEffect(() => {
@@ -1257,9 +1318,20 @@ const Catalog = () => {
       const statusMatch =
         statusFilter === "all" || (item.isCluster ? "available" === statusFilter : item.status === statusFilter);
 
-      return areaMatch && ccMatch && statusMatch;
+      const searchableText = [
+        item.name,
+        item.bike_name,
+        item.model,
+        itemAreaName,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      const queryMatch = !urlQuery || searchableText.includes(urlQuery);
+
+      return areaMatch && ccMatch && statusMatch && queryMatch;
     });
-  }, [clusters, bikes, clusteredBikeIds, selectedArea, ccFilter, statusFilter]);
+  }, [clusters, bikes, clusteredBikeIds, selectedArea, ccFilter, statusFilter, urlQuery]);
 
   const clusterItems = useMemo(() => {
     return filteredItems.filter((item) => item.isCluster);

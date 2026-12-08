@@ -133,13 +133,18 @@ export default function CarRentalBanner() {
           {/* MOBILE VIEW: Uncropped 16:9 visual window on top + clean card below */}
           <div className="lg:hidden">
             <div className="relative aspect-video w-full overflow-hidden bg-slate-900">
-              <img
-                src="/Car_Bg2.png"
-                alt="Luxury Car Rental Fleet"
-                loading="lazy"
-                decoding="async"
-                className="w-full h-full object-cover"
-              />
+              <picture>
+                <source srcSet="/Car_Bg2.webp" type="image/webp" />
+                <img
+                  src="/Car_Bg2.png"
+                  alt="Luxury Car Rental Fleet"
+                  width="1200"
+                  height="675"
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover"
+                />
+              </picture>
             </div>
 
             <div className="p-5 sm:p-6 bg-slate-950 text-white space-y-4">
@@ -232,13 +237,18 @@ export default function CarRentalBanner() {
 
             <div className="lg:col-span-6 relative overflow-hidden">
               <div className="absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-slate-950 to-transparent z-10 pointer-events-none" />
-              <img
-                src="/Car_Bg2.png"
-                alt="Luxury Car Rental Fleet"
-                loading="lazy"
-                decoding="async"
-                className="w-full h-full object-cover object-center"
-              />
+              <picture>
+                <source srcSet="/Car_Bg2.webp" type="image/webp" />
+                <img
+                  src="/Car_Bg2.png"
+                  alt="Luxury Car Rental Fleet"
+                  width="1200"
+                  height="675"
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover object-center"
+                />
+              </picture>
             </div>
           </div>
         </div>

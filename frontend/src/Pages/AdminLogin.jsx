@@ -24,8 +24,15 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "../lib/AuthProvider";
 import { Button } from "../components/ui/button";
+import useSEO from "../hooks/useSEO";
 
 export default function AdminLogin() {
+  useSEO({
+    title: "Operations Console Login | Pipip Services",
+    description: "Internal operations portal for Pipip Services.",
+    canonicalPath: "/pipip-ops-mumbai",
+    noindex: true,
+  });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);

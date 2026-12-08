@@ -65,7 +65,7 @@ const Footer = () => {
             {/* Quick Contact Action Bar */}
             <div className="grid grid-cols-2 gap-2">
               <a
-                href="tel:9137858573"
+                href="tel:9967406205"
                 className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold border border-slate-200/80 transition-all active:scale-95 cursor-pointer"
               >
                 <Phone className="w-3.5 h-3.5 text-blue-600" />
@@ -138,7 +138,7 @@ const Footer = () => {
                 <div className="p-3.5 pt-1 space-y-2 text-xs text-slate-600 bg-slate-50/60 border-t border-slate-100">
                   <div className="flex items-start gap-2">
                     <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
-                    <span className="text-slate-700">City hubs: Mumbai Hub (Dongri), Andheri Hub (NADCO Shopping Centre, Opp. Andheri West Station), Thane Hub (Near Majiwada / Station), Surat Hubs (Adajan & Vesu)</span>
+                    <span className="text-slate-700">City hubs: Mumbai Hub (Dongri), Andheri Hub (NADCO Shopping Centre, Opp. Andheri West Station), Thane Hub (Naupada, Near Shri Gaondevi Temple), Surat Hubs (Adajan &amp; Vesu)</span>
                   </div>
                   <div className="flex items-center gap-2 text-[11px] text-slate-500">
                     <Clock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -223,7 +223,7 @@ const Footer = () => {
               </div>
 
               <p className="text-xs text-slate-600 leading-relaxed max-w-sm">
-                Pipip is India's modern self-drive two-wheeler and four-wheeler rental platform, actively expanding to multiple cities. We offer verified scooters, bikes, and cars, including Honda Activas, Access 125s, Burgmans, and Royal Enfields, starting at ₹100/hr or ₹600/day, with transparent digital bookings.
+                Pipip is India's modern self-drive two-wheeler and four-wheeler rental platform, actively expanding to multiple cities. We offer verified scooters, bikes, and cars, including Honda Activas, Access 125s, Burgmans, and Royal Enfields, starting at ₹600/day, with transparent digital bookings.
               </p>
 
               <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-slate-700">
@@ -391,7 +391,7 @@ const Footer = () => {
                   <div>
                     <p className="text-slate-900 font-bold">Thane Pickup Hub</p>
                     <p className="text-[11px] text-slate-500 leading-snug">
-                      Near Thane Railway Station / Majiwada Junction, Thane (W) 400601
+                      Gokhale Rd, near Shri Gaondevi Temple, Naupada, Thane West 400602
                     </p>
                   </div>
                 </div>
@@ -414,7 +414,7 @@ const Footer = () => {
                 <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-100/90 text-[11px] space-y-1">
                   <p className="text-blue-900 font-bold flex items-center gap-1.5">
                     <Phone className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Helpline: +91 9967406205 / +91 9137858573</span>
+                    <span>Helpline: +91 9967406205 • WhatsApp: +91 9137858573</span>
                   </p>
                   <p className="text-blue-800/80 text-[10.5px]">
                     Dedicated customer support and assistance included with every rental.

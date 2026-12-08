@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useState, useMemo, useRef, lazy, Suspense } from "react";
 import Header from "../components/Header";
 import Hero from "../components/Hero";
@@ -6,12 +6,14 @@ import FeaturedBikes from "../components/FeaturedBIke";
 import MobileBottomNav from "../components/MobileBottomNav";
 import useSEO from "../hooks/useSEO";
 import { useBikes } from "../hooks/useBikes";
+import { faqSchema } from "../components/FAQ";
 import { motion, useScroll, useSpring, useTransform, useMotionValueEvent } from "framer-motion";
 
 // ⚡ Lazy-loaded below-the-fold components (deferred to protect LCP & initial TBT)
 const CarRentalBanner = lazy(() => import("../components/CarRentalBanner"));
 const CustomerReviews = lazy(() => import("../components/CustomerReviews"));
 const CustomerStories = lazy(() => import("../components/CustomerStories"));
+const FAQ = lazy(() => import("../components/FAQ"));
 const Footer = lazy(() => import("../components/Footer"));
 import {
   Sparkles,
@@ -308,10 +310,23 @@ const Index = () => {
     });
   }, [bikes]);
 
+  const homeSchema = useMemo(
+    () => ({
+      ...faqSchema,
+      speakable: {
+        "@type": "SpeakableSpecification",
+        cssSelector: [".faq-answer"],
+      },
+    }),
+    []
+  );
+
   useSEO({
-    title: "Pipip Services | Self-Drive Bike & Scooty Rental",
+    title: "Pipip Services | Self-Drive Bike & Scooty Rental in Mumbai, Thane & Surat",
     description:
-      "Affordable self-drive bike and scooty rentals starting at ₹600/day. Rent Activa, Burgman, and Royal Enfield with easy online ₹200 token reservation and refundable deposit.",
+      "Rent self-drive Activa 6G, Access 125, Burgman & Royal Enfield in Mumbai, Thane & Surat from ₹600/day. Lock your ride online with ₹200 token, free ISI helmet & instant UPI deposit refund.",
+    canonicalPath: "/",
+    schema: homeSchema,
   });
 
   useEffect(() => {
@@ -776,11 +791,9 @@ const Index = () => {
 
                 {/* Right: Animated Magnetic CTA */}
                 <div className="w-full md:w-auto shrink-0 flex items-center justify-end">
-                  <motion.button
-                    whileHover={{ scale: 1.03 }}
-                    whileTap={{ scale: 0.97 }}
-                    onClick={() => navigate("/catalog")}
-                    className="relative w-full md:w-auto overflow-hidden bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-slate-950 font-black text-xs sm:text-sm py-2.5 sm:py-3 px-5 sm:px-6 rounded-xl sm:rounded-2xl shadow-md shadow-amber-500/25 flex items-center justify-center gap-2 cursor-pointer group"
+                  <Link
+                    to="/catalog"
+                    className="relative w-full md:w-auto overflow-hidden bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-slate-950 font-black text-xs sm:text-sm py-2.5 sm:py-3 px-5 sm:px-6 rounded-xl sm:rounded-2xl shadow-md shadow-amber-500/25 flex items-center justify-center gap-2 cursor-pointer group hover:scale-[1.03] active:scale-[0.97] transition-transform"
                   >
                     {/* Light Sweep Reflection Animation */}
                     <motion.div
@@ -797,7 +810,7 @@ const Index = () => {
                     />
                     <span className="relative z-10 font-black">Lock with ₹200 Now</span>
                     <ArrowRight className="relative z-10 w-4 h-4 stroke-[2.5] group-hover:translate-x-1 transition-transform" />
-                  </motion.button>
+                  </Link>
                 </div>
               </div>
             </div>
@@ -820,6 +833,13 @@ const Index = () => {
         <div className="content-auto">
           <Suspense fallback={<div className="min-h-[160px]" />}>
             <CustomerReviews />
+          </Suspense>
+        </div>
+
+        {/* Bottom-of-funnel AEO FAQs on Homepage */}
+        <div className="content-auto">
+          <Suspense fallback={<div className="min-h-[200px]" />}>
+            <FAQ limit={6} />
           </Suspense>
         </div>
 

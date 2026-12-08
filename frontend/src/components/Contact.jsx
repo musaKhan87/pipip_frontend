@@ -28,6 +28,7 @@ const Contact = () => {
   useSEO({
     title: "Contact & Hub Locations | Pipip Self-Drive Bike & Scooter Rentals",
     description: "Get in touch with Pipip Rentals. Visit our central pickup hubs in Mumbai, Thane, and Surat or call +91 9967406205 for instant, verified two-wheeler rentals.",
+    canonicalPath: "/contact",
   });
 
   const [copiedHub, setCopiedHub] = useState(null);
@@ -582,7 +583,7 @@ const Contact = () => {
                     </p>
                   </div>
                   <a
-                    href="tel:9137858573"
+                    href="tel:9967406205"
                     className="px-4 py-2.5 rounded-xl bg-white text-blue-600 font-black text-xs hover:bg-blue-50 transition-all active:scale-95 shadow-sm"
                   >
                     Call Now

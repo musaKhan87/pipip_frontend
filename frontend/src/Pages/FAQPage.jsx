@@ -1,15 +1,37 @@
 import Header from "../components/Header";
 import Footer from "../components/Footer";
-import FAQ from "../components/FAQ";
+import FAQ, { faqSchema } from "../components/FAQ";
 import ScrollToTop from "../components/ScrollToTop";
 import MobileBottomNav from "../components/MobileBottomNav";
 import useSEO from "../hooks/useSEO";
 
+const faqPageSchema = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: "https://pipip.in/" },
+        { "@type": "ListItem", position: 2, name: "FAQs", item: "https://pipip.in/faqs" },
+      ],
+    },
+    {
+      ...faqSchema,
+      speakable: {
+        "@type": "SpeakableSpecification",
+        cssSelector: [".faq-answer"],
+      },
+    },
+  ],
+};
+
 const FAQPage = () => {
   useSEO({
-    title: "FAQs | Pipip Services - Self-Drive Two Wheeler Rental",
+    title: "FAQs | Pipip Services - Self-Drive Bike & Scooty Rental",
     description:
-      "Frequently asked questions about Pipip Services two-wheeler rentals: ₹200 token booking, required documents, refundable security deposit, and hub policies.",
+      "Answers to common questions about Pipip Services two-wheeler rentals in Mumbai, Thane & Surat: ₹200 token booking, original DL & Aadhaar rules, refundable security deposit, and fuel policy.",
+    canonicalPath: "/faqs",
+    schema: faqPageSchema,
   });
 
   return (
@@ -17,7 +39,7 @@ const FAQPage = () => {
       <ScrollToTop />
       <Header />
       <main className="pt-20 md:pt-24">
-        <FAQ />
+        <FAQ asPage />
       </main>
       <Footer />
       <MobileBottomNav />

@@ -98,8 +98,9 @@ const guarantees = [
   },
 ];
 
-export default function Pricing() {
+export default function Pricing({ asPage = false }) {
   const [hoveredPlan, setHoveredPlan] = useState(null);
+  const HeadingTag = asPage ? "h1" : "h2";
 
   return (
     <section id="pricing" className="py-14 sm:py-20 relative bg-gradient-to-b from-[#F8FAFC] via-white to-[#F8FAFC] border-t border-slate-200/80 overflow-hidden">
@@ -122,12 +123,12 @@ export default function Pricing() {
             <span>TRANSPARENT & PREDICTABLE RATES</span>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-display font-black text-slate-900 tracking-tight leading-[1.15]">
+          <HeadingTag className="text-3xl sm:text-4xl lg:text-5xl font-display font-black text-slate-900 tracking-tight leading-[1.15]">
             Flexible Rental{" "}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-indigo-600 to-amber-500">
               Pricing
             </span>
-          </h2>
+          </HeadingTag>
 
           <p className="text-xs sm:text-sm md:text-base text-slate-600 mt-3 max-w-xl mx-auto leading-relaxed font-normal">
             Affordable self-drive bike & scooter rental rates. Lock any plan with just a{" "}

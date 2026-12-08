@@ -115,8 +115,8 @@ const features = [
     icon: ShieldCheck,
     color: "from-emerald-500 to-teal-600",
     bg: "bg-emerald-50 text-emerald-600 border-emerald-200/80",
-    title: "Ride-Ready Fleet & Easy Extensions",
-    description: "Every two-wheeler includes valid insurance, active PUC, and a complimentary sanitized helmet—plus seamless trip extensions across our Mumbai, Thane, and Surat hubs.",
+    title: "Ride-Ready Fleet & Verified Docs",
+    description: "Every two-wheeler includes valid insurance, active PUC, and a complimentary sanitized ISI helmet across our Mumbai, Thane, and Surat hubs.",
     perk: "All-Inclusive Convenience",
   },
   {

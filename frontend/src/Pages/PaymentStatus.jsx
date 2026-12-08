@@ -15,8 +15,15 @@ import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { Button } from "../components/ui/button";
 import { API_BASE_URL } from "../config/api";
+import useSEO from "../hooks/useSEO";
 
 export default function PaymentStatus() {
+  useSEO({
+    title: "Payment Status | Pipip Services",
+    description: "Booking payment verification status.",
+    canonicalPath: "/payment-status",
+    noindex: true,
+  });
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const orderId = searchParams.get("order_id");

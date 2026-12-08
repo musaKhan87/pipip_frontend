@@ -119,8 +119,9 @@ const sections = [
 
 const TermsAndConditions = () => {
   useSEO({
-    title: "Terms & Conditions | Pipip Bike Rentals Mumbai",
-    description: "Read the Terms and Conditions of Pipip Bike Rentals. Learn about renting rules, host/guest responsibilities, liability policy, and Mumbai jurisdiction disputes."
+    title: "Terms & Conditions | Pipip Services",
+    description: "Read the Terms and Conditions of Pipip Services. Learn about renting rules, host/guest responsibilities, liability policy, and Mumbai jurisdiction.",
+    canonicalPath: "/terms-and-conditions",
   });
   return (
     <div className="min-h-screen bg-[#F8FAFC] pb-24 md:pb-0">

@@ -85,8 +85,9 @@ const sections = [
 
 const PrivacyPolicy = () => {
   useSEO({
-    title: "Privacy Policy | Pipip Bike Rentals Mumbai",
-    description: "Read our Privacy Policy to understand how we protect your personal details, DL, and Aadhaar ID proofs at Pipip Bike Rentals Mumbai."
+    title: "Privacy Policy | Pipip Services",
+    description: "Read our Privacy Policy to understand how we protect your personal details, Driving License, and Aadhaar ID proofs at Pipip Services.",
+    canonicalPath: "/privacy-policy",
   });
   return (
     <div className="min-h-screen bg-[#F8FAFC] pb-24 md:pb-0">

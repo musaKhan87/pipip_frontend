@@ -59,8 +59,9 @@ const sections = [
 
 const RefundPolicy = () => {
   useSEO({
-    title: "Refund & Cancellation Policy | Pipip Bike Rentals Mumbai",
-    description: "Read the Pipip Refund and Cancellation Policy. Learn about security deposit returns, cancellation charges, and how we process refunds."
+    title: "Refund & Cancellation Policy | Pipip Services",
+    description: "Read the Pipip Services Refund and Cancellation Policy. Learn about security deposit returns, cancellation charges, and refund processing.",
+    canonicalPath: "/refund-policy",
   });
   return (
     <div className="min-h-screen bg-[#F8FAFC] pb-24 md:pb-0">

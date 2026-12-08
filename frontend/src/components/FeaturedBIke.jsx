@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Bike,
   ArrowRight,
@@ -142,15 +142,13 @@ const FeaturedBikes = () => {
               </button>
             </div>
 
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-10 px-4 rounded-xl text-xs font-black border-slate-200/90 bg-white hover:bg-slate-50 text-slate-800 shadow-2xs hover:border-blue-400 transition-all cursor-pointer"
-              onClick={() => navigate("/catalog")}
+            <Link
+              to="/catalog"
+              className="inline-flex items-center justify-center h-10 px-4 rounded-xl text-xs font-black border border-slate-200/90 bg-white hover:bg-slate-50 text-slate-800 shadow-2xs hover:border-blue-400 transition-all cursor-pointer"
             >
               <span>View Full Fleet</span>
               <ArrowRight className="w-3.5 h-3.5 ml-1" />
-            </Button>
+            </Link>
           </div>
         </div>
 

@@ -1,0 +1,31 @@
+# Pipip Services
+
+> Verified self-drive two-wheeler (scooters & motorcycles) and car rental platform operating pickup hubs in Mumbai (Dongri & Andheri West), Thane West, and Surat (Adajan & Vesu). Reserve vehicles online with a ₹200 commitment token; pay remaining rental tariff and refundable security deposit at pickup.
+
+## Key Facts & Booking Policy
+- Operating Hours: 9:30 AM – 10:30 PM (All 7 Days)
+- Pricing Tiers: Starting at ₹600/day, ₹3,000/week (15% off), ₹9,000/month (30% off)
+- Online Reservation Token: ₹200 online lock; remaining tariff + refundable security deposit (varying by vehicle model) paid at hub pickup; full 100% UPI deposit refund within 5–10 minutes of return inspection
+- Required Documents: Original permanent Driving License (18+ years; Learner's Licenses not accepted) + Original Aadhaar Card
+- Inclusions: 1 complimentary sanitized ISI-certified helmet, valid insurance, and active PUC
+- Extensions: Rental extensions are not provided once a trip has started; riders must return on time or place a new booking online subject to availability
+- Primary Helpline: +91 9967406205 | WhatsApp: +91 9137858573 | Email: pipip6296@gmail.com
+
+## Verified Pickup Hubs
+- Mumbai Central Hub (Dongri): Rahat Tower, Nishanpada Road, Khadak, Dongri, Mandvi, Mumbai, Maharashtra 400009
+- Andheri (Mumbai) Hub: NADCO Shopping Centre, Parking, Swami Vivekanand Rd, opposite Andheri Station (West), Andheri West, Mumbai, Maharashtra 400058
+- Thane West Hub: Gokhale Rd, near Shri Gaondevi Temple, Ghantali, Naik Wadi, Naupada, Thane West, Maharashtra 400602
+- Surat Operations Hub: Adajan & Vesu Hubs, Surat, Gujarat 395009
+
+## Core Pages
+- [Home & Instant Search](https://pipip.in/): Live hub availability search across Mumbai, Thane, and Surat
+- [Fleet & Bike Catalog](https://pipip.in/catalog): Honda Activa 6G, Suzuki Access 125, Suzuki Burgman Street, Royal Enfield 350 & commuter fleet
+- [Rental Pricing & Plans](https://pipip.in/pricing): Daily, Weekly, and Monthly tariff breakdown and inclusions
+- [About Pipip Services](https://pipip.in/about): 4-step handover workflow and 25-point inspection standards
+- [Pickup Hubs & Contact](https://pipip.in/contact): Verified hub addresses, Google Maps directions, and inquiry desk
+- [FAQs](https://pipip.in/faqs): Documents, ₹200 token, deposit refund timeline, fuel, age, and extension rules
+
+## Legal & Policies
+- [Privacy Policy](https://pipip.in/privacy-policy)
+- [Terms & Conditions](https://pipip.in/terms-and-conditions)
+- [Refund & Cancellation Policy](https://pipip.in/refund-policy)

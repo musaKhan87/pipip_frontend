@@ -263,13 +263,53 @@ export default function BookBike() {
   };
 
   const { data: areas } = useActiveAreas();
+
+  const bikeSchema = useMemo(() => {
+    const bikeTitle = bike ? (bike.name || bike.model) : "Self-Drive Two-Wheeler";
+    const bikeUrl = bikeId ? `https://pipip.in/book/${bikeId}` : "https://pipip.in/catalog";
+    const graph = [
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: "https://pipip.in/" },
+          { "@type": "ListItem", position: 2, name: "Fleet & Catalog", item: "https://pipip.in/catalog" },
+          { "@type": "ListItem", position: 3, name: bikeTitle, item: bikeUrl },
+        ],
+      },
+    ];
+    if (bike) {
+      graph.push({
+        "@type": "Product",
+        name: `${bikeTitle} Self-Drive Rental`,
+        description: `Rent ${bikeTitle} from Pipip Services starting at ₹${bike.price_per_day}/day with ₹200 online token lock, complimentary sanitized ISI helmet, and 100% refundable security deposit.`,
+        image: bike.image_url || "https://pipip.in/og-banner.jpg",
+        brand: {
+          "@type": "Brand",
+          name: "Pipip Services",
+        },
+        offers: {
+          "@type": "Offer",
+          url: bikeUrl,
+          priceCurrency: "INR",
+          price: String(bike.price_per_day || 600),
+          availability: "https://schema.org/InStock",
+          seller: { "@id": "https://pipip.in/#business" },
+        },
+      });
+    }
+    return { "@context": "https://schema.org", "@graph": graph };
+  }, [bike, bikeId]);
+
   useSEO({
     title: bike
-      ? `Book ${bike.name || bike.model} on Rent | Pipip Rentals`
-      : "Book a Bike on Rent - Pipip",
+      ? `Rent ${bike.name || bike.model} | Pipip Services`
+      : "Book a Bike on Rent | Pipip Services",
     description: bike
-      ? `Rent ${bike.name || bike.model} starting at just Rs. ${bike.price_per_day}/day. Easy online bike booking with ₹200 token lock.`
-      : "Book your self-drive bike rental online with Pipip.",
+      ? `Rent ${bike.name || bike.model} starting at ₹${bike.price_per_day}/day. Book online with a ₹200 token, pay balance & refundable deposit at pickup.`
+      : "Book your self-drive bike or scooter rental online with Pipip Services.",
+    canonicalPath: bikeId ? `/book/${bikeId}` : "/catalog",
+    noindex: !isLoading && !bike,
+    schema: bikeSchema,
   });
 
   const createCustomer = useCreateCustomer();
@@ -1113,9 +1153,9 @@ export default function BookBike() {
                 {/* Vehicle Details */}
                 <div className="space-y-3">
                   <div>
-                    <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+                    <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
                       {bike?.name || bike?.model}
-                    </h2>
+                    </h1>
                     <p className="text-xs text-slate-500 flex items-center gap-1.5 mt-1">
                       <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                       <span className="font-semibold text-slate-700">
