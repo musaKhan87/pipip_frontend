@@ -175,7 +175,7 @@ const Footer = () => {
                   Self-Drive Bike & Scooty Rentals
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                  Lock your ride online with just a ₹200 Token. Free sanitized helmet & refundable security deposit at pickup.
+                  Lock your ride online with just a ₹200 Token. Transparent tariffs &amp; refundable security deposit at pickup.
                 </p>
               </div>
             </div>

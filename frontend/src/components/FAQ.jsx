@@ -46,7 +46,7 @@ export const faqs = [
     category: "deposit",
     question: "What are Pipip rental tariffs and are there any hidden charges?",
     answer:
-      "Daily self-drive rentals start at ₹600/day for Honda Activa 6G and Suzuki Access 125, ₹3,000/week, and ₹9,000/month, scaling up for cruisers like Royal Enfield 350. Every booking includes a complimentary sanitized ISI helmet, valid insurance, active PUC, and zero hidden fees.",
+      "Daily self-drive rentals start at ₹600/day for Honda Activa 6G and Suzuki Access 125, ₹3,000/week, and ₹9,000/month, scaling up for cruisers like Royal Enfield 350. Every booking includes valid insurance, active PUC, and zero hidden fees.",
   },
   {
     category: "support",
@@ -59,12 +59,6 @@ export const faqs = [
     question: "Can I extend my rental duration after picking up the vehicle?",
     answer:
       "No, rental extensions are not provided once a trip has started. Riders must return the two-wheeler at the scheduled drop-off time. If you wish to continue riding, please place a new booking online on pipip.in subject to fleet availability.",
-  },
-  {
-    category: "documents",
-    question: "Are helmets provided with the rental?",
-    answer:
-      "Yes, one complimentary sanitized ISI-certified helmet is provided free with every two-wheeler rental at all Pipip hubs across Mumbai, Thane, and Surat. Additional helmets can be requested at the pickup desk subject to hub stock availability.",
   },
 ];
 

@@ -27,7 +27,7 @@ const plans = [
     description: "Best value for full-day city commuting & sightseeing.",
     features: [
       "24 hours continuous rental",
-      "Complimentary sanitized ISI helmet",
+      "Valid RC, insurance & active PUC",
       "Dedicated customer and fleet assistance",
       "Zero surge pricing guarantee",
     ],
@@ -45,7 +45,7 @@ const plans = [
     description: "Ideal for extended work trips, freelancers, and weekly explorations.",
     features: [
       "7 days unlimited city commute",
-      "Complimentary sanitized ISI helmet",
+      "Valid RC, insurance & active PUC",
       "15% flat multi-day discount applied",
     ],
     ctaText: "Choose Weekly",
@@ -62,7 +62,7 @@ const plans = [
     description: "Cheapest alternative to cab surge pricing for long-term daily commuting.",
     features: [
       "30 days full vehicle custody",
-      "Complimentary sanitized ISI helmet",
+      "Valid RC, insurance & active PUC",
       "Free scheduled monthly servicing & checkup",
       "30% maximum savings tier applied",
     ],
@@ -80,8 +80,8 @@ const guarantees = [
   },
   {
     icon: Sparkles,
-    title: "Sanitized ISI Helmet",
-    desc: "Clean, ISI certified helmet provided with every single booking.",
+    title: "25-Point Inspected Fleet",
+    desc: "Every scooter and bike is mechanically checked before hub handover.",
     color: "text-amber-600 bg-amber-50 border-amber-200/80",
   },
   {

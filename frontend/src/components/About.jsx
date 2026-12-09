@@ -81,9 +81,9 @@ const journeySteps = [
   {
     step: "03",
     title: "60-Sec Hub Handover",
-    desc: "Arrive at our central pickup hub. Quick verification of your original Driving License & Aadhaar, inspect fuel, and collect your sanitized helmet.",
+    desc: "Arrive at our central pickup hub. Quick verification of your original Driving License & Aadhaar, inspect fuel, and pick up your ride.",
     icon: ShieldCheck,
-    tag: "Sanitized Helmet Included",
+    tag: "60-Sec Verification",
   },
   {
     step: "04",
@@ -100,7 +100,7 @@ const features = [
     color: "from-blue-600 to-indigo-600",
     bg: "bg-blue-50 text-blue-600 border-blue-200/80",
     title: "Quality Verified & 25-Point Checked",
-    description: "Every scooter and motorcycle undergoes a 25-point mechanical inspection before handover with complimentary sanitized helmet.",
+    description: "Every scooter and motorcycle undergoes a 25-point mechanical inspection before handover for a smooth, trouble-free ride.",
     perk: "Zero Breakdown Guarantee",
   },
   {
@@ -116,7 +116,7 @@ const features = [
     color: "from-emerald-500 to-teal-600",
     bg: "bg-emerald-50 text-emerald-600 border-emerald-200/80",
     title: "Ride-Ready Fleet & Verified Docs",
-    description: "Every two-wheeler includes valid insurance, active PUC, and a complimentary sanitized ISI helmet across our Mumbai, Thane, and Surat hubs.",
+    description: "Every two-wheeler includes valid insurance and active PUC across our Mumbai, Thane, and Surat pickup hubs.",
     perk: "All-Inclusive Convenience",
   },
   {

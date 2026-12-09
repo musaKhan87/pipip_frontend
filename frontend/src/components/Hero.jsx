@@ -497,7 +497,7 @@ const Hero = () => {
                     </span>
                   </h1>
                   <p className="text-xs sm:text-sm text-slate-200 font-semibold mt-2 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
-                    Self-drive bike &amp; scooty rental in Mumbai, Thane &amp; Surat • ₹200 Online Token • Free ISI Helmet
+                    Self-drive bike &amp; scooty rental in Mumbai, Thane &amp; Surat • ₹200 Online Token
                   </p>
                 </motion.div>
               </div>

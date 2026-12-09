@@ -311,7 +311,7 @@ const Contact = () => {
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Free sanitized helmet with every vehicle</span>
+                    <span>Valid RC, insurance &amp; PUC with every vehicle</span>
                   </div>
                 </div>
               </div>

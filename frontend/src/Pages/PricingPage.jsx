@@ -25,14 +25,14 @@ const pricingSchema = {
           "name": "Daily Explorer Plan (24 Hours)",
           "price": "600",
           "priceCurrency": "INR",
-          "description": "24 hours continuous rental with complimentary sanitized ISI helmet and zero surge pricing."
+          "description": "24 hours continuous rental with valid insurance, active PUC, and zero surge pricing."
         },
         {
           "@type": "Offer",
           "name": "Weekly Commuter Plan (7 Days)",
           "price": "3000",
           "priceCurrency": "INR",
-          "description": "7 days unlimited city commute with 15% flat multi-day discount and free ISI helmet."
+          "description": "7 days unlimited city commute with 15% flat multi-day discount and zero surge pricing."
         },
         {
           "@type": "Offer",

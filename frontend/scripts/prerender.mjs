@@ -27,7 +27,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "What are Pipip rental tariffs and are there any hidden charges?",
-    a: "Daily self-drive rentals start at ₹600/day for Honda Activa 6G and Suzuki Access 125, ₹3,000/week, and ₹9,000/month, scaling up for cruisers like Royal Enfield 350. Every booking includes a complimentary sanitized ISI helmet, valid insurance, active PUC, and zero hidden fees.",
+    a: "Daily self-drive rentals start at ₹600/day for Honda Activa 6G and Suzuki Access 125, ₹3,000/week, and ₹9,000/month, scaling up for cruisers like Royal Enfield 350. Every booking includes valid insurance, active PUC, and zero hidden fees.",
   },
   {
     q: "Is fuel included with the rental vehicle?",
@@ -36,10 +36,6 @@ const FAQ_ITEMS = [
   {
     q: "Can I extend my rental duration after picking up the vehicle?",
     a: "No, rental extensions are not provided once a trip has started. Riders must return the two-wheeler at the scheduled drop-off time. If you wish to continue riding, please place a new booking online on pipip.in subject to fleet availability.",
-  },
-  {
-    q: "Are helmets provided with the rental?",
-    a: "Yes, one complimentary sanitized ISI-certified helmet is provided free with every two-wheeler rental at all Pipip hubs across Mumbai, Thane, and Surat. Additional helmets can be requested at the pickup desk subject to hub stock availability.",
   },
 ];
 
@@ -63,7 +59,7 @@ const ROUTES = [
     outFile: "index.html",
     title: "Pipip: Bike & Scooty Rental in Mumbai, Thane & Surat",
     description:
-      "Rent Activa 6G, Access 125 & Royal Enfield in Mumbai, Thane & Surat from ₹600/day. Book with ₹200 token, free ISI helmet & instant deposit refund.",
+      "Rent Activa 6G, Access 125 & Royal Enfield in Mumbai, Thane & Surat from ₹600/day. Book online with ₹200 token & instant deposit refund.",
     canonical: "https://www.pipip.in/",
     schema: FAQ_SCHEMA,
   },
@@ -122,7 +118,7 @@ const ROUTES = [
     outFile: path.join("about", "index.html"),
     title: "About Us | Pipip Services - Self-Drive Two Wheeler Rental",
     description:
-      "About Pipip Services: verified self-drive bike & scooty rentals across Mumbai, Thane & Surat. Transparent refundable deposit & sanitized ISI helmet.",
+      "About Pipip Services: verified self-drive bike & scooty rentals across Mumbai, Thane & Surat with transparent pricing and instant UPI refunds.",
     canonical: "https://www.pipip.in/about",
     schema: {
       "@context": "https://schema.org",

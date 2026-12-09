@@ -67,7 +67,7 @@ const stepsData = [
     stepNum: "03",
     label: "Pick Up & Ride",
     title: "60-Second Handover & Hit The Road",
-    desc: "Arrive at your selected Mumbai, Thane, or Surat pickup hub, verify your original Driving License and Aadhaar Card in 60 seconds, collect your complimentary sanitized ISI helmet, and start your ride!",
+    desc: "Arrive at your selected Mumbai, Thane, or Surat pickup hub, verify your original Driving License and Aadhaar Card in 60 seconds, inspect your ride, and hit the road!",
     icon: Key,
     color: "from-emerald-500 to-teal-600",
     glowColor: "rgba(16, 185, 129, 0.3)",
@@ -320,7 +320,7 @@ const Index = () => {
   useSEO({
     title: "Pipip: Bike & Scooty Rental in Mumbai, Thane & Surat",
     description:
-      "Rent Activa 6G, Access 125 & Royal Enfield in Mumbai, Thane & Surat from ₹600/day. Book with ₹200 token, free ISI helmet & instant deposit refund.",
+      "Rent Activa 6G, Access 125 & Royal Enfield in Mumbai, Thane & Surat from ₹600/day. Book online with ₹200 token & instant deposit refund.",
     canonicalPath: "/",
     schema: homeSchema,
   });

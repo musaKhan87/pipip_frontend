@@ -281,7 +281,7 @@ export default function BookBike() {
       graph.push({
         "@type": "Product",
         name: `${bikeTitle} Self-Drive Rental`,
-        description: `Rent ${bikeTitle} from Pipip Services starting at ₹${bike.price_per_day}/day with ₹200 online token lock, complimentary sanitized ISI helmet, and 100% refundable security deposit.`,
+        description: `Rent ${bikeTitle} from Pipip Services starting at ₹${bike.price_per_day}/day with ₹200 online token lock, verified vehicle documents, and 100% refundable security deposit.`,
         image: bike.image_url || "https://www.pipip.in/og-banner.jpg",
         brand: {
           "@type": "Brand",
@@ -960,7 +960,7 @@ export default function BookBike() {
                 <p className="font-bold">Next Steps at Pickup:</p>
                 <p>1. Carry your original Aadhaar Card and Driving License for swift physical check-in.</p>
                 <p>2. Pay the remaining rental balance + refundable security deposit via UPI or Cash.</p>
-                <p>3. Complimentary sanitized helmet included with every vehicle.</p>
+                <p>3. Inspect the vehicle condition and fuel level before leaving the pickup hub.</p>
               </div>
             </div>
 
@@ -1262,7 +1262,7 @@ export default function BookBike() {
                   <div className="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2 text-[11px] text-slate-600">
                     <div className="flex items-center gap-1.5">
                       <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                      <span>Sanitized Helmet</span>
+                      <span>Verified Docs &amp; PUC</span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
