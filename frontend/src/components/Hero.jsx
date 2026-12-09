@@ -250,9 +250,9 @@ const Hero = () => {
         {/* Card Header */}
         <div className="mb-4 sm:mb-5">
           <div className="flex items-center justify-between">
-            <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight font-display">
+            <p className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight font-display">
               Book Your Ride
-            </h3>
+            </p>
             {isMobile && (
               <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200">
                 Instant Lock
@@ -497,7 +497,7 @@ const Hero = () => {
                     </span>
                   </h1>
                   <p className="text-xs sm:text-sm text-slate-200 font-semibold mt-2 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
-                    Mumbai, Thane &amp; Surat Hubs • ₹200 Online Token • Free Sanitized ISI Helmet
+                    Self-drive bike &amp; scooty rental in Mumbai, Thane &amp; Surat • ₹200 Online Token • Free ISI Helmet
                   </p>
                 </motion.div>
               </div>

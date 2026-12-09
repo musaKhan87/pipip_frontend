@@ -314,7 +314,7 @@ const Footer = () => {
               <ul className="space-y-2 text-xs text-slate-600">
                 <li>
                   <Link to="/" className="hover:text-blue-600 transition-colors">
-                    Home
+                    Pipip Home
                   </Link>
                 </li>
                 <li>
@@ -334,7 +334,7 @@ const Footer = () => {
                 </li>
                 <li>
                   <Link to="/contact" className="hover:text-blue-600 transition-colors">
-                    Contact & Hubs
+                    Pickup Hubs &amp; Support
                   </Link>
                 </li>
                 <li>

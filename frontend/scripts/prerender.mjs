@@ -11,7 +11,7 @@ const ssrOutDir = path.join(rootDir, ".ssr-dist");
 const FAQ_ITEMS = [
   {
     q: "What documents are required to rent a bike or scooty from Pipip?",
-    a: "To rent a scooter or motorcycle from Pipip Services, you must carry two original physical documents: a valid permanent Driving License (18+ years; Learner's Licenses are not accepted) and an original Aadhaar Card, plus the refundable security deposit paid at pickup alongside your ₹200 online token.",
+    a: "To book a self-drive bike or scooty rental in Mumbai, Thane, or Surat with Pipip Services, you must carry two original physical documents: a valid permanent Driving License (18+ years; Learner's Licenses are not accepted) and an original Aadhaar Card, plus the refundable security deposit paid at pickup alongside your ₹200 online token.",
   },
   {
     q: "How does the ₹200 online token booking work?",
@@ -61,33 +61,33 @@ const ROUTES = [
   {
     path: "/",
     outFile: "index.html",
-    title: "Pipip Services | Self-Drive Bike & Scooty Rental in Mumbai, Thane & Surat",
+    title: "Pipip: Bike & Scooty Rental in Mumbai, Thane & Surat",
     description:
-      "Rent self-drive Activa 6G, Access 125, Burgman & Royal Enfield in Mumbai, Thane & Surat from ₹600/day. Lock your ride online with ₹200 token, free ISI helmet & instant UPI deposit refund.",
-    canonical: "https://pipip.in/",
+      "Rent Activa 6G, Access 125 & Royal Enfield in Mumbai, Thane & Surat from ₹600/day. Book with ₹200 token, free ISI helmet & instant deposit refund.",
+    canonical: "https://www.pipip.in/",
     schema: FAQ_SCHEMA,
   },
   {
     path: "/catalog",
     outFile: path.join("catalog", "index.html"),
-    title: "Bikes & Scooters Catalog | Rent a Bike Online - Pipip Services",
+    title: "Bike & Scooter Catalog | Rent Online - Pipip Services",
     description:
-      "Choose from our verified catalog of self-drive scooters and motorcycles in Mumbai, Thane & Surat. Activa 6G, Access 125, Burgman & Royal Enfield starting at ₹600/day with ₹200 token lock.",
-    canonical: "https://pipip.in/catalog",
+      "Browse self-drive Activa 6G, Access 125, Burgman & Royal Enfield rentals in Mumbai, Thane & Surat from ₹600/day. Reserve online with ₹200 token.",
+    canonical: "https://www.pipip.in/catalog",
     schema: {
       "@context": "https://schema.org",
       "@graph": [
         {
           "@type": "BreadcrumbList",
           itemListElement: [
-            { "@type": "ListItem", position: 1, name: "Home", item: "https://pipip.in/" },
-            { "@type": "ListItem", position: 2, name: "Fleet & Catalog", item: "https://pipip.in/catalog" },
+            { "@type": "ListItem", position: 1, name: "Home", item: "https://www.pipip.in/" },
+            { "@type": "ListItem", position: 2, name: "Fleet & Catalog", item: "https://www.pipip.in/catalog" },
           ],
         },
         {
           "@type": "CollectionPage",
           name: "Bikes & Scooters Fleet Catalog | Pipip Services",
-          url: "https://pipip.in/catalog",
+          url: "https://www.pipip.in/catalog",
         },
       ],
     },
@@ -95,24 +95,24 @@ const ROUTES = [
   {
     path: "/pricing",
     outFile: path.join("pricing", "index.html"),
-    title: "Pricing | Pipip Services - Self-Drive Bike & Scooter Rental Rates",
+    title: "Bike & Scooty Rental Prices | Daily & Monthly - Pipip",
     description:
-      "Transparent self-drive bike and scooty rental pricing in Mumbai, Thane & Surat starting at ₹600/day, ₹3,000/week & ₹9,000/month. Lock with ₹200 token and 100% refundable deposit.",
-    canonical: "https://pipip.in/pricing",
+      "Self-drive bike & scooty rental rates in Mumbai, Thane & Surat from ₹600/day, ₹3,000/week & ₹9,000/month. Pay ₹200 token & refundable deposit.",
+    canonical: "https://www.pipip.in/pricing",
     schema: {
       "@context": "https://schema.org",
       "@graph": [
         {
           "@type": "BreadcrumbList",
           itemListElement: [
-            { "@type": "ListItem", position: 1, name: "Home", item: "https://pipip.in/" },
-            { "@type": "ListItem", position: 2, name: "Pricing", item: "https://pipip.in/pricing" },
+            { "@type": "ListItem", position: 1, name: "Home", item: "https://www.pipip.in/" },
+            { "@type": "ListItem", position: 2, name: "Pricing", item: "https://www.pipip.in/pricing" },
           ],
         },
         {
           "@type": "OfferCatalog",
           name: "Pipip Services Self-Drive Two-Wheeler Rental Plans",
-          url: "https://pipip.in/pricing",
+          url: "https://www.pipip.in/pricing",
         },
       ],
     },
@@ -122,30 +122,30 @@ const ROUTES = [
     outFile: path.join("about", "index.html"),
     title: "About Us | Pipip Services - Self-Drive Two Wheeler Rental",
     description:
-      "Learn more about Pipip Services, trusted self-drive bike and scooty rental service in Mumbai, Thane & Surat. Transparent refundable security deposit, verified papers, and complimentary sanitized helmet.",
-    canonical: "https://pipip.in/about",
+      "About Pipip Services: verified self-drive bike & scooty rentals across Mumbai, Thane & Surat. Transparent refundable deposit & sanitized ISI helmet.",
+    canonical: "https://www.pipip.in/about",
     schema: {
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Home", item: "https://pipip.in/" },
-        { "@type": "ListItem", position: 2, name: "About Us", item: "https://pipip.in/about" },
+        { "@type": "ListItem", position: 1, name: "Home", item: "https://www.pipip.in/" },
+        { "@type": "ListItem", position: 2, name: "About Us", item: "https://www.pipip.in/about" },
       ],
     },
   },
   {
     path: "/contact",
     outFile: path.join("contact", "index.html"),
-    title: "Contact & Hub Locations | Pipip Self-Drive Bike & Scooter Rentals",
+    title: "Contact & Pickup Hubs | Mumbai, Thane & Surat - Pipip",
     description:
       "Get in touch with Pipip Rentals. Visit our central pickup hubs in Mumbai, Thane, and Surat or call +91 9967406205 for instant, verified two-wheeler rentals.",
-    canonical: "https://pipip.in/contact",
+    canonical: "https://www.pipip.in/contact",
     schema: {
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Home", item: "https://pipip.in/" },
-        { "@type": "ListItem", position: 2, name: "Contact & Hubs", item: "https://pipip.in/contact" },
+        { "@type": "ListItem", position: 1, name: "Home", item: "https://www.pipip.in/" },
+        { "@type": "ListItem", position: 2, name: "Contact & Hubs", item: "https://www.pipip.in/contact" },
       ],
     },
   },
@@ -154,16 +154,16 @@ const ROUTES = [
     outFile: path.join("faqs", "index.html"),
     title: "FAQs | Pipip Services - Self-Drive Bike & Scooty Rental",
     description:
-      "Answers to common questions about Pipip Services two-wheeler rentals in Mumbai, Thane & Surat: ₹200 token booking, original DL & Aadhaar rules, refundable security deposit, and fuel policy.",
-    canonical: "https://pipip.in/faqs",
+      "FAQs for Pipip bike & scooty rentals in Mumbai, Thane & Surat: ₹200 booking token, original DL & Aadhaar documents, deposit refund & fuel rules.",
+    canonical: "https://www.pipip.in/faqs",
     schema: {
       "@context": "https://schema.org",
       "@graph": [
         {
           "@type": "BreadcrumbList",
           itemListElement: [
-            { "@type": "ListItem", position: 1, name: "Home", item: "https://pipip.in/" },
-            { "@type": "ListItem", position: 2, name: "FAQs", item: "https://pipip.in/faqs" },
+            { "@type": "ListItem", position: 1, name: "Home", item: "https://www.pipip.in/" },
+            { "@type": "ListItem", position: 2, name: "FAQs", item: "https://www.pipip.in/faqs" },
           ],
         },
         FAQ_SCHEMA,
@@ -176,7 +176,7 @@ const ROUTES = [
     title: "Privacy Policy | Pipip Services",
     description:
       "Read our Privacy Policy to understand how we protect your personal details, Driving License, and Aadhaar ID proofs at Pipip Services.",
-    canonical: "https://pipip.in/privacy-policy",
+    canonical: "https://www.pipip.in/privacy-policy",
   },
   {
     path: "/terms-and-conditions",
@@ -184,7 +184,7 @@ const ROUTES = [
     title: "Terms & Conditions | Pipip Services",
     description:
       "Read the Terms and Conditions of Pipip Services. Learn about renting rules, host/guest responsibilities, liability policy, and Mumbai jurisdiction.",
-    canonical: "https://pipip.in/terms-and-conditions",
+    canonical: "https://www.pipip.in/terms-and-conditions",
   },
   {
     path: "/refund-policy",
@@ -192,7 +192,7 @@ const ROUTES = [
     title: "Refund & Cancellation Policy | Pipip Services",
     description:
       "Read the Pipip Services Refund and Cancellation Policy. Learn about security deposit returns, cancellation charges, and refund processing.",
-    canonical: "https://pipip.in/refund-policy",
+    canonical: "https://www.pipip.in/refund-policy",
   },
 ];
 
@@ -251,6 +251,44 @@ function injectHeadMetadata(template, route) {
   return html;
 }
 
+async function fetchJsonSafe(url) {
+  try {
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+async function prefetchPublicCatalog() {
+  const apiBase = (process.env.VITE_API_URL || "https://api.pipip.in/api").replace(
+    /\/+$/,
+    ""
+  );
+  const [bikesPayload, clustersPayload, areasPayload] = await Promise.all([
+    fetchJsonSafe(`${apiBase}/bikes`),
+    fetchJsonSafe(`${apiBase}/clusters`),
+    fetchJsonSafe(`${apiBase}/areas?active=true`),
+  ]);
+
+  const bikes = Array.isArray(bikesPayload?.bikes)
+    ? bikesPayload.bikes
+    : Array.isArray(bikesPayload)
+      ? bikesPayload
+      : [];
+  const clusters = Array.isArray(clustersPayload) ? clustersPayload : [];
+  const areas = Array.isArray(areasPayload) ? areasPayload : [];
+
+  console.log(
+    `Prefetched public data for prerender: ${bikes.length} bikes, ${clusters.length} clusters, ${areas.length} active areas`
+  );
+  return { bikes, clusters, areas };
+}
+
 async function run() {
   const templatePath = path.join(distDir, "index.html");
   if (!fs.existsSync(templatePath)) {
@@ -258,21 +296,24 @@ async function run() {
   }
   const template = fs.readFileSync(templatePath, "utf-8");
 
-  await build({
-    root: rootDir,
-    logLevel: "silent",
-    build: {
-      ssr: "src/entry-server.jsx",
-      outDir: ".ssr-dist",
-      emptyOutDir: true,
-    },
-  });
+  const [, prefetchedData] = await Promise.all([
+    build({
+      root: rootDir,
+      logLevel: "silent",
+      build: {
+        ssr: "src/entry-server.jsx",
+        outDir: ".ssr-dist",
+        emptyOutDir: true,
+      },
+    }),
+    prefetchPublicCatalog(),
+  ]);
 
   const ssrEntryPath = pathToFileURL(path.join(ssrOutDir, "entry-server.js")).href;
   const { renderRoute } = await import(ssrEntryPath);
 
   for (const route of ROUTES) {
-    const renderedApp = await renderRoute(route.path);
+    const renderedApp = await renderRoute(route.path, prefetchedData);
     const withMeta = injectHeadMetadata(template, route);
     const finalHtml = withMeta.replace(
       '<div id="root"></div>',

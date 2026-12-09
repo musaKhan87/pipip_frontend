@@ -11,14 +11,14 @@ const pricingSchema = {
     {
       "@type": "BreadcrumbList",
       "itemListElement": [
-        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://pipip.in/" },
-        { "@type": "ListItem", "position": 2, "name": "Pricing", "item": "https://pipip.in/pricing" }
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://www.pipip.in/" },
+        { "@type": "ListItem", "position": 2, "name": "Pricing", "item": "https://www.pipip.in/pricing" }
       ]
     },
     {
       "@type": "OfferCatalog",
       "name": "Pipip Services Self-Drive Two-Wheeler Rental Plans",
-      "url": "https://pipip.in/pricing",
+      "url": "https://www.pipip.in/pricing",
       "itemListElement": [
         {
           "@type": "Offer",
@@ -48,9 +48,9 @@ const pricingSchema = {
 
 const PricingPage = () => {
   useSEO({
-    title: "Pricing | Pipip Services - Self-Drive Bike & Scooter Rental Rates",
+    title: "Bike & Scooty Rental Prices | Daily & Monthly - Pipip",
     description:
-      "Transparent self-drive bike and scooty rental pricing in Mumbai, Thane & Surat starting at ₹600/day, ₹3,000/week & ₹9,000/month. Lock with ₹200 token and 100% refundable deposit.",
+      "Self-drive bike & scooty rental rates in Mumbai, Thane & Surat from ₹600/day, ₹3,000/week & ₹9,000/month. Pay ₹200 token & refundable deposit.",
     canonicalPath: "/pricing",
     schema: pricingSchema,
   });

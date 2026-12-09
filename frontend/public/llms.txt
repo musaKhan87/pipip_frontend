@@ -18,14 +18,14 @@
 - Surat Operations Hub: Adajan & Vesu Hubs, Surat, Gujarat 395009
 
 ## Core Pages
-- [Home & Instant Search](https://pipip.in/): Live hub availability search across Mumbai, Thane, and Surat
-- [Fleet & Bike Catalog](https://pipip.in/catalog): Honda Activa 6G, Suzuki Access 125, Suzuki Burgman Street, Royal Enfield 350 & commuter fleet
-- [Rental Pricing & Plans](https://pipip.in/pricing): Daily, Weekly, and Monthly tariff breakdown and inclusions
-- [About Pipip Services](https://pipip.in/about): 4-step handover workflow and 25-point inspection standards
-- [Pickup Hubs & Contact](https://pipip.in/contact): Verified hub addresses, Google Maps directions, and inquiry desk
-- [FAQs](https://pipip.in/faqs): Documents, ₹200 token, deposit refund timeline, fuel, age, and extension rules
+- [Home & Instant Search](https://www.pipip.in/): Live hub availability search across Mumbai, Thane, and Surat
+- [Fleet & Bike Catalog](https://www.pipip.in/catalog): Honda Activa 6G, Suzuki Access 125, Suzuki Burgman Street, Royal Enfield 350 & commuter fleet
+- [Rental Pricing & Plans](https://www.pipip.in/pricing): Daily, Weekly, and Monthly tariff breakdown and inclusions
+- [About Pipip Services](https://www.pipip.in/about): 4-step handover workflow and 25-point inspection standards
+- [Pickup Hubs & Contact](https://www.pipip.in/contact): Verified hub addresses, Google Maps directions, and inquiry desk
+- [FAQs](https://www.pipip.in/faqs): Documents, ₹200 token, deposit refund timeline, fuel, age, and extension rules
 
 ## Legal & Policies
-- [Privacy Policy](https://pipip.in/privacy-policy)
-- [Terms & Conditions](https://pipip.in/terms-and-conditions)
-- [Refund & Cancellation Policy](https://pipip.in/refund-policy)
+- [Privacy Policy](https://www.pipip.in/privacy-policy)
+- [Terms & Conditions](https://www.pipip.in/terms-and-conditions)
+- [Refund & Cancellation Policy](https://www.pipip.in/refund-policy)

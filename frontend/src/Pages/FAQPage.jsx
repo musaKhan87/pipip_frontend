@@ -11,8 +11,8 @@ const faqPageSchema = {
     {
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Home", item: "https://pipip.in/" },
-        { "@type": "ListItem", position: 2, name: "FAQs", item: "https://pipip.in/faqs" },
+        { "@type": "ListItem", position: 1, name: "Home", item: "https://www.pipip.in/" },
+        { "@type": "ListItem", position: 2, name: "FAQs", item: "https://www.pipip.in/faqs" },
       ],
     },
     {
@@ -29,7 +29,7 @@ const FAQPage = () => {
   useSEO({
     title: "FAQs | Pipip Services - Self-Drive Bike & Scooty Rental",
     description:
-      "Answers to common questions about Pipip Services two-wheeler rentals in Mumbai, Thane & Surat: ₹200 token booking, original DL & Aadhaar rules, refundable security deposit, and fuel policy.",
+      "FAQs for Pipip bike & scooty rentals in Mumbai, Thane & Surat: ₹200 booking token, original DL & Aadhaar documents, deposit refund & fuel rules.",
     canonicalPath: "/faqs",
     schema: faqPageSchema,
   });

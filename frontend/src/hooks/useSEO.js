@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-const BASE_URL = "https://pipip.in";
+const BASE_URL = "https://www.pipip.in";
 const DEFAULT_OG_IMAGE = `${BASE_URL}/og-banner.jpg`;
 
 function normalizeUrl(canonicalPath) {

@@ -39,7 +39,7 @@ const MobileBottomNav = () => {
               <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 bg-blue-600 rounded-full"></span>
             )}
           </div>
-          <span className="text-[10px] mt-1 tracking-tight">Home</span>
+          <span className="text-[10px] mt-1 tracking-tight">Explore</span>
         </Link>
 
         {/* 2. All Fleet / Catalog */}

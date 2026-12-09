@@ -1,20 +1,16 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useEffect, useState, useMemo, useRef, lazy, Suspense } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import Header from "../components/Header";
 import Hero from "../components/Hero";
 import FeaturedBikes from "../components/FeaturedBIke";
 import MobileBottomNav from "../components/MobileBottomNav";
+import CarRentalBanner from "../components/CarRentalBanner";
+import CustomerReviews from "../components/CustomerReviews";
+import FAQ, { faqSchema } from "../components/FAQ";
+import Footer from "../components/Footer";
 import useSEO from "../hooks/useSEO";
 import { useBikes } from "../hooks/useBikes";
-import { faqSchema } from "../components/FAQ";
 import { motion, useScroll, useSpring, useTransform, useMotionValueEvent } from "framer-motion";
-
-// ⚡ Lazy-loaded below-the-fold components (deferred to protect LCP & initial TBT)
-const CarRentalBanner = lazy(() => import("../components/CarRentalBanner"));
-const CustomerReviews = lazy(() => import("../components/CustomerReviews"));
-const CustomerStories = lazy(() => import("../components/CustomerStories"));
-const FAQ = lazy(() => import("../components/FAQ"));
-const Footer = lazy(() => import("../components/Footer"));
 import {
   Sparkles,
   ChevronRight,
@@ -41,7 +37,7 @@ const stepsData = [
     stepNum: "01",
     label: "Choose Vehicle",
     title: "Browse & Select Your Preferred Ride",
-    desc: "Choose from our verified fleet of Honda Activa 6G, Suzuki Access 125, Burgman Street, or Royal Enfield with live hub availability.",
+    desc: "Browse our verified self-drive bike and scooty rental fleet across Mumbai, Thane, and Surat—including Honda Activa 6G, Suzuki Access 125, Burgman Street, and Royal Enfield with live hub availability.",
     icon: Bike,
     color: "from-blue-600 to-indigo-600",
     glowColor: "rgba(37, 99, 235, 0.3)",
@@ -57,7 +53,7 @@ const stepsData = [
     stepNum: "02",
     label: "Pay ₹200 Token",
     title: "Freeze Vehicle Online With Just ₹200",
-    desc: "Why risk paying full advance? Secure your vehicle pool online for only ₹200 token. Pay the remaining rental tariff only when you pick up at our hub.",
+    desc: "Why risk paying full advance? Reserve any self-drive scooter or bike online for only a ₹200 token. Pay the remaining rental tariff only when you pick up at our hub.",
     icon: Sparkles,
     color: "from-amber-500 to-orange-500",
     glowColor: "rgba(245, 158, 11, 0.3)",
@@ -71,7 +67,7 @@ const stepsData = [
     stepNum: "03",
     label: "Pick Up & Ride",
     title: "60-Second Handover & Hit The Road",
-    desc: "Arrive at your selected hub, complete a lightning-fast digital KYC check, inspect your ride, and hit the road!",
+    desc: "Arrive at your selected Mumbai, Thane, or Surat pickup hub, verify your original Driving License and Aadhaar Card in 60 seconds, collect your complimentary sanitized ISI helmet, and start your ride!",
     icon: Key,
     color: "from-emerald-500 to-teal-600",
     glowColor: "rgba(16, 185, 129, 0.3)",
@@ -322,9 +318,9 @@ const Index = () => {
   );
 
   useSEO({
-    title: "Pipip Services | Self-Drive Bike & Scooty Rental in Mumbai, Thane & Surat",
+    title: "Pipip: Bike & Scooty Rental in Mumbai, Thane & Surat",
     description:
-      "Rent self-drive Activa 6G, Access 125, Burgman & Royal Enfield in Mumbai, Thane & Surat from ₹600/day. Lock your ride online with ₹200 token, free ISI helmet & instant UPI deposit refund.",
+      "Rent Activa 6G, Access 125 & Royal Enfield in Mumbai, Thane & Surat from ₹600/day. Book with ₹200 token, free ISI helmet & instant deposit refund.",
     canonicalPath: "/",
     schema: homeSchema,
   });
@@ -824,37 +820,27 @@ const Index = () => {
 
         {/* Car Rental Promotional Banner */}
         <div className="content-auto">
-          <Suspense fallback={<div className="min-h-[160px]" />}>
-            <CarRentalBanner />
-          </Suspense>
+          <CarRentalBanner />
         </div>
 
         {/* Customer Google Reviews (Video Reviews & Customer Stories remain commented out) */}
         <div className="content-auto">
-          <Suspense fallback={<div className="min-h-[160px]" />}>
-            <CustomerReviews />
-          </Suspense>
+          <CustomerReviews />
         </div>
 
         {/* Bottom-of-funnel AEO FAQs on Homepage */}
         <div className="content-auto">
-          <Suspense fallback={<div className="min-h-[200px]" />}>
-            <FAQ limit={6} />
-          </Suspense>
+          <FAQ limit={6} />
         </div>
 
         {/* What Our Users Have to Say — Interactive Story Carousel (Customer Stories) - Temporarily commented out */}
         {/* <div className="content-auto">
-          <Suspense fallback={<div className="min-h-[160px]" />}>
-            <CustomerStories />
-          </Suspense>
+          <CustomerStories />
         </div> */}
       </main>
 
       <div className="content-auto">
-        <Suspense fallback={<div className="min-h-[120px]" />}>
-          <Footer />
-        </Suspense>
+        <Footer />
       </div>
 
       {/* Mobile App Bottom Floating Navigation Bar */}

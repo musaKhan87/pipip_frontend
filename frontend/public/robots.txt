@@ -25,4 +25,4 @@ Allow: /
 User-agent: Google-Extended
 Allow: /
 
-Sitemap: https://pipip.in/sitemap.xml
+Sitemap: https://www.pipip.in/sitemap.xml

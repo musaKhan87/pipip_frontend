@@ -266,13 +266,13 @@ export default function BookBike() {
 
   const bikeSchema = useMemo(() => {
     const bikeTitle = bike ? (bike.name || bike.model) : "Self-Drive Two-Wheeler";
-    const bikeUrl = bikeId ? `https://pipip.in/book/${bikeId}` : "https://pipip.in/catalog";
+    const bikeUrl = bikeId ? `https://www.pipip.in/book/${bikeId}` : "https://www.pipip.in/catalog";
     const graph = [
       {
         "@type": "BreadcrumbList",
         itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Home", item: "https://pipip.in/" },
-          { "@type": "ListItem", position: 2, name: "Fleet & Catalog", item: "https://pipip.in/catalog" },
+          { "@type": "ListItem", position: 1, name: "Home", item: "https://www.pipip.in/" },
+          { "@type": "ListItem", position: 2, name: "Fleet & Catalog", item: "https://www.pipip.in/catalog" },
           { "@type": "ListItem", position: 3, name: bikeTitle, item: bikeUrl },
         ],
       },
@@ -282,7 +282,7 @@ export default function BookBike() {
         "@type": "Product",
         name: `${bikeTitle} Self-Drive Rental`,
         description: `Rent ${bikeTitle} from Pipip Services starting at ₹${bike.price_per_day}/day with ₹200 online token lock, complimentary sanitized ISI helmet, and 100% refundable security deposit.`,
-        image: bike.image_url || "https://pipip.in/og-banner.jpg",
+        image: bike.image_url || "https://www.pipip.in/og-banner.jpg",
         brand: {
           "@type": "Brand",
           name: "Pipip Services",
@@ -293,7 +293,7 @@ export default function BookBike() {
           priceCurrency: "INR",
           price: String(bike.price_per_day || 600),
           availability: "https://schema.org/InStock",
-          seller: { "@id": "https://pipip.in/#business" },
+          seller: { "@id": "https://www.pipip.in/#business" },
         },
       });
     }

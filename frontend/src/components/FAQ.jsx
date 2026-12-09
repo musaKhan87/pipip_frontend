@@ -22,7 +22,7 @@ export const faqs = [
     category: "documents",
     question: "What documents are required to rent a bike or scooty from Pipip?",
     answer:
-      "To rent a scooter or motorcycle from Pipip Services, you must carry two original physical documents: a valid permanent Driving License (18+ years; Learner's Licenses are not accepted) and an original Aadhaar Card, plus the refundable security deposit paid at pickup alongside your ₹200 online token.",
+      "To book a self-drive bike or scooty rental in Mumbai, Thane, or Surat with Pipip Services, you must carry two original physical documents: a valid permanent Driving License (18+ years; Learner's Licenses are not accepted) and an original Aadhaar Card, plus the refundable security deposit paid at pickup alongside your ₹200 online token.",
   },
   {
     category: "booking",
@@ -126,7 +126,7 @@ const FAQ = ({ asPage = false, limit = null }) => {
               </span>
             </HeadingTag>
             <p className="text-xs sm:text-sm md:text-base text-slate-600 max-w-xl mx-auto font-normal leading-relaxed">
-              Transparent answers regarding the ₹200 token lock, original documents, refundable security deposit, and fleet support.
+              Transparent answers for self-drive bike and scooty rentals in Mumbai, Thane &amp; Surat: ₹200 token lock, original documents, refundable security deposit, and fleet support.
             </p>
           </motion.div>
 

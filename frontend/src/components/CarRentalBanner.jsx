@@ -154,9 +154,9 @@ export default function CarRentalBanner() {
               </div>
 
               <div className="space-y-1.5">
-                <h2 className="font-display text-2xl font-black tracking-tight text-white leading-tight">
+                <p className="font-display text-2xl font-black tracking-tight text-white leading-tight">
                   We Have Started Car Rentals Too!
-                </h2>
+                </p>
                 <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
                   Comfortable 5-seater &amp; 7-seater cars available for Self-Drive or With Driver.
                 </p>

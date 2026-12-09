@@ -15,7 +15,7 @@ import PrivacyPolicy from "./Pages/PrivacyPolicy";
 import TermsAndConditions from "./Pages/TermsAndConditions";
 import RefundPolicy from "./Pages/RefundPolicy";
 
-export function renderRoute(url) {
+export function renderRoute(url, prefetchedData = {}) {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
@@ -24,6 +24,19 @@ export function renderRoute(url) {
       },
     },
   });
+
+  if (Array.isArray(prefetchedData.bikes) && prefetchedData.bikes.length > 0) {
+    queryClient.setQueryData(["bikes", "public", {}], prefetchedData.bikes);
+  }
+  if (
+    Array.isArray(prefetchedData.clusters) &&
+    prefetchedData.clusters.length > 0
+  ) {
+    queryClient.setQueryData(["clusters"], prefetchedData.clusters);
+  }
+  if (Array.isArray(prefetchedData.areas) && prefetchedData.areas.length > 0) {
+    queryClient.setQueryData(["areas", "active"], prefetchedData.areas);
+  }
 
   const app = (
     <QueryClientProvider client={queryClient}>

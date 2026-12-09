@@ -1159,13 +1159,13 @@ const Catalog = () => {
       ...(clusters || []).slice(0, 12).map((c, idx) => ({
         "@type": "ListItem",
         position: idx + 1,
-        url: `https://pipip.in/book/${c._id}?type=cluster`,
+        url: `https://www.pipip.in/book/${c._id}?type=cluster`,
         name: c.name,
       })),
       ...(bikes || []).slice(0, 12).map((b, idx) => ({
         "@type": "ListItem",
         position: (clusters?.length ? Math.min(clusters.length, 12) : 0) + idx + 1,
-        url: `https://pipip.in/book/${b._id}`,
+        url: `https://www.pipip.in/book/${b._id}`,
         name: b.bike_name || b.model || "Self-Drive Two-Wheeler",
       })),
     ];
@@ -1176,14 +1176,14 @@ const Catalog = () => {
         {
           "@type": "BreadcrumbList",
           itemListElement: [
-            { "@type": "ListItem", position: 1, name: "Home", item: "https://pipip.in/" },
-            { "@type": "ListItem", position: 2, name: "Fleet & Catalog", item: "https://pipip.in/catalog" },
+            { "@type": "ListItem", position: 1, name: "Home", item: "https://www.pipip.in/" },
+            { "@type": "ListItem", position: 2, name: "Fleet & Catalog", item: "https://www.pipip.in/catalog" },
           ],
         },
         {
           "@type": "CollectionPage",
           name: "Bikes & Scooters Fleet Catalog | Pipip Services",
-          url: "https://pipip.in/catalog",
+          url: "https://www.pipip.in/catalog",
           description:
             "Verified self-drive scooters and motorcycles available for booking across Mumbai, Thane, and Surat.",
           ...(items.length > 0
@@ -1200,9 +1200,9 @@ const Catalog = () => {
   }, [bikes, clusters]);
 
   useSEO({
-    title: "Bikes & Scooters Catalog | Rent a Bike Online - Pipip Services",
+    title: "Bike & Scooter Catalog | Rent Online - Pipip Services",
     description:
-      "Choose from our verified catalog of self-drive scooters and motorcycles in Mumbai, Thane & Surat. Activa 6G, Access 125, Burgman & Royal Enfield starting at ₹600/day with ₹200 token lock.",
+      "Browse self-drive Activa 6G, Access 125, Burgman & Royal Enfield rentals in Mumbai, Thane & Surat from ₹600/day. Reserve online with ₹200 token.",
     canonicalPath: "/catalog",
     schema: catalogSchema,
   });

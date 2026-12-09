@@ -4,56 +4,56 @@
         xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9
         http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd">
   <url>
-    <loc>https://pipip.in/</loc>
-    <lastmod>2026-12-08</lastmod>
+    <loc>https://www.pipip.in/</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://pipip.in/catalog</loc>
-    <lastmod>2026-12-08</lastmod>
+    <loc>https://www.pipip.in/catalog</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://pipip.in/pricing</loc>
-    <lastmod>2026-12-08</lastmod>
+    <loc>https://www.pipip.in/pricing</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://pipip.in/about</loc>
-    <lastmod>2026-12-08</lastmod>
+    <loc>https://www.pipip.in/about</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://pipip.in/faqs</loc>
-    <lastmod>2026-12-08</lastmod>
+    <loc>https://www.pipip.in/faqs</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://pipip.in/contact</loc>
-    <lastmod>2026-12-08</lastmod>
+    <loc>https://www.pipip.in/contact</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://pipip.in/privacy-policy</loc>
-    <lastmod>2026-12-08</lastmod>
+    <loc>https://www.pipip.in/privacy-policy</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://pipip.in/terms-and-conditions</loc>
-    <lastmod>2026-12-08</lastmod>
+    <loc>https://www.pipip.in/terms-and-conditions</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://pipip.in/refund-policy</loc>
-    <lastmod>2026-12-08</lastmod>
+    <loc>https://www.pipip.in/refund-policy</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
   </url>

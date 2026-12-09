@@ -1,4 +1,12 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useSyncExternalStore } from "react";
+
+const emptySubscribe = () => () => {};
+const useIsClientMounted = () =>
+  useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 import { motion, AnimatePresence } from "framer-motion";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -39,6 +47,7 @@ const FeaturedBikes = () => {
   const [activeCategory, setActiveCategory] = useState("all");
   const [viewMode, setViewMode] = useState("marquee"); // "marquee" (RTL animation) or "grid"
   const [isPaused, setIsPaused] = useState(false);
+  const mounted = useIsClientMounted();
 
   // Smooth switch preventing browser scroll jump
   const handleSetViewMode = (mode) => {
@@ -202,8 +211,8 @@ const FeaturedBikes = () => {
               className={`animate-marquee-rtl flex gap-6 py-2 ${isPaused ? "[animation-play-state:paused]" : ""
                 }`}
             >
-              {/* Duplicate array 2x to ensure infinite seamless gliding from Right to Left */}
-              {[...featuredBikes, ...featuredBikes].map((bike, idx) => (
+              {/* Duplicate array 2x only after client mount for infinite marquee without bloating SSR HTML */}
+              {(mounted ? [...featuredBikes, ...featuredBikes] : featuredBikes).map((bike, idx) => (
                 <div
                   key={`${bike._id}-${idx}`}
                   className="w-[290px] sm:w-[325px] shrink-0"
@@ -488,9 +497,9 @@ function BikeCard({ bike, onBook }) {
         <div>
           {/* Vehicle Model & Registration Plate */}
           <div className="flex items-start justify-between gap-1 mb-1.5">
-            <h3 className="text-base sm:text-lg font-black font-display text-slate-900 group-hover:text-blue-600 transition-colors tracking-tight truncate">
+            <p className="text-base sm:text-lg font-black font-display text-slate-900 group-hover:text-blue-600 transition-colors tracking-tight truncate">
               {bike.model}
-            </h3>
+            </p>
           </div>
 
           <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">

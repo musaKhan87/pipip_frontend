@@ -1,6 +1,14 @@
-import React, { memo, useEffect, useRef, useState } from "react";
+import React, { memo, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { motion } from "framer-motion";
 import { Star, ExternalLink, MapPin } from "lucide-react";
+
+const emptySubscribe = () => () => {};
+const useIsClientMounted = () =>
+  useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
 const GOOGLE_REVIEWS_URL =
   "https://www.google.com/maps/place/Pipip+Rentals/@18.9605599,72.8363094,15.75z/data=!4m18!1m9!3m8!1s0x3be7cf0507c305ad:0x7db754dae7717c61!2sPipip+Rentals!8m2!3d18.9554204!4d72.8356721!9m1!1b1!16s%2Fg%2F11yv9vq894!3m7!1s0x3be7cf0507c305ad:0x7db754dae7717c61!8m2!3d18.9554204!4d72.8356721!9m1!1b1!16s%2Fg%2F11yv9vq894?authuser=0&hl=en&entry=ttu";
@@ -393,6 +401,14 @@ const textReviewsRow2 = googleReviews.slice(20, 40);
 export default function CustomerReviews() {
   const sectionRef = useRef(null);
   const [isInView, setIsInView] = useState(true);
+  const mounted = useIsClientMounted();
+
+  const track1Items = mounted
+    ? [...textReviewsRow1, ...textReviewsRow1]
+    : textReviewsRow1.slice(0, 8);
+  const track2Items = mounted
+    ? [...textReviewsRow2, ...textReviewsRow2]
+    : textReviewsRow2.slice(0, 8);
 
   // Pause off-screen marquee animations so zero GPU/CPU work runs while scrolled away
   useEffect(() => {
@@ -417,6 +433,17 @@ export default function CustomerReviews() {
       id="reviews"
       className="py-16 md:py-24 relative overflow-hidden bg-white border-t border-slate-200/80"
     >
+      {/* Shared SVG sprite symbols to avoid duplicating paths across 80 review cards */}
+      <svg aria-hidden="true" className="hidden">
+        <defs>
+          <symbol id="pipip-star" viewBox="0 0 24 24">
+            <path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z" />
+          </symbol>
+          <symbol id="pipip-quote" viewBox="0 0 24 24">
+            <path d="M14.017 21v-7.391c0-5.704 3.731-9.57 8.983-10.609l.995 2.151c-2.432.917-3.995 3.638-3.995 5.849h4v10h-9.983zm-14.017 0v-7.391c0-5.704 3.748-9.57 9-10.609l.996 2.151c-2.433.917-3.996 3.638-3.996 5.849h3.983v10h-9.983z" />
+          </symbol>
+        </defs>
+      </svg>
       {/* Lightweight Ambient Lighting (GPU Composited) */}
       <div className="absolute top-1/4 left-1/4 -translate-x-1/2 -translate-y-1/2 w-[450px] h-[350px] bg-blue-500/5 rounded-full blur-3xl transform-gpu pointer-events-none" />
 
@@ -481,7 +508,7 @@ export default function CustomerReviews() {
               style={marqueeStyle}
               className="flex gap-4 sm:gap-6 animate-marquee-left pause-on-hover w-max mb-5 sm:mb-6 transform-gpu"
             >
-              {[...textReviewsRow1, ...textReviewsRow1].map((review, idx) => (
+              {track1Items.map((review, idx) => (
                 <HorizontalReviewCard key={`track1-${review.id}-${idx}`} review={review} />
               ))}
             </div>
@@ -491,7 +518,7 @@ export default function CustomerReviews() {
               style={marqueeStyle}
               className="flex gap-4 sm:gap-6 animate-marquee-right pause-on-hover w-max transform-gpu"
             >
-              {[...textReviewsRow2, ...textReviewsRow2].map((review, idx) => (
+              {track2Items.map((review, idx) => (
                 <HorizontalReviewCard key={`track2-${review.id}-${idx}`} review={review} />
               ))}
             </div>
@@ -514,8 +541,8 @@ const HorizontalReviewCard = memo(function HorizontalReviewCard({ review }) {
         {/* Top Header: Quotation Icon & Google Relative Date */}
         <div className="flex items-start justify-between mb-3">
           <div className="text-slate-200 group-hover:text-blue-500/30 transition-colors">
-            <svg className="w-7 h-7 fill-current" viewBox="0 0 24 24">
-              <path d="M14.017 21v-7.391c0-5.704 3.731-9.57 8.983-10.609l.995 2.151c-2.432.917-3.995 3.638-3.995 5.849h4v10h-9.983zm-14.017 0v-7.391c0-5.704 3.748-9.57 9-10.609l.996 2.151c-2.433.917-3.996 3.638-3.996 5.849h3.983v10h-9.983z" />
+            <svg className="w-7 h-7 fill-current" aria-hidden="true">
+              <use href="#pipip-quote" />
             </svg>
           </div>
 
@@ -533,9 +560,9 @@ const HorizontalReviewCard = memo(function HorizontalReviewCard({ review }) {
           </div>
 
           <div className="min-w-0 flex-1">
-            <h3 className="font-black text-xs sm:text-sm text-slate-900 tracking-tight truncate">
+            <p className="font-black text-xs sm:text-sm text-slate-900 tracking-tight truncate">
               {review.author}
-            </h3>
+            </p>
             <p className="text-[11px] text-slate-500 font-medium truncate mt-0.5">
               {review.meta}
             </p>
@@ -546,14 +573,21 @@ const HorizontalReviewCard = memo(function HorizontalReviewCard({ review }) {
         <div className="flex items-center gap-1.5 mb-2.5">
           <div className="flex text-amber-400 gap-0.5">
             {[1, 2, 3, 4, 5].map((i) => (
-              <Star
+              <svg
                 key={i}
+                aria-hidden="true"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
                 className={`w-3.5 h-3.5 ${
                   i <= starCount
                     ? "fill-amber-400 text-amber-400"
                     : "fill-slate-200 text-slate-200"
                 }`}
-              />
+              >
+                <use href="#pipip-star" />
+              </svg>
             ))}
           </div>
           <span className="text-xs font-black text-slate-800 ml-1">
