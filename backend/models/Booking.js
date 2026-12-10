@@ -315,8 +315,21 @@ const bookingSchema = new mongoose.Schema(
   },
 
   payment_screenshot: {
-  type: String, // URL of uploaded image
+  type: String, // URL of uploaded image (legacy)
 },
+
+  deposit_return_method: {
+    type: String,
+    enum: ["cash", "online", "upi", "bank_transfer", ""],
+    default: "",
+  },
+  deposit_return_screenshot: {
+    type: String, // URL of uploaded deposit return proof image
+  },
+  deposit_refund_amount: {
+    type: Number,
+    default: null,
+  },
 
   // Status
   status: {

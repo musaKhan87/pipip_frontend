@@ -1300,6 +1300,7 @@ exports.getAllBookings = async (req, res) => {
         delete b.customer_license_files;
         delete b.customer_id_proof_files;
         delete b.payment_screenshot;
+        delete b.deposit_return_screenshot;
         delete b.remarks;
       }
 
@@ -1577,7 +1578,8 @@ exports.updateBooking = async (req, res) => {
       isNegativeOrInvalid(body.extra_hours) ||
       isNegativeOrInvalid(body.challan_amount) ||
       isNegativeOrInvalid(body.damage_cost) ||
-      isNegativeOrInvalid(body.pickup_drop_charges)
+      isNegativeOrInvalid(body.pickup_drop_charges) ||
+      isNegativeOrInvalid(body.deposit_refund_amount)
     ) {
       return res.status(400).json({ message: "Numeric and monetary amounts must be valid non-negative numbers" });
     }
@@ -1616,6 +1618,15 @@ exports.updateBooking = async (req, res) => {
       damage_cost: parseOptionalCharge(body.damage_cost),
 
       pickup_drop_charges: parseOptionalCharge(body.pickup_drop_charges),
+      deposit_refund_amount: parseOptionalNullableNumber(body.deposit_refund_amount),
+      deposit_return_method:
+        body.deposit_return_method !== undefined
+          ? (["cash", "online", "upi", "bank_transfer", ""].includes(
+              String(body.deposit_return_method).toLowerCase()
+            )
+              ? String(body.deposit_return_method).toLowerCase()
+              : "")
+          : undefined,
       updated_by_admin: true,
     };
 
@@ -1625,9 +1636,14 @@ exports.updateBooking = async (req, res) => {
       }
     });
 
-    // ✅ IMAGE SAVE
-    if (req.file) {
-      updateData.payment_screenshot = req.file.path;
+    // ✅ IMAGE SAVE (Deposit Return Screenshot with legacy payment_screenshot fallback)
+    const depositReturnFile = req.files?.deposit_return_screenshot?.[0];
+    const legacyPaymentFile = req.files?.payment_screenshot?.[0] || req.file;
+    if (depositReturnFile) {
+      updateData.deposit_return_screenshot = depositReturnFile.path;
+    } else if (legacyPaymentFile) {
+      updateData.deposit_return_screenshot = legacyPaymentFile.path;
+      updateData.payment_screenshot = legacyPaymentFile.path;
     }
 
     const oldBikeId = booking.bike_id ? booking.bike_id.toString() : null;

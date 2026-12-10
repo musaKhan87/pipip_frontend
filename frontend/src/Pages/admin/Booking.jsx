@@ -703,52 +703,94 @@ export default function Bookings() {
         import("file-saver"),
       ]);
 
+      const istFmt = new Intl.DateTimeFormat("en-IN", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      });
+      const formatIstDate = (dt) => {
+        if (!dt) return "";
+        const parsed = new Date(dt);
+        return isNaN(parsed.getTime()) ? "" : istFmt.format(parsed);
+      };
+
       const exportData = exportSource.map((b) => {
         const fin = getBookingFinancials(b);
         const targetBikeId = b.bike_id?._id || b.bike_id;
         const matchingBike = bikeMap.get(String(targetBikeId));
         const bikeOwner =
           matchingBike?.bike_owner || b.bikes?.bike_owner || "";
+        const bikeName =
+          (
+            b.bikes?.bike_name ||
+            b.bikes?.model ||
+            matchingBike?.bike_name ||
+            matchingBike?.model ||
+            b.vehicle_make_model ||
+            b.cluster_id?.name ||
+            ""
+          )
+            .replace(/^undefined\s*/i, "")
+            .trim();
+        const bikeAreaId = matchingBike?.area_id?._id || matchingBike?.area_id;
+        const hubArea =
+          b.bikes?.area_id?.name ||
+          b.bike_id?.area_id?.name ||
+          b.cluster_id?.area_id?.name ||
+          matchingBike?.area_id?.name ||
+          (bikeAreaId ? areaMap.get(String(bikeAreaId)) : "") ||
+          "";
+
+        const effectiveDeposit =
+          (b.deposit_amount || 0) > 0
+            ? b.deposit_amount
+            : b.deposit_held_in?.deposit_amount ||
+              b.parent_booking_id?.deposit_amount ||
+              0;
+        const deductions =
+          (Number(b.fuel_amount) || 0) +
+          (Number(b.extra_hours) || 0) +
+          (Number(b.penalty_amount) || 0) +
+          (Number(b.challan_amount) || 0) +
+          (Number(b.damage_cost) || 0);
+        const depositRefundAmount =
+          b.deposit_refund_amount !== undefined &&
+          b.deposit_refund_amount !== null
+            ? Number(b.deposit_refund_amount)
+            : b.status === "completed"
+              ? Math.max(0, effectiveDeposit - deductions)
+              : "";
 
         return {
           Booking_ID: b._id,
-          Customer_Name: b.customer_name || b.customers?.name,
-          Phone: b.contact_number || b.customers?.phone,
-          Email: b.customer_email || b.customers?.email,
-          Bike: b.bikes?.model,
-          Number_Plate: b.bikes?.number_plate,
+          Created_At: formatIstDate(b.createdAt),
+          Customer_Name: b.customer_name || b.customers?.name || "",
+          Phone: b.contact_number || b.customers?.phone || "",
+          Email: b.customer_email || b.customers?.email || "",
+          Customer_Location: b.customer_location || "",
+          Hub_Area: hubArea,
+          Bike: bikeName,
+          Number_Plate: b.bikes?.number_plate || matchingBike?.number_plate || "",
           Owner: bikeOwner,
-          Start_Date: new Date(b.start_datetime).toLocaleString("en-IN", {
-            timeZone: "Asia/Kolkata",
-          }),
-          End_Date: new Date(b.end_datetime).toLocaleString("en-IN", {
-            timeZone: "Asia/Kolkata",
-          }),
-          Status: b.status,
-          Payment_Status: b.payment_status,
-          Rental_Type: b.rental_type,
-          Total_Amount: b.total_amount,
-          Paid_Amount: fin.paidAmount ?? b.paid_amount ?? 0,
-          Deposit: b.deposit_amount,
+          Start_Date: formatIstDate(b.start_datetime),
+          End_Date: formatIstDate(b.end_datetime),
+          Activated_At: formatIstDate(b.activated_at),
+          Completed_At: formatIstDate(b.completed_at),
+          Status: b.status || "",
+          Rental_Type: b.rental_type || "",
+          Is_Extension: b.is_extension ? "Yes" : "No",
+          Parent_Booking_ID: b.parent_booking_id?._id || b.parent_booking_id || "",
+          Total_Amount: b.total_amount ?? 0,
+          Extended_Amount: b.extended_amount || 0,
           Pickup_Drop_Charges: b.pickup_drop_charges || 0,
-          Fuel_Quantity: b.fuel_quantity,
-          Fuel_Out: b.fuel_out_liters,
-          Fuel_In: b.fuel_in_liters,
-          KM_In: b.km_in ?? "",
-          KM_Out: b.km_out ?? "",
-          KM_Driven:
-            b.km_in !== undefined &&
-            b.km_in !== null &&
-            b.km_out !== undefined &&
-            b.km_out !== null &&
-            b.km_out >= b.km_in
-              ? b.km_out - b.km_in
-              : "",
-          Fuel_Amount: b.fuel_amount || 0,
-          Extra_Hours: b.extra_hours || 0,
-          Penalty: b.penalty_amount,
-          Challan: b.challan_amount,
-          Damage: b.damage_cost,
+          Total_Due: fin.totalDue ?? b.total_amount ?? 0,
+          Paid_Amount: fin.paidAmount ?? b.paid_amount ?? 0,
+          Pending_Amount: fin.pendingAmount ?? b.pending_amount ?? 0,
+          Payment_Status: b.payment_status || "",
           Payment_Method:
             Array.isArray(b.payments) && b.payments.length > 1
               ? b.payments
@@ -763,16 +805,53 @@ export default function Bookings() {
               : b.payment_method
                 ? `${b.payment_method} ₹${fin.paidAmount ?? b.paid_amount ?? 0}`
                 : "",
-          Source: b.booking_source,
-          Lead_Source: b.lead_source,
-          Source_Name: b.source_name,
-          Account_Manager: b.account_manager,
-          Notes: b.notes,
-          Remarks: b.remarks,
+          Payment_Order_ID: b.payment_order_id || "",
+          Fuel_Quantity: b.fuel_quantity ?? "",
+          Fuel_Out: b.fuel_out_liters ?? "",
+          Fuel_In: b.fuel_in_liters ?? "",
+          KM_In: b.km_in ?? "",
+          KM_Out: b.km_out ?? "",
+          KM_Driven:
+            b.km_in !== undefined &&
+            b.km_in !== null &&
+            b.km_out !== undefined &&
+            b.km_out !== null &&
+            b.km_out >= b.km_in
+              ? b.km_out - b.km_in
+              : "",
+          Fuel_Amount: b.fuel_amount || 0,
+          Extra_Hours: b.extra_hours || 0,
+          Penalty: b.penalty_amount || 0,
+          Challan: b.challan_amount || 0,
+          Damage: b.damage_cost || 0,
+          Deposit: effectiveDeposit,
+          Deposit_Deductions: deductions,
+          Deposit_Refund_Amount: depositRefundAmount,
+          Deposit_Return_Method: b.deposit_return_method || "",
+          Deposit_Return_Screenshot:
+            b.deposit_return_screenshot || b.payment_screenshot || "",
+          Reference_Partner_Share: b.reference_partner_share || 0,
+          Provider_Partner_Share: b.provider_partner_share || 0,
+          Source: b.booking_source || "",
+          Lead_Source: b.lead_source || "",
+          Source_Name: b.source_name || "",
+          Account_Manager: b.account_manager || "",
+          Notes: b.notes || "",
+          Remarks: b.remarks || "",
         };
       });
 
       const worksheet = utils.json_to_sheet(exportData);
+      if (exportData.length > 0) {
+        const headers = Object.keys(exportData[0]);
+        worksheet["!cols"] = headers.map((h) => {
+          const maxCellLen = exportData.reduce((max, row) => {
+            const valLen = row[h] !== undefined && row[h] !== null ? String(row[h]).length : 0;
+            return Math.max(max, valLen);
+          }, h.length);
+          return { wch: Math.min(48, Math.max(12, maxCellLen + 2)) };
+        });
+      }
       const workbook = utils.book_new();
       utils.book_append_sheet(workbook, worksheet, "Bookings");
 

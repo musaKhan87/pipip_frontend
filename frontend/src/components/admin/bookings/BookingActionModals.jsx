@@ -207,7 +207,7 @@ export function CompleteRideDialog({
   const handlePaymentImageChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setCompletionData((prev) => ({ ...prev, payment_screenshot: file }));
+    setCompletionData((prev) => ({ ...prev, deposit_return_screenshot: file }));
     const nextUrl = URL.createObjectURL(file);
     setPaymentPreview((prev) => {
       revokeUrl(prev);
@@ -263,17 +263,21 @@ export function CompleteRideDialog({
       formData.append("extra_hours", extraHours);
       formData.append("challan_amount", challan);
       formData.append("damage_cost", damage);
-      formData.append("payment_method", completionData.payment_method);
+      formData.append(
+        "deposit_return_method",
+        completionData.deposit_return_method || "cash"
+      );
+      formData.append("deposit_refund_amount", depositAfter);
       formData.append(
         "remarks",
         completionData.remarks || booking.remarks || ""
       );
 
-      if (completionData.payment_screenshot) {
+      if (completionData.deposit_return_screenshot) {
         const compressedShot = await compressImageFile(
-          completionData.payment_screenshot
+          completionData.deposit_return_screenshot
         );
-        formData.append("payment_screenshot", compressedShot);
+        formData.append("deposit_return_screenshot", compressedShot);
       }
 
       await updateBookingMutation.mutateAsync({
@@ -497,24 +501,41 @@ export function CompleteRideDialog({
               />
             </div>
 
-            {totalDeductions > 0 && (
-              <div className="p-3 rounded-lg bg-red-500/10 border border-red-200 dark:border-red-500/30 text-sm space-y-1">
-                <p className="font-semibold text-red-700 dark:text-red-400">
-                  Total Deductions: ₹{totalDeductions.toLocaleString()}
-                </p>
-                <p className="text-muted-foreground">
-                  Deposit: ₹{effectiveDeposit.toLocaleString()} → Refundable: ₹
+            {(effectiveDeposit > 0 || totalDeductions > 0) && (
+              <div
+                className={`p-3 rounded-lg border text-sm space-y-1 ${
+                  totalDeductions > 0
+                    ? "bg-red-500/10 border-red-200 dark:border-red-500/30"
+                    : "bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30"
+                }`}
+              >
+                {totalDeductions > 0 && (
+                  <p className="font-semibold text-red-700 dark:text-red-400">
+                    Total Deductions: ₹{totalDeductions.toLocaleString()}
+                  </p>
+                )}
+                <p
+                  className={
+                    totalDeductions > 0
+                      ? "text-muted-foreground"
+                      : "font-medium text-emerald-700 dark:text-emerald-400"
+                  }
+                >
+                  Deposit Held: ₹{effectiveDeposit.toLocaleString()} → Refundable Deposit: ₹
                   {refund.toLocaleString()}
                 </p>
               </div>
             )}
 
             <div className="space-y-2">
-              <Label>Payment Method</Label>
+              <Label>Deposit Return Method</Label>
               <Select
-                value={completionData.payment_method}
+                value={completionData.deposit_return_method || "cash"}
                 onValueChange={(v) =>
-                  setCompletionData({ ...completionData, payment_method: v })
+                  setCompletionData({
+                    ...completionData,
+                    deposit_return_method: v,
+                  })
                 }
               >
                 <SelectTrigger>
@@ -522,19 +543,19 @@ export function CompleteRideDialog({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="cash">Cash</SelectItem>
-                  <SelectItem value="online">Online</SelectItem>
+                  <SelectItem value="online">Online (UPI / Bank)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-2">
-              <Label>Payment Screenshot (Optional)</Label>
+              <Label>Deposit Return Screenshot (Optional)</Label>
               <div className="border-2 border-dashed rounded-xl p-4 text-center">
                 {paymentPreview ? (
                   <div>
                     <img
                       src={paymentPreview}
-                      alt="Payment Preview"
+                      alt="Deposit Return Proof"
                       className="max-h-32 mx-auto rounded-lg"
                     />
                     <p className="text-xs text-muted-foreground mt-1">
@@ -543,7 +564,7 @@ export function CompleteRideDialog({
                   </div>
                 ) : (
                   <p className="text-xs text-muted-foreground">
-                    Upload UPI / Payment proof
+                    Upload Deposit Return UPI / Payment Proof
                   </p>
                 )}
                 <Input

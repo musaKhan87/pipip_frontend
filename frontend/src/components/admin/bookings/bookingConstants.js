@@ -78,6 +78,8 @@ export const emptyFormData = {
   penalty_amount: "",
   challan_amount: "",
   damage_cost: "",
+  deposit_return_method: "",
+  deposit_refund_amount: "",
   account_manager: "",
   remarks: "",
   payment_method: "cash",
@@ -91,9 +93,9 @@ export const emptyCompletionData = {
   extra_hours: "",
   challan_amount: "",
   damage_cost: "",
-  payment_method: "cash",
+  deposit_return_method: "cash",
   remarks: "",
-  payment_screenshot: null,
+  deposit_return_screenshot: null,
 };
 
 const istIsoFormatter = new Intl.DateTimeFormat("en-IN", {

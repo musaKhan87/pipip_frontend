@@ -26,7 +26,15 @@ router.post("/admin", protect, upload.any(), adminCreateBooking);
 router.get("/", protect, getAllBookings);
 router.get("/:id/chain", protect, getBookingChain);
 router.get("/:id", protect, getBookingById);
-router.put("/:id", protect, upload.single("payment_screenshot"), updateBooking);
+router.put(
+  "/:id",
+  protect,
+  upload.fields([
+    { name: "deposit_return_screenshot", maxCount: 1 },
+    { name: "payment_screenshot", maxCount: 1 },
+  ]),
+  updateBooking
+);
 router.patch("/:id/status", protect, updateBookingStatus);
 router.put("/:id/assign-bike", protect, assignBikeToBooking);
 router.post("/:id/payment", protect, recordBookingPayment);

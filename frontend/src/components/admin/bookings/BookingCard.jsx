@@ -74,6 +74,25 @@ const BookingCard = memo(function BookingCard({
     !isNew && booking.payment_status !== "paid" && booking.status !== "cancelled";
 
   const isCompleted = booking.status === "completed";
+  const returnScreenshot =
+    booking.deposit_return_screenshot || booking.payment_screenshot;
+  const cardEffectiveDeposit =
+    (booking.deposit_amount || 0) > 0
+      ? booking.deposit_amount
+      : booking.deposit_held_in?.deposit_amount ||
+        booking.parent_booking_id?.deposit_amount ||
+        0;
+  const cardTotalDeductions =
+    (Number(booking.fuel_amount) || 0) +
+    (Number(booking.extra_hours) || 0) +
+    (Number(booking.penalty_amount) || 0) +
+    (Number(booking.challan_amount) || 0) +
+    (Number(booking.damage_cost) || 0);
+  const cardRefundedAmount =
+    booking.deposit_refund_amount !== undefined &&
+    booking.deposit_refund_amount !== null
+      ? Number(booking.deposit_refund_amount)
+      : Math.max(0, cardEffectiveDeposit - cardTotalDeductions);
 
   const rawBikeName =
     booking.bikes?.bike_name ||
@@ -820,19 +839,56 @@ const BookingCard = memo(function BookingCard({
                     </p>
                   </div>
                 )}
+
+                {(isCompleted ||
+                  Boolean(booking.deposit_return_method) ||
+                  (booking.deposit_refund_amount !== undefined &&
+                    booking.deposit_refund_amount !== null)) && (
+                  <>
+                    <div>
+                      <span className="text-xs text-muted-foreground uppercase">
+                        Deposit Return Method
+                      </span>
+                      <p className="font-medium capitalize">
+                        {booking.deposit_return_method
+                          ? booking.deposit_return_method.replace("_", " ")
+                          : "—"}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-xs text-muted-foreground uppercase">
+                        Deposit Refunded
+                      </span>
+                      <p className="font-medium text-emerald-600 dark:text-emerald-400">
+                        ₹{cardRefundedAmount.toLocaleString()}
+                        {cardTotalDeductions > 0 && (
+                          <span className="text-[11px] text-muted-foreground ml-1 font-normal">
+                            (-₹{cardTotalDeductions.toLocaleString()})
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                  </>
+                )}
               </div>
 
-              {booking.payment_screenshot && (
+              {(returnScreenshot || isCompleted) && (
                 <div className="mt-3">
-                  <span className="text-xs text-muted-foreground uppercase">
-                    Payment Proof
+                  <span className="text-xs text-muted-foreground uppercase block">
+                    Deposit Return Screenshot
                   </span>
-                  <img
-                    src={booking.payment_screenshot}
-                    alt="Payment Proof"
-                    className="w-20 h-20 object-cover rounded mt-1 cursor-pointer hover:scale-105 transition"
-                    onClick={() => onPreviewImage(booking.payment_screenshot)}
-                  />
+                  {returnScreenshot ? (
+                    <img
+                      src={returnScreenshot}
+                      alt="Deposit Return Screenshot"
+                      className="w-20 h-20 object-cover rounded mt-1 cursor-pointer hover:scale-105 transition border border-border/70"
+                      onClick={() => onPreviewImage(returnScreenshot)}
+                    />
+                  ) : (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      No screenshot uploaded
+                    </p>
+                  )}
                 </div>
               )}
 

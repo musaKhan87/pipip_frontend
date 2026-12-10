@@ -229,6 +229,12 @@ export default function BookingFormModal({
           booking.damage_cost !== undefined && booking.damage_cost !== null
             ? String(booking.damage_cost)
             : "",
+        deposit_return_method: booking.deposit_return_method || "",
+        deposit_refund_amount:
+          booking.deposit_refund_amount !== undefined &&
+          booking.deposit_refund_amount !== null
+            ? String(booking.deposit_refund_amount)
+            : "",
         account_manager: booking.account_manager || "",
         remarks: booking.remarks || "",
         payment_method: booking.payment_method || "cash",
@@ -673,6 +679,7 @@ export default function BookingFormModal({
         { label: "Penalty", val: data.penalty_amount },
         { label: "Challan", val: data.challan_amount },
         { label: "Damage Cost", val: data.damage_cost },
+        { label: "Deposit Refunded", val: data.deposit_refund_amount },
       ];
       for (const f of numericFields) {
         if (f.val !== "" && f.val !== undefined && f.val !== null) {
@@ -744,6 +751,13 @@ export default function BookingFormModal({
                 penalty_amount: Number(data.penalty_amount) || 0,
                 challan_amount: Number(data.challan_amount) || 0,
                 damage_cost: Number(data.damage_cost) || 0,
+                deposit_return_method: data.deposit_return_method || "",
+                deposit_refund_amount:
+                  data.deposit_refund_amount !== "" &&
+                  data.deposit_refund_amount !== undefined &&
+                  data.deposit_refund_amount !== null
+                    ? Number(data.deposit_refund_amount)
+                    : null,
               }
             : {}),
           reference_partner_share:
@@ -1805,6 +1819,41 @@ export default function BookingFormModal({
                 value={data.damage_cost ?? ""}
                 onChange={(e) =>
                   setData({ ...data, damage_cost: e.target.value })
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Deposit Return Method</Label>
+              <Select
+                value={data.deposit_return_method || "none"}
+                onValueChange={(v) =>
+                  setData({
+                    ...data,
+                    deposit_return_method: v === "none" ? "" : v,
+                  })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Not set" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Not Set</SelectItem>
+                  <SelectItem value="cash">Cash</SelectItem>
+                  <SelectItem value="online">Online</SelectItem>
+                  <SelectItem value="upi">UPI</SelectItem>
+                  <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Deposit Refunded (₹)</Label>
+              <Input
+                type="number"
+                min="0"
+                placeholder="Auto or custom refund amount"
+                value={data.deposit_refund_amount ?? ""}
+                onChange={(e) =>
+                  setData({ ...data, deposit_refund_amount: e.target.value })
                 }
               />
             </div>
