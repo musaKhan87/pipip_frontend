@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Expense = require("../models/Expense");
 const User = require("../models/User");
 const { getUserAreaIds, getAreaScope } = require("../middleware/auth");
@@ -32,9 +33,27 @@ exports.createExpense = async (req, res) => {
     }
 
     const scope = getAreaScope(req);
-    const assignedAreaId = (req.user.role === "manager" || req.user.role === "staff")
-      ? (scope && scope[0])
-      : (req.body.area_id || (scope && scope[0]) || null);
+    const rawBodyArea = req.body.area_id;
+    const validBodyArea =
+      rawBodyArea &&
+      rawBodyArea !== "all" &&
+      mongoose.Types.ObjectId.isValid(rawBodyArea)
+        ? rawBodyArea
+        : null;
+
+    let assignedAreaId = null;
+    if (req.user.role === "manager" || req.user.role === "staff") {
+      assignedAreaId =
+        validBodyArea && scope?.some((id) => String(id) === String(validBodyArea))
+          ? validBodyArea
+          : (scope && scope[0]) || null;
+    } else {
+      if (rawBodyArea !== undefined) {
+        assignedAreaId = validBodyArea;
+      } else {
+        assignedAreaId = scope && scope.length === 1 ? scope[0] : null;
+      }
+    }
 
     const expense = await Expense.create({
       expense_date,
@@ -220,9 +239,14 @@ exports.updateExpense = async (req, res) => {
     // Update area_id based on role permissions
     if (req.user.role === "super_admin" || req.user.role === "admin") {
       if (area_id !== undefined) {
-        updateData.area_id = (area_id && area_id !== "" && area_id !== "null" && area_id !== "undefined")
-          ? area_id
-          : null;
+        updateData.area_id =
+          area_id &&
+          area_id !== "all" &&
+          area_id !== "null" &&
+          area_id !== "undefined" &&
+          mongoose.Types.ObjectId.isValid(area_id)
+            ? area_id
+            : null;
       }
     } else {
       const scope = getAreaScope(req);

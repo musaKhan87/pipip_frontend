@@ -95,7 +95,7 @@ const EXPENSE_CATEGORIES = [
 
 export default function Expenses() {
   const { user, isAdmin } = useAuth();
-  const { areas, selectedAreaId, selectedAreaObj } = useArea();
+  const { areas, selectedAreaIds, selectedAreaObj } = useArea();
   const isStaffOrManager = user?.role === "manager" || user?.role === "staff";
 
   const userAssignedAreaId =
@@ -109,7 +109,7 @@ export default function Expenses() {
     if (isStaffOrManager) {
       return userAssignedAreaId ? userAssignedAreaId.toString() : "";
     }
-    return selectedAreaId !== "all" ? selectedAreaId : "";
+    return selectedAreaIds?.length === 1 ? selectedAreaIds[0] : "";
   };
 
   const [activeTab, setActiveTab] = useState("claims"); // "claims" | "daily_account" | "daily_report" | "service_history"
@@ -417,7 +417,12 @@ export default function Expenses() {
 
   const handleOpenChange = (open) => {
     setIsOpen(open);
-    if (!open) {
+    if (open && !editingExpense) {
+      setFormData((prev) => ({
+        ...prev,
+        area_id: getDefaultAreaId(),
+      }));
+    } else if (!open) {
       setFormData({
         expense_date: format(new Date(), "yyyy-MM-dd"),
         expense_name: "",
@@ -471,10 +476,11 @@ export default function Expenses() {
       }
     });
 
-    // Enforce area_id explicitly based on role
-    const assignedArea = isStaffOrManager
+    // Enforce area_id explicitly based on role and guard against multi-hub comma strings
+    const rawArea = isStaffOrManager
       ? (userAssignedAreaId || formData.area_id || "")
       : (formData.area_id || "");
+    const assignedArea = String(rawArea).includes(",") ? "" : rawArea;
     data.set("area_id", assignedArea);
 
     invoiceFiles.forEach((file) => {
@@ -745,8 +751,8 @@ export default function Expenses() {
       if (bArea && bArea.toString() !== userAssignedAreaId.toString()) {
         return false;
       }
-    } else if (selectedAreaId && selectedAreaId !== "all") {
-      if (bArea && bArea.toString() !== selectedAreaId.toString()) {
+    } else if (selectedAreaIds && selectedAreaIds.length > 0) {
+      if (bArea && !selectedAreaIds.includes(bArea.toString())) {
         return false;
       }
     }
@@ -1425,16 +1431,16 @@ export default function Expenses() {
               </Card>
             ) : (
               <>
-                <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
                   {paginatedExpenses?.map((exp) => (
                     <Card
                       key={exp._id}
                       className="bg-card border-border hover:border-primary/50 transition-colors cursor-pointer"
                       onClick={() => setSelectedExpense(exp)}
                     >
-                      <CardContent className="p-5 flex flex-col justify-between h-full space-y-4">
+                      <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-4">
                         <div className="space-y-3">
-                          <div className="flex justify-between items-center gap-2">
+                          <div className="flex flex-wrap justify-between items-center gap-2">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <Badge className="bg-primary/10 text-primary border-none text-xs font-semibold px-2.5 py-1">
                                 {exp.expense_category}
@@ -1456,12 +1462,23 @@ export default function Expenses() {
                           </div>
 
                           <div>
-                            <h3 className="font-bold text-foreground text-lg line-clamp-1">
+                            <h3 className="font-bold text-foreground text-base sm:text-lg line-clamp-1">
                               {exp.expense_name}
                             </h3>
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                              Receiver: <span className="text-foreground/90 font-medium">{exp.vendor_receiver_name}</span>
-                            </p>
+                            <div className="mt-1.5 space-y-1 text-xs text-muted-foreground">
+                              <p className="flex flex-wrap items-baseline gap-x-1.5 min-w-0">
+                                <span className="shrink-0">Receiver:</span>
+                                <span className="text-foreground/90 font-medium break-words">
+                                  {exp.vendor_receiver_name || "—"}
+                                </span>
+                              </p>
+                              <p className="flex flex-wrap items-baseline gap-x-1.5 min-w-0">
+                                <span className="shrink-0">Done By:</span>
+                                <span className="text-foreground/90 font-medium break-words">
+                                  {exp.expense_done_by || "—"}
+                                </span>
+                              </p>
+                            </div>
                           </div>
 
                           {/* Branch / Area Address Box */}
@@ -1483,17 +1500,17 @@ export default function Expenses() {
                         </div>
 
                         <div className="border-t border-border pt-3 space-y-2.5">
-                          <div className="flex justify-between items-center gap-2">
-                            <div className="min-w-0">
+                          <div className="flex flex-wrap items-end justify-between gap-2.5">
+                            <div className="shrink-0">
                               <p className="text-[10px] text-muted-foreground uppercase tracking-widest">
                                 Amount
                               </p>
-                              <p className="text-xl font-black text-foreground truncate">
-                                ₹{exp.expense_amount}
+                              <p className="text-lg sm:text-xl font-black text-foreground whitespace-nowrap">
+                                ₹{Number(exp.expense_amount || 0).toLocaleString("en-IN")}
                               </p>
                             </div>
 
-                            <div className="flex items-center gap-1.5 shrink-0">
+                            <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -1536,7 +1553,7 @@ export default function Expenses() {
 
                 {/* Pagination Controls */}
                 {totalPages > 1 && (
-                  <div className="flex items-center justify-between border-t border-border/60 pt-4 px-1">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4 px-1">
                     <p className="text-sm text-muted-foreground">
                       Showing {(currentPage - 1) * ITEMS_PER_PAGE + 1}–
                       {Math.min(currentPage * ITEMS_PER_PAGE, filteredExpenses?.length || 0)} of{" "}
@@ -1571,23 +1588,23 @@ export default function Expenses() {
             {/* Claim details overlay */}
             <Dialog open={!!selectedExpense} onOpenChange={(open) => !open && setSelectedExpense(null)}>
               {selectedExpense && (
-                <DialogContent className="bg-card border-border max-w-md rounded-[2rem]">
+                <DialogContent className="bg-card border-border w-[95vw] sm:max-w-lg max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl sm:rounded-[2rem]">
                   <DialogHeader>
-                    <DialogTitle className="text-foreground text-2xl font-display">Expense Details</DialogTitle>
+                    <DialogTitle className="text-foreground text-xl sm:text-2xl font-display">Expense Details</DialogTitle>
                   </DialogHeader>
 
                   <div className="space-y-4 mt-2">
-                    <div className="flex justify-between items-center pb-3 border-b border-border">
+                    <div className="flex flex-wrap justify-between items-center gap-2 pb-3 border-b border-border">
                       <div>
                         <span className="text-xs text-muted-foreground uppercase tracking-widest block">Expense Category</span>
                         <Badge className="bg-primary/10 text-primary border-none text-xs font-semibold mt-1">
                           {selectedExpense.expense_category}
                         </Badge>
                       </div>
-                      <div className="text-right">
+                      <div className="sm:text-right">
                         <span className="text-xs text-muted-foreground uppercase tracking-widest block">Date</span>
-                        <span className="font-medium text-foreground text-sm flex items-center gap-1 justify-end mt-1">
-                          <Calendar className="w-4 h-4 text-muted-foreground" />
+                        <span className="font-medium text-foreground text-sm flex items-center gap-1 sm:justify-end mt-1">
+                          <Calendar className="w-4 h-4 text-muted-foreground shrink-0" />
                           {format(new Date(selectedExpense.expense_date), "PPP")}
                         </span>
                       </div>
@@ -1596,7 +1613,7 @@ export default function Expenses() {
                     <div className="space-y-3 text-sm">
                       <div>
                         <span className="text-xs text-muted-foreground block">Expense Name / Title</span>
-                        <span className="font-bold text-foreground text-base">{selectedExpense.expense_name}</span>
+                        <span className="font-bold text-foreground text-base break-words block">{selectedExpense.expense_name}</span>
                       </div>
 
                       {selectedExpense.area_id && (
@@ -1618,44 +1635,46 @@ export default function Expenses() {
                         </div>
                       )}
 
-                      <div className="grid grid-cols-2 gap-4">
-                        <div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                        <div className="min-w-0">
                           <span className="text-xs text-muted-foreground block">Done By</span>
-                          <span className="font-medium text-foreground flex items-center gap-1.5 mt-0.5">
-                            <User className="w-4 h-4 text-muted-foreground" />
-                            {selectedExpense.expense_done_by}
+                          <span className="font-medium text-foreground flex items-start gap-1.5 mt-0.5 break-words">
+                            <User className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" />
+                            <span className="min-w-0 break-words">{selectedExpense.expense_done_by || "—"}</span>
                           </span>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <span className="text-xs text-muted-foreground block">Approver Name</span>
-                          <span className="font-medium text-foreground flex items-center gap-1.5 mt-0.5">
-                            <CheckCircle className="w-4 h-4 text-muted-foreground" />
-                            {selectedExpense.approver_name}
+                          <span className="font-medium text-foreground flex items-start gap-1.5 mt-0.5 break-words">
+                            <CheckCircle className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" />
+                            <span className="min-w-0 break-words">{selectedExpense.approver_name || "—"}</span>
                           </span>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
-                        <div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                        <div className="min-w-0">
                           <span className="text-xs text-muted-foreground block">Vendor / Receiver Name</span>
-                          <span className="font-medium text-foreground flex items-center gap-1.5 mt-0.5">
-                            <Building className="w-4 h-4 text-muted-foreground" />
-                            {selectedExpense.vendor_receiver_name}
+                          <span className="font-medium text-foreground flex items-start gap-1.5 mt-0.5 break-words">
+                            <Building className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" />
+                            <span className="min-w-0 break-words">{selectedExpense.vendor_receiver_name || "—"}</span>
                           </span>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <span className="text-xs text-muted-foreground block">Created By (System User)</span>
-                          <span className="font-medium text-foreground flex items-center gap-1.5 mt-0.5">
-                            <User className="w-4 h-4 text-muted-foreground" />
-                            {selectedExpense.created_by?.fullName || "Staff"}
+                          <span className="font-medium text-foreground flex items-start gap-1.5 mt-0.5 break-words">
+                            <User className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" />
+                            <span className="min-w-0 break-words">{selectedExpense.created_by?.fullName || "Staff"}</span>
                           </span>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <span className="text-xs text-muted-foreground block">Expense Amount</span>
-                          <span className="font-black text-2xl text-foreground">₹{selectedExpense.expense_amount}</span>
+                          <span className="font-black text-2xl text-foreground whitespace-nowrap">
+                            ₹{Number(selectedExpense.expense_amount || 0).toLocaleString("en-IN")}
+                          </span>
                         </div>
                         <div className="text-right">
                           <span className="text-xs text-muted-foreground block mb-1">Payment Status</span>
@@ -1686,7 +1705,7 @@ export default function Expenses() {
                       {selectedExpense.remarks && (
                         <div className="bg-muted/50 p-3 rounded-xl border border-border">
                           <span className="text-xs text-muted-foreground block mb-1">Remarks / Notes</span>
-                          <span className="text-foreground leading-relaxed">{selectedExpense.remarks}</span>
+                          <span className="text-foreground leading-relaxed break-words block">{selectedExpense.remarks}</span>
                         </div>
                       )}
 
@@ -1726,7 +1745,7 @@ export default function Expenses() {
                       )}
                     </div>
 
-                    <div className="flex flex-wrap gap-2.5 pt-3">
+                    <div className="space-y-2.5 pt-3">
                       {!isStaffOrManager && isAdmin && selectedExpense.payment_status === "unpaid" && (
                         <Button
                           disabled={markExpensePaid.isPending}
@@ -1750,20 +1769,22 @@ export default function Expenses() {
                           Verify & Mark Paid
                         </Button>
                       )}
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          const exp = selectedExpense;
-                          setSelectedExpense(null);
-                          handleEdit(exp);
-                        }}
-                        className="flex-1 border-border gap-1"
-                      >
-                        <Pencil className="w-4 h-4" /> Edit Record
-                      </Button>
-                      <Button onClick={() => setSelectedExpense(null)} className="flex-1 gradient-sunset text-white">
-                        Close Detail Card
-                      </Button>
+                      <div className="flex flex-col sm:flex-row gap-2.5">
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            const exp = selectedExpense;
+                            setSelectedExpense(null);
+                            handleEdit(exp);
+                          }}
+                          className="flex-1 border-border gap-1"
+                        >
+                          <Pencil className="w-4 h-4" /> Edit Record
+                        </Button>
+                        <Button onClick={() => setSelectedExpense(null)} className="flex-1 gradient-sunset text-white">
+                          Close Detail Card
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </DialogContent>
