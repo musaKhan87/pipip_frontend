@@ -270,20 +270,70 @@ const rentedBikeIds = useMemo(() => {
   };
   // Add this to your state declarations
 
-  const downloadImage = async (imageUrl, fileName) => {
+  const getFileExtensionFromUrl = (url, fallback = "jpg") => {
     try {
-      const response = await fetch(imageUrl);
+      const pathname = new URL(url).pathname;
+      const match = pathname.match(/\.([a-zA-Z0-9]+)$/);
+      return match ? match[1].toLowerCase() : fallback;
+    } catch {
+      return fallback;
+    }
+  };
+
+  const getCloudinaryAttachmentUrl = (url, baseFileName) => {
+    if (
+      !url ||
+      !url.includes("res.cloudinary.com") ||
+      !url.includes("/upload/")
+    ) {
+      return null;
+    }
+    const safeName = (baseFileName || "bike-document")
+      .replace(/\.[^/.]+$/, "")
+      .replace(/[^a-zA-Z0-9_-]/g, "_");
+    return url.replace("/upload/", `/upload/fl_attachment:${safeName}/`);
+  };
+
+  const downloadImage = async (imageUrl, fileName) => {
+    if (!imageUrl) {
+      toast.error("File URL not found");
+      return;
+    }
+
+    const safeUrl = imageUrl.replace(/^http:\/\//i, "https://");
+    const ext = getFileExtensionFromUrl(safeUrl, "jpg");
+    const baseName = (fileName || "bike-document").replace(/\.[^/.]+$/, "");
+    const finalName = `${baseName}.${ext}`;
+
+    // Primary: Native Cloudinary attachment download (avoids CORS cache collisions & CSP connect-src)
+    const attachmentUrl = getCloudinaryAttachmentUrl(safeUrl, baseName);
+    if (attachmentUrl) {
+      const link = document.createElement("a");
+      link.href = attachmentUrl;
+      link.setAttribute("download", finalName);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      return;
+    }
+
+    // Fallback for non-Cloudinary URLs: cache-busted CORS fetch
+    try {
+      const response = await fetch(safeUrl, { mode: "cors", cache: "no-store" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = fileName || "bike-document.jpg";
+      link.download = finalName;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
+      setTimeout(() => window.URL.revokeObjectURL(url), 1000);
     } catch (error) {
-      toast.error("Download failed");
+      console.error("Download failed:", error);
+      window.open(safeUrl, "_blank", "noopener,noreferrer");
+      toast.error("Direct download blocked — opened image in a new tab");
     }
   };
 
@@ -1209,15 +1259,33 @@ const paginatedBikes = useMemo(() => {
                       <div key={index} className="relative w-20 h-20">
                         <img
                           src={src}
-                          className="w-full h-full object-cover rounded-md border"
+                          onClick={() => window.open(src, "_blank", "noopener,noreferrer")}
+                          className="w-full h-full object-cover rounded-md border cursor-pointer"
+                          alt={`Extra preview ${index + 1}`}
                         />
                         <button
                           type="button"
                           onClick={() => removeExtraFile(index)}
                           className="absolute -top-2 -right-2 bg-destructive text-white rounded-full p-1"
+                          title="Remove photo"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
+                        {typeof src === "string" && src.startsWith("http") && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              downloadImage(
+                                src,
+                                `${formData.number_plate || formData.model || "bike"}-doc-${index + 1}`
+                              )
+                            }
+                            className="absolute bottom-1 right-1 bg-slate-900/80 hover:bg-primary text-white rounded-full p-1 transition-colors"
+                            title="Download document"
+                          >
+                            <Download className="w-3 h-3" />
+                          </button>
+                        )}
                       </div>
                     ))}
 
@@ -1483,14 +1551,61 @@ const paginatedBikes = useMemo(() => {
               <div className="space-y-5 pb-4">
                 {/* Image */}
                 {viewingBike.image_url && (
-                  <div className="h-48 rounded-lg overflow-hidden">
-                    <img
-                      src={viewingBike.image_url}
-                      alt={viewingBike.model}
-                      loading="lazy"
-                      decoding="async"
-                      className="w-full h-full object-cover"
-                    />
+                  <div className="rounded-lg overflow-hidden border border-border bg-card">
+                    <div className="h-48 overflow-hidden">
+                      <img
+                        src={viewingBike.image_url}
+                        alt={viewingBike.model}
+                        loading="lazy"
+                        decoding="async"
+                        onClick={() =>
+                          window.open(
+                            viewingBike.image_url,
+                            "_blank",
+                            "noopener,noreferrer"
+                          )
+                        }
+                        className="w-full h-full object-cover cursor-pointer"
+                      />
+                    </div>
+                    <div className="px-3 py-2 flex items-center justify-between gap-2 bg-muted/40 border-t border-border">
+                      <span className="text-xs font-medium text-muted-foreground">
+                        Main Vehicle Photo
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2"
+                          onClick={() =>
+                            window.open(
+                              viewingBike.image_url,
+                              "_blank",
+                              "noopener,noreferrer"
+                            )
+                          }
+                          title="View full image"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="h-7 px-2.5 bg-primary text-white"
+                          onClick={() =>
+                            downloadImage(
+                              viewingBike.image_url,
+                              `${viewingBike.number_plate || viewingBike.model || "bike"}-main`
+                            )
+                          }
+                          title="Download"
+                        >
+                          <Download className="w-3.5 h-3.5 mr-1" />
+                          <span className="text-xs">Save</span>
+                        </Button>
+                      </div>
+                    </div>
                   </div>
                 )}
 
@@ -1630,37 +1745,59 @@ const paginatedBikes = useMemo(() => {
                 {viewingBike?.extra_images?.length > 0 && (
                   <div className="mt-6">
                     <h3 className="text-sm font-semibold text-muted-foreground uppercase mb-3">
-                      Documents & Extra Photos
+                      Documents &amp; Extra Photos
                     </h3>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       {viewingBike.extra_images.map((img, idx) => (
                         <div
                           key={idx}
-                          className="relative group rounded-lg overflow-hidden border border-border"
+                          className="rounded-xl overflow-hidden border border-border bg-card flex flex-col"
                         >
                           <img
                             src={img}
-                            className="w-full h-32 object-cover"
+                            onClick={() =>
+                              window.open(img, "_blank", "noopener,noreferrer")
+                            }
+                            className="w-full h-36 object-cover cursor-pointer"
                             alt={`Doc ${idx + 1}`}
                           />
-                          {/* Hover Overlay with Download Button */}
-                          <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => window.open(img, "_blank")}
-                            >
-                              <Eye className="w-4 h-4" />
-                            </Button>
-                            <Button
-                              size="sm"
-                              className="bg-primary text-white"
-                              onClick={() =>
-                                downloadImage(img, `bike-doc-${idx + 1}.jpg`)
-                              }
-                            >
-                              <Download className="w-4 h-4" />
-                            </Button>
+                          <div className="p-2 flex items-center justify-between gap-2 bg-muted/40 border-t border-border">
+                            <span className="text-xs font-medium text-muted-foreground truncate">
+                              Document #{idx + 1}
+                            </span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2"
+                                onClick={() =>
+                                  window.open(
+                                    img,
+                                    "_blank",
+                                    "noopener,noreferrer"
+                                  )
+                                }
+                                title="View full image"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                className="h-7 px-2.5 bg-primary text-white"
+                                onClick={() =>
+                                  downloadImage(
+                                    img,
+                                    `${viewingBike.number_plate || viewingBike.model || "bike"}-doc-${idx + 1}`
+                                  )
+                                }
+                                title="Download"
+                              >
+                                <Download className="w-3.5 h-3.5 mr-1" />
+                                <span className="text-xs">Save</span>
+                              </Button>
+                            </div>
                           </div>
                         </div>
                       ))}
