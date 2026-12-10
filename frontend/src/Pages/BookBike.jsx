@@ -308,7 +308,7 @@ export default function BookBike() {
       ? `Rent ${bike.name || bike.model} starting at ₹${bike.price_per_day}/day. Book online with a ₹200 token, pay balance & refundable deposit at pickup.`
       : "Book your self-drive bike or scooter rental online with Pipip Services.",
     canonicalPath: bikeId ? `/book/${bikeId}` : "/catalog",
-    noindex: !isLoading && !bike,
+    noindex: !activeLoading && !bike,
     schema: bikeSchema,
   });
 
