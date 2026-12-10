@@ -189,7 +189,9 @@ export default function AdminSidebar({ unreadCount }) {
     role === "super_admin" || role === "admin"
       ? selectedAreaId === "all"
         ? "All Hubs"
-        : selectedAreaObj?.name || "Selected Hub"
+        : selectedAreaObjects.length > 1
+          ? `${selectedAreaObjects.length} Hubs Active`
+          : selectedAreaObj?.name || "Selected Hub"
       : selectedAreaObjects.length > 1
         ? `${selectedAreaObjects.length} Hubs Active`
         : selectedAreaObjects[0]?.name || user?.areaId?.name || user?.assigned_areas?.[0]?.name || "Assigned Hub";

@@ -850,7 +850,7 @@ export default function Expenses() {
       </div>
 
       {/* Tabs Selector Navigation */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pb-1">
         <button
           onClick={() => setActiveTab("claims")}
           className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
@@ -920,11 +920,11 @@ export default function Expenses() {
             transition={{ duration: 0.15 }}
             className="space-y-4 sm:space-y-6"
           >
-            {/* 📊 Total Expense Calculation & Summary Metric Cards (Native 2x2 App Grid on Mobile) */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-              <div className="bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200/80 dark:border-rose-900/60 rounded-2xl p-2.5 sm:p-3.5 flex flex-col justify-between shadow-2xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-rose-900/70 dark:text-rose-300 truncate">
+            {/* 📊 Total Expense Calculation & Summary Metric Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+              <div className="bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200/80 dark:border-rose-900/60 rounded-2xl p-3 sm:p-4 flex flex-col justify-between shadow-2xs min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-rose-900/70 dark:text-rose-300 leading-snug">
                     {periodFilter === "day"
                       ? "Today's Total"
                       : periodFilter === "weekly"
@@ -935,69 +935,69 @@ export default function Expenses() {
                             ? "Custom Total"
                             : "Total Expenses"}
                   </span>
-                  <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-rose-100 dark:bg-rose-900/60 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
-                    <Coins className="w-3 sm:w-3.5 h-3 sm:h-3.5" />
+                  <div className="w-7 h-7 rounded-full bg-rose-100 dark:bg-rose-900/60 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
+                    <Coins className="w-3.5 h-3.5" />
                   </div>
                 </div>
-                <div className="mt-2 flex items-baseline justify-between">
-                  <span className="text-xl sm:text-3xl font-extrabold text-rose-950 dark:text-rose-100 truncate">
-                    ₹{totalExpenseAmount.toLocaleString()}
+                <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                  <span className="text-xl sm:text-2xl font-extrabold text-rose-950 dark:text-rose-100 whitespace-nowrap">
+                    ₹{totalExpenseAmount.toLocaleString("en-IN")}
                   </span>
-                  <span className="text-[10px] sm:text-[11px] font-semibold text-rose-700/80 dark:text-rose-300">
+                  <span className="text-[11px] font-semibold text-rose-700/80 dark:text-rose-300 whitespace-nowrap">
                     {totalExpenseCount} Claims
                   </span>
                 </div>
               </div>
 
-              <div className="bg-blue-50/70 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-900/60 rounded-2xl p-2.5 sm:p-3.5 flex flex-col justify-between shadow-2xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-blue-900/70 dark:text-blue-300 truncate">
+              <div className="bg-blue-50/70 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-900/60 rounded-2xl p-3 sm:p-4 flex flex-col justify-between shadow-2xs min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-blue-900/70 dark:text-blue-300 leading-snug">
                     Total Claims
                   </span>
-                  <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-blue-100 dark:bg-blue-900/60 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
-                    <FileText className="w-3 sm:w-3.5 h-3 sm:h-3.5" />
+                  <div className="w-7 h-7 rounded-full bg-blue-100 dark:bg-blue-900/60 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+                    <FileText className="w-3.5 h-3.5" />
                   </div>
                 </div>
-                <div className="mt-2 flex items-baseline justify-between">
-                  <span className="text-xl sm:text-3xl font-extrabold text-blue-950 dark:text-blue-100 truncate">
+                <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                  <span className="text-xl sm:text-2xl font-extrabold text-blue-950 dark:text-blue-100 whitespace-nowrap">
                     {totalExpenseCount}
                   </span>
-                  <span className="text-[10px] sm:text-[11px] font-semibold text-blue-700/80 dark:text-blue-300 truncate">
-                    Avg ₹{averageExpense.toLocaleString()}
+                  <span className="text-[11px] font-semibold text-blue-700/80 dark:text-blue-300 whitespace-nowrap">
+                    Avg ₹{averageExpense.toLocaleString("en-IN")}
                   </span>
                 </div>
               </div>
 
-              <div className="bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/60 rounded-2xl p-2.5 sm:p-3.5 flex flex-col justify-between shadow-2xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-amber-900/70 dark:text-amber-300 truncate">
+              <div className="bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/60 rounded-2xl p-3 sm:p-4 flex flex-col justify-between shadow-2xs min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-900/70 dark:text-amber-300 leading-snug">
                     Highest Claim
                   </span>
-                  <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-amber-100 dark:bg-amber-900/60 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
-                    <TrendingUp className="w-3 sm:w-3.5 h-3 sm:h-3.5" />
+                  <div className="w-7 h-7 rounded-full bg-amber-100 dark:bg-amber-900/60 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+                    <TrendingUp className="w-3.5 h-3.5" />
                   </div>
                 </div>
-                <div className="mt-2 flex items-baseline justify-between">
-                  <span className="text-xl sm:text-3xl font-extrabold text-amber-950 dark:text-amber-100 truncate">
-                    ₹{highestExpense.toLocaleString()}
+                <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                  <span className="text-xl sm:text-2xl font-extrabold text-amber-950 dark:text-amber-100 whitespace-nowrap">
+                    ₹{highestExpense.toLocaleString("en-IN")}
                   </span>
-                  <span className="text-[10px] sm:text-[11px] font-semibold text-amber-700/80 dark:text-amber-300">
+                  <span className="text-[11px] font-semibold text-amber-700/80 dark:text-amber-300 whitespace-nowrap">
                     Single Peak
                   </span>
                 </div>
               </div>
 
-              <div className="bg-indigo-50/70 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-900/60 rounded-2xl p-2.5 sm:p-3.5 flex flex-col justify-between shadow-2xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-indigo-900/70 dark:text-indigo-300 truncate">
+              <div className="bg-indigo-50/70 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-900/60 rounded-2xl p-3 sm:p-4 flex flex-col justify-between shadow-2xs min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-900/70 dark:text-indigo-300 leading-snug">
                     Active Period
                   </span>
-                  <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-indigo-100 dark:bg-indigo-900/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
-                    <Calendar className="w-3 sm:w-3.5 h-3 sm:h-3.5" />
+                  <div className="w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-900/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
+                    <Calendar className="w-3.5 h-3.5" />
                   </div>
                 </div>
-                <div className="mt-2 flex items-baseline justify-between">
-                  <span className="text-sm sm:text-base font-extrabold text-indigo-950 dark:text-indigo-100 capitalize truncate">
+                <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                  <span className="text-base sm:text-lg font-extrabold text-indigo-950 dark:text-indigo-100 capitalize whitespace-nowrap">
                     {periodFilter === "day"
                       ? "Today"
                       : periodFilter === "weekly"
@@ -1008,7 +1008,7 @@ export default function Expenses() {
                             ? "Custom"
                             : "All Time"}
                   </span>
-                  <span className="text-[11px] font-semibold text-indigo-700/80 dark:text-indigo-300">
+                  <span className="text-[11px] font-semibold text-indigo-700/80 dark:text-indigo-300 whitespace-nowrap">
                     Filtered
                   </span>
                 </div>
@@ -1016,10 +1016,10 @@ export default function Expenses() {
             </div>
 
             {/* 🔍 Filter Control Bar: Preset Periods, Date-to-Date Range & Category */}
-            <div className="p-4 rounded-2xl bg-card border border-border shadow-sm space-y-3.5">
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="p-3.5 sm:p-4 rounded-2xl bg-card border border-border shadow-sm space-y-3.5">
+              <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
                 {/* Period Presets: All Time, Day, Weekly, Monthly, Date to Date */}
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {[
                     { id: "all", label: "All Time" },
                     { id: "day", label: "Today (Day)" },
@@ -1034,7 +1034,7 @@ export default function Expenses() {
                         setPeriodFilter(tab.id);
                         setCurrentPage(1);
                       }}
-                      className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${periodFilter === tab.id
+                      className={`px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${periodFilter === tab.id
                         ? "bg-primary text-primary-foreground shadow-sm shadow-primary/25 font-bold"
                         : "bg-muted/80 text-muted-foreground hover:text-foreground hover:bg-muted"
                         }`}
@@ -1044,45 +1044,47 @@ export default function Expenses() {
                   ))}
                 </div>
 
-                {/* Category Dropdown Filter */}
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground whitespace-nowrap hidden sm:inline">
-                    Category:
-                  </span>
-                  <select
-                    value={categoryFilter}
-                    onChange={(e) => {
-                      setCategoryFilter(e.target.value);
-                      setCurrentPage(1);
-                    }}
-                    className="h-8 px-2.5 rounded-lg border border-border bg-input text-foreground text-xs font-medium focus:outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer"
-                  >
-                    <option value="all">All Categories ({EXPENSE_CATEGORIES.length})</option>
-                    {EXPENSE_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+                  {/* Category Dropdown Filter */}
+                  <div className="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial">
+                    <span className="text-xs text-muted-foreground whitespace-nowrap">
+                      Category:
+                    </span>
+                    <select
+                      value={categoryFilter}
+                      onChange={(e) => {
+                        setCategoryFilter(e.target.value);
+                        setCurrentPage(1);
+                      }}
+                      className="h-8 w-full sm:w-auto px-2.5 rounded-lg border border-border bg-input text-foreground text-xs font-medium focus:outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer"
+                    >
+                      <option value="all">All Categories ({EXPENSE_CATEGORIES.length})</option>
+                      {EXPENSE_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                {/* Payment Status Dropdown Filter */}
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground whitespace-nowrap hidden sm:inline">
-                    Status:
-                  </span>
-                  <select
-                    value={paymentStatusFilter}
-                    onChange={(e) => {
-                      setPaymentStatusFilter(e.target.value);
-                      setCurrentPage(1);
-                    }}
-                    className="h-8 px-2.5 rounded-lg border border-border bg-input text-foreground text-xs font-medium focus:outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer"
-                  >
-                    <option value="all">All Status</option>
-                    <option value="paid">Paid (Verified)</option>
-                    <option value="unpaid">Unpaid (Pending)</option>
-                  </select>
+                  {/* Payment Status Dropdown Filter */}
+                  <div className="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial">
+                    <span className="text-xs text-muted-foreground whitespace-nowrap">
+                      Status:
+                    </span>
+                    <select
+                      value={paymentStatusFilter}
+                      onChange={(e) => {
+                        setPaymentStatusFilter(e.target.value);
+                        setCurrentPage(1);
+                      }}
+                      className="h-8 w-full sm:w-auto px-2.5 rounded-lg border border-border bg-input text-foreground text-xs font-medium focus:outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer"
+                    >
+                      <option value="all">All Status</option>
+                      <option value="paid">Paid (Verified)</option>
+                      <option value="unpaid">Unpaid (Pending)</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 
@@ -1174,15 +1176,15 @@ export default function Expenses() {
                   </Button>
                 </DialogTrigger>
 
-                <DialogContent className="bg-card border-border max-w-lg max-h-[90vh] overflow-y-auto rounded-[2rem]">
+                <DialogContent className="bg-card border-border w-[95vw] sm:max-w-lg max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl sm:rounded-[2rem]">
                   <DialogHeader>
-                    <DialogTitle className="text-foreground text-2xl font-display">
+                    <DialogTitle className="text-foreground text-xl sm:text-2xl font-display">
                       {editingExpense ? "Edit Operational Expense" : "Add Operational Expense"}
                     </DialogTitle>
                   </DialogHeader>
 
                   <form onSubmit={handleSubmit} className="space-y-4 mt-2">
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="space-y-2">
                         <Label>
                           Expense Date <span className="text-red-500 font-bold">*</span>
@@ -1258,7 +1260,7 @@ export default function Expenses() {
                       )}
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="space-y-2">
                         <Label>
                           Expense Done By <span className="text-red-500 font-bold">*</span>
@@ -1286,7 +1288,7 @@ export default function Expenses() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="space-y-2">
                         <Label>
                           Vendor / Receiver Name <span className="text-red-500 font-bold">*</span>
@@ -1821,11 +1823,11 @@ export default function Expenses() {
               </Button>
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
               <Card className="bg-card border-border">
                 <CardContent className="p-4">
                   <p className="text-xs text-muted-foreground uppercase font-semibold">Total Expenses</p>
-                  <p className="text-2xl font-black text-foreground mt-1">
+                  <p className="text-xl sm:text-2xl font-black text-foreground mt-1 whitespace-nowrap">
                     {formatCurrency(totalExpenseAmount)}
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">{totalExpenseCount} records</p>
@@ -1834,7 +1836,7 @@ export default function Expenses() {
               <Card className="bg-emerald-500/5 border-emerald-500/20">
                 <CardContent className="p-4">
                   <p className="text-xs text-emerald-600 dark:text-emerald-400 uppercase font-semibold">Paid (Verified)</p>
-                  <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
+                  <p className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1 whitespace-nowrap">
                     {formatCurrency(expenseReportStats.paidAmount)}
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">{expenseReportStats.paidCount} records</p>
@@ -1843,7 +1845,7 @@ export default function Expenses() {
               <Card className="bg-amber-500/5 border-amber-500/20">
                 <CardContent className="p-4">
                   <p className="text-xs text-amber-600 dark:text-amber-400 uppercase font-semibold">Unpaid (Pending)</p>
-                  <p className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">
+                  <p className="text-xl sm:text-2xl font-black text-amber-600 dark:text-amber-400 mt-1 whitespace-nowrap">
                     {formatCurrency(expenseReportStats.unpaidAmount)}
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">{expenseReportStats.unpaidCount} records</p>
@@ -1852,7 +1854,7 @@ export default function Expenses() {
               <Card className="bg-card border-border">
                 <CardContent className="p-4">
                   <p className="text-xs text-muted-foreground uppercase font-semibold">Average Expense</p>
-                  <p className="text-2xl font-black text-foreground mt-1">
+                  <p className="text-xl sm:text-2xl font-black text-foreground mt-1 whitespace-nowrap">
                     {formatCurrency(averageExpense)}
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">Highest: {formatCurrency(highestExpense)}</p>

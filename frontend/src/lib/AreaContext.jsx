@@ -6,6 +6,32 @@ import { useAuth } from "./AuthProvider";
 
 const AreaContext = createContext(undefined);
 
+function normalizeSelectionForAreas(ids, areas, isSuperAdmin) {
+  const uniqueIds = [
+    ...new Set(
+      (ids || [])
+        .map(String)
+        .map((s) => s.trim())
+        .filter((s) => s && s !== "all")
+    ),
+  ];
+
+  if (isSuperAdmin && Array.isArray(areas) && areas.length > 0 && uniqueIds.length > 0) {
+    const allAreaIds = [
+      ...new Set(areas.map((a) => String(a._id)).filter(Boolean)),
+    ];
+    const selectedSet = new Set(uniqueIds);
+    const allSelected =
+      allAreaIds.length > 0 && allAreaIds.every((id) => selectedSet.has(id));
+
+    if (allSelected) {
+      return [];
+    }
+  }
+
+  return uniqueIds;
+}
+
 export function AreaProvider({ children }) {
   const { user, isSuperAdmin } = useAuth();
   const queryClient = useQueryClient();
@@ -36,7 +62,27 @@ export function AreaProvider({ children }) {
     const fetchAreas = async () => {
       try {
         const { data } = await axios.get(`${API_BASE_URL}/areas`);
-        setAreas(Array.isArray(data) ? data : []);
+        const nextAreas = Array.isArray(data) ? data : [];
+        setAreas(nextAreas);
+
+        // Auto-heal stale localStorage full-hub array to Global [] for Super Admin
+        if (isSuperAdmin && nextAreas.length > 0) {
+          let healed = false;
+          setSelectedAreaIdsState((prev) => {
+            const normalized = normalizeSelectionForAreas(prev, nextAreas, true);
+            if (prev.length > 0 && normalized.length === 0) {
+              healed = true;
+              localStorage.setItem("pipip_selected_areas", JSON.stringify([]));
+              localStorage.setItem("pipip_selected_area", "all");
+              return [];
+            }
+            return prev;
+          });
+          if (healed) {
+            delete axios.defaults.headers.common["x-area-id"];
+            queryClient.invalidateQueries();
+          }
+        }
       } catch (err) {
         console.error("Failed to fetch areas for selector:", err);
       }
@@ -44,7 +90,7 @@ export function AreaProvider({ children }) {
     if (user) {
       fetchAreas();
     }
-  }, [user]);
+  }, [user, isSuperAdmin, queryClient]);
 
   // Compute assigned area IDs for non-superadmin (Manager / Staff)
   const userAssignedAreaIds = useMemo(() => {
@@ -96,31 +142,33 @@ export function AreaProvider({ children }) {
     }
   }, [user, isSuperAdmin, userAssignedAreaIds]);
 
-  // Sync axios header whenever selectedAreaIds changes
+  // Always expose normalized IDs so all-hubs-checked immediately reflects Global [] for Super Admin
+  const normalizedSelectedAreaIds = useMemo(
+    () => normalizeSelectionForAreas(selectedAreaIds, areas, isSuperAdmin),
+    [selectedAreaIds, areas, isSuperAdmin]
+  );
+
+  // Sync axios header whenever normalizedSelectedAreaIds changes
   useEffect(() => {
-    if (selectedAreaIds && selectedAreaIds.length > 0) {
-      axios.defaults.headers.common["x-area-id"] = selectedAreaIds.join(",");
+    if (normalizedSelectedAreaIds && normalizedSelectedAreaIds.length > 0) {
+      axios.defaults.headers.common["x-area-id"] = normalizedSelectedAreaIds.join(",");
     } else {
       delete axios.defaults.headers.common["x-area-id"];
     }
-  }, [selectedAreaIds]);
+  }, [normalizedSelectedAreaIds]);
 
   // Master setter for multi-area selection
   const setSelectedAreaIds = (ids) => {
-    let cleanIds = [];
+    let rawIds = [];
     if (Array.isArray(ids)) {
-      cleanIds = ids
-        .map(String)
-        .map((s) => s.trim())
-        .filter((s) => s && s !== "all");
+      rawIds = ids;
     } else if (typeof ids === "string") {
       if (ids !== "all" && ids.trim() !== "") {
-        cleanIds = ids
-          .split(",")
-          .map((s) => s.trim())
-          .filter((s) => s && s !== "all");
+        rawIds = ids.split(",");
       }
     }
+
+    const cleanIds = normalizeSelectionForAreas(rawIds, areas, isSuperAdmin);
 
     setSelectedAreaIdsState(cleanIds);
     localStorage.setItem("pipip_selected_areas", JSON.stringify(cleanIds));
@@ -149,14 +197,14 @@ export function AreaProvider({ children }) {
     }
 
     let next;
-    if (selectedAreaIds.includes(strId)) {
-      next = selectedAreaIds.filter((id) => id !== strId);
+    if (normalizedSelectedAreaIds.includes(strId)) {
+      next = normalizedSelectedAreaIds.filter((id) => id !== strId);
       // For staff/manager, keep at least 1 hub selected (or reset to all assigned hubs)
       if (!isSuperAdmin && next.length === 0) {
         next = userAssignedAreaIds;
       }
     } else {
-      next = [...selectedAreaIds, strId];
+      next = [...normalizedSelectedAreaIds, strId];
     }
     setSelectedAreaIds(next);
   };
@@ -173,38 +221,38 @@ export function AreaProvider({ children }) {
 
   // Backward compatibility: selectedAreaId string
   const selectedAreaId = useMemo(() => {
-    if (selectedAreaIds.length === 0) return "all";
-    if (selectedAreaIds.length === 1) return selectedAreaIds[0];
-    return selectedAreaIds.join(",");
-  }, [selectedAreaIds]);
+    if (normalizedSelectedAreaIds.length === 0) return "all";
+    if (normalizedSelectedAreaIds.length === 1) return normalizedSelectedAreaIds[0];
+    return normalizedSelectedAreaIds.join(",");
+  }, [normalizedSelectedAreaIds]);
 
   const setSelectedAreaId = (val) => {
     setSelectedAreaIds(val);
   };
 
   const isAreaSelected = (areaId) => {
-    if (areaId === "all") return selectedAreaIds.length === 0;
-    return selectedAreaIds.includes(String(areaId));
+    if (areaId === "all") return normalizedSelectedAreaIds.length === 0;
+    return normalizedSelectedAreaIds.includes(String(areaId));
   };
 
   const selectedAreaObj = useMemo(() => {
-    if (selectedAreaIds.length === 1) {
-      return areas.find((a) => a._id?.toString() === selectedAreaIds[0]) || null;
+    if (normalizedSelectedAreaIds.length === 1) {
+      return areas.find((a) => a._id?.toString() === normalizedSelectedAreaIds[0]) || null;
     }
     return null;
-  }, [areas, selectedAreaIds]);
+  }, [areas, normalizedSelectedAreaIds]);
 
   const selectedAreaObjects = useMemo(() => {
-    if (selectedAreaIds.length === 0) return areas;
-    return areas.filter((a) => selectedAreaIds.includes(a._id?.toString()));
-  }, [areas, selectedAreaIds]);
+    if (normalizedSelectedAreaIds.length === 0) return areas;
+    return areas.filter((a) => normalizedSelectedAreaIds.includes(a._id?.toString()));
+  }, [areas, normalizedSelectedAreaIds]);
 
   return (
     <AreaContext.Provider
       value={{
         areas,
         accessibleAreas,
-        selectedAreaIds,
+        selectedAreaIds: normalizedSelectedAreaIds,
         selectedAreaId,
         setSelectedAreaIds,
         setSelectedAreaId,
