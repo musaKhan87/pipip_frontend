@@ -382,11 +382,19 @@ async function confirmBookingPayment(orderId, paidAmountFromGateway, io) {
   return booking;
 }
 
-// 1. Logs to verify environment
+// 1. Logs to verify environment (never use PRODUCTION with TEST/sandbox credentials)
+const hasSandboxKeys =
+  String(process.env.CASHFREE_APP_ID || "").startsWith("TEST") ||
+  String(process.env.CASHFREE_SECRET_KEY || "").startsWith("cfsk_ma_test_");
+
 const cashfreeEnv =
+  !hasSandboxKeys &&
   (process.env.CASHFREE_ENV || "").trim().toLowerCase() === "production"
     ? CFEnvironment.PRODUCTION
     : CFEnvironment.SANDBOX;
+
+const cashfreeModeName =
+  cashfreeEnv === CFEnvironment.PRODUCTION ? "production" : "sandbox";
 
 console.log("--- CASHFREE CONFIG CHECK ---");
 console.log("App ID exists:", !!process.env.CASHFREE_APP_ID);
@@ -584,23 +592,29 @@ exports.createOrder = async (req, res) => {
     }
 
     const { amount, customerName, customerEmail, customerPhone } = req.body;
+    const cleanPhone = String(customerPhone || "").replace(/\D/g, "").slice(-10);
+    const originUrl =
+      (req.headers?.origin && String(req.headers.origin).startsWith("http")
+        ? req.headers.origin
+        : process.env.BASE_URL || "http://localhost:5173"
+      ).replace(/\/+$/, "");
 
     // Create a unique order ID
     const orderId = `pipip_${Date.now()}`;
 
     const request = {
-      order_amount: amount,
+      order_amount: Number(amount),
       order_currency: "INR",
       order_id: orderId,
       customer_details: {
-        customer_id: customerPhone.toString(), // Use phone as a temp ID since bookingId doesn't exist
-        customer_name: customerName,
-        customer_email: customerEmail,
-        customer_phone: customerPhone,
+        customer_id: cleanPhone || String(customerPhone || "guest"), // Use phone as temp ID
+        customer_name: customerName || "Customer",
+        customer_email: customerEmail || "customer@pipip.com",
+        customer_phone: cleanPhone || String(customerPhone || ""),
       },
       order_meta: {
         // This is a fallback if the modal fails
-        return_url: `${process.env.BASE_URL || "http://localhost:5173"}/payment-status?order_id={order_id}`,
+        return_url: `${originUrl}/payment-status?order_id={order_id}`,
       },
     };
 
@@ -610,6 +624,7 @@ exports.createOrder = async (req, res) => {
       success: true,
       paymentSessionId: response.data.payment_session_id,
       orderId,
+      cashfreeMode: cashfreeModeName,
     });
 
   } catch (error) {

@@ -369,7 +369,11 @@ exports.createBooking = async (req, res) => {
         if (!Cashfree.XClientId && process.env.CASHFREE_APP_ID) {
           Cashfree.XClientId = process.env.CASHFREE_APP_ID;
           Cashfree.XClientSecret = process.env.CASHFREE_SECRET_KEY;
+          const hasSandboxKeys =
+            String(process.env.CASHFREE_APP_ID || "").startsWith("TEST") ||
+            String(process.env.CASHFREE_SECRET_KEY || "").startsWith("cfsk_ma_test_");
           Cashfree.XEnvironment =
+            !hasSandboxKeys &&
             (process.env.CASHFREE_ENV || "").trim().toLowerCase() === "production"
               ? CFEnvironment.PRODUCTION
               : CFEnvironment.SANDBOX;
