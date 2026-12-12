@@ -40,6 +40,46 @@ export async function checkAadhaarByRequestId(requestId, refresh = false) {
   return data;
 }
 
+export async function initiatePublicAadhaarKyc({
+  usingAadhaar = true,
+  mobileNumber = "",
+  returnUrl = null,
+  docs = ["ADHAR"],
+} = {}) {
+  const { data } = await axios.post(`${API_BASE_URL}/kyc/aadhaar/public/initiate`, {
+    usingAadhaar,
+    mobileNumber,
+    returnUrl,
+    docs,
+  });
+  return data;
+}
+
+export async function checkPublicAadhaarSession(
+  transactionId,
+  requestId,
+  refresh = false
+) {
+  const { data } = await axios.get(
+    `${API_BASE_URL}/kyc/aadhaar/public/session/${encodeURIComponent(transactionId)}`,
+    {
+      params: {
+        request_id: requestId,
+        ...(refresh ? { refresh: "true" } : {}),
+      },
+    }
+  );
+  return data;
+}
+
+export async function checkPublicAadhaarByRequestId(requestId, refresh = false) {
+  const { data } = await axios.get(
+    `${API_BASE_URL}/kyc/aadhaar/public/request/${encodeURIComponent(requestId)}`,
+    { params: refresh ? { refresh: "true" } : {} }
+  );
+  return data;
+}
+
 export async function getCustomerAadhaarStatus(customerId, refresh = false) {
   const { data } = await axios.get(
     `${API_BASE_URL}/kyc/aadhaar/customer/${encodeURIComponent(customerId)}`,

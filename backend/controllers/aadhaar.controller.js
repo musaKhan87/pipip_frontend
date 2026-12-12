@@ -724,3 +724,214 @@ exports.streamAadhaarPdfByCustomer = async (req, res) => {
     });
   }
 };
+
+function isAllowedPublicReturnUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== "string") return false;
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol === "https:") {
+      const configuredBase = process.env.BASE_URL ? new URL(process.env.BASE_URL).hostname : null;
+      const allowedHosts = new Set([
+        "pipip.in",
+        "www.pipip.in",
+        "pipip-frontend.onrender.com",
+        ...(configuredBase ? [configuredBase] : []),
+      ]);
+      return allowedHosts.has(u.hostname);
+    }
+    if (
+      u.protocol === "http:" &&
+      (u.hostname === "localhost" || u.hostname === "127.0.0.1")
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * POST /api/kyc/aadhaar/public/initiate
+ * Public DigiLocker Aadhaar KYC initiation for online checkout (rate-limited).
+ */
+exports.initiatePublicAadhaarKyc = async (req, res) => {
+  try {
+    const {
+      usingAadhaar = true,
+      mobileNumber = null,
+      returnUrl = null,
+      docs = ["ADHAR"],
+    } = req.body || {};
+
+    const allowedDocCodes = new Set(["ADHAR", "PANCR", "DRVLC"]);
+    const requestedDocs = Array.isArray(docs)
+      ? [...new Set(docs.map((d) => String(d || "").trim().toUpperCase()).filter((d) => allowedDocCodes.has(d)))]
+      : ["ADHAR"];
+    if (requestedDocs.length === 0) requestedDocs.push("ADHAR");
+    if (!requestedDocs.includes("ADHAR")) requestedDocs.unshift("ADHAR");
+
+    const requestId = `PIPIP_OKYC_${crypto.randomUUID().replace(/-/g, "").slice(0, 19)}`;
+    const cfg = signcareService.getSignCareConfig();
+
+    const safeReturnBase = isAllowedPublicReturnUrl(returnUrl)
+      ? returnUrl
+      : process.env.BASE_URL
+        ? `${process.env.BASE_URL.replace(/\/+$/, "")}/catalog`
+        : null;
+
+    const dynamicRedirectUrl = buildDynamicReturnUrl(safeReturnBase, {
+      kyc_return: "1",
+      request_id: requestId,
+    });
+
+    const resolvedWebhookUrl = resolveHttpsWebhookUrl(
+      req,
+      cfg.aadhaarWebhookUrl,
+      "/api/kyc/aadhaar/webhook",
+      cfg.webhookSecret
+    );
+
+    const initResult = await signcareService.initDigilocker({
+      requestId,
+      usingAadhaar: Boolean(usingAadhaar),
+      mobileNumber: usingAadhaar ? null : mobileNumber,
+      redirectUrl: dynamicRedirectUrl,
+      webhookUrl: resolvedWebhookUrl,
+      docs: requestedDocs,
+    });
+
+    const kycDoc = await KycVerification.create({
+      customer_id: null,
+      booking_id: null,
+      request_id: initResult.requestId,
+      transaction_id: initResult.transactionId,
+      flow_type: usingAadhaar ? "aadhaar" : "mobile",
+      requested_docs: requestedDocs,
+      status: "pending",
+      request_url: initResult.requestUrl,
+      is_billable: initResult.isBillable,
+      pan_details: { status: requestedDocs.includes("PANCR") ? "pending" : "not_requested" },
+      dl_details: { status: requestedDocs.includes("DRVLC") ? "pending" : "not_requested" },
+      provider_metadata: {
+        channel: "online_checkout",
+        raw_status: initResult.rawStatus,
+      },
+    });
+
+    await logAudit({
+      action: "AADHAAR_KYC_INITIATED",
+      severity: "info",
+      performed_by: null,
+      ip_address: getClientIp(req),
+      target_id: String(kycDoc._id),
+      details: {
+        channel: "online_checkout",
+        request_id: initResult.requestId,
+        transaction_id: initResult.transactionId,
+        flow_type: kycDoc.flow_type,
+      },
+    });
+
+    res.status(200).json({
+      success: true,
+      ...sanitizeVerificationResponse(kycDoc),
+    });
+  } catch (error) {
+    console.error("[SignCare Public Aadhaar Initiate Error]:", error.message);
+    res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Failed to initiate DigiLocker Aadhaar verification",
+      code: error.code || "AADHAAR_INIT_FAILED",
+    });
+  }
+};
+
+/**
+ * GET /api/kyc/aadhaar/public/session/:transactionId?request_id=...
+ * Requires matching request_id proof token to check/sync online checkout KYC status.
+ */
+exports.checkPublicAadhaarSession = async (req, res) => {
+  try {
+    const { transactionId } = req.params;
+    const requestId = req.query.request_id || req.query.requestId || "";
+    if (!transactionId || !requestId) {
+      return res.status(400).json({ message: "transactionId and request_id are required" });
+    }
+
+    const kycDoc = await KycVerification.findOne({
+      transaction_id: transactionId,
+      request_id: requestId,
+    });
+    if (!kycDoc) {
+      return res.status(404).json({ message: "KYC verification session not found" });
+    }
+
+    if (kycDoc.status === "verified" && req.query.refresh !== "true") {
+      return res.status(200).json({
+        success: true,
+        ...sanitizeVerificationResponse(kycDoc),
+      });
+    }
+
+    const parsed = await signcareService.getDigilockerDetails(transactionId);
+    const updated = await syncKycRecordFromSignCare(kycDoc, parsed, req);
+
+    res.status(200).json({
+      success: true,
+      ...sanitizeVerificationResponse(updated),
+    });
+  } catch (error) {
+    console.error("[SignCare Public Aadhaar Session Error]:", error.message);
+    res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Failed to check DigiLocker verification status",
+    });
+  }
+};
+
+/**
+ * GET /api/kyc/aadhaar/public/request/:requestId
+ * Resolves an online checkout DigiLocker session after redirect returnUrl.
+ */
+exports.checkPublicAadhaarByRequestId = async (req, res) => {
+  try {
+    const { requestId } = req.params;
+    if (!requestId) {
+      return res.status(400).json({ message: "requestId is required" });
+    }
+
+    const kycDoc = await KycVerification.findOne({ request_id: requestId });
+    if (!kycDoc) {
+      return res.status(404).json({ message: "KYC verification session not found" });
+    }
+
+    if (kycDoc.status === "verified" && req.query.refresh !== "true") {
+      return res.status(200).json({
+        success: true,
+        ...sanitizeVerificationResponse(kycDoc),
+      });
+    }
+
+    if (!kycDoc.transaction_id) {
+      return res.status(200).json({
+        success: true,
+        ...sanitizeVerificationResponse(kycDoc),
+      });
+    }
+
+    const parsed = await signcareService.getDigilockerDetails(kycDoc.transaction_id);
+    const updated = await syncKycRecordFromSignCare(kycDoc, parsed, req);
+
+    res.status(200).json({
+      success: true,
+      ...sanitizeVerificationResponse(updated),
+    });
+  } catch (error) {
+    console.error("[SignCare Public Aadhaar Request Error]:", error.message);
+    res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Failed to check DigiLocker verification status",
+    });
+  }
+};

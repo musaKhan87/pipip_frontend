@@ -392,19 +392,28 @@ exports.createBooking = async (req, res) => {
       finalPaymentStatus = "paid";
     }
 
-    // 6. Resolve Customer Information for Admin Display
+    // 6. Resolve Customer Information & Verify Aadhaar KYC for Online Checkout
     let customerName = req.body.customer_name || "Online Customer";
     let customerEmail = req.body.customer_email || "";
     let customerPhone = req.body.customer_phone || "";
+    let customerLocation = req.body.customer_location || "";
+    let resolvedKycRef = req.body.aadhaar_kyc_ref || null;
 
-    try {
-      const customerDoc = await Customer.findById(customer_id).lean();
-      if (customerDoc) {
-        customerName = customerDoc.name || customerName;
-        customerEmail = customerDoc.email || customerEmail;
-        customerPhone = customerDoc.phone || customerPhone;
-      }
-    } catch (e) {}
+    const customerDoc = await Customer.findById(customer_id).lean();
+    if (!customerDoc) {
+      return res.status(404).json({ message: "Customer not found" });
+    }
+    if (customerDoc.aadhaar_kyc?.status !== "verified") {
+      return res.status(400).json({
+        message: "Aadhaar verification via DigiLocker must be completed before creating an online booking.",
+        code: "AADHAAR_KYC_REQUIRED",
+      });
+    }
+    customerName = customerDoc.name || customerName;
+    customerEmail = customerDoc.email || customerEmail;
+    customerPhone = customerDoc.phone || customerPhone;
+    customerLocation = customerLocation || customerDoc.aadhaar_kyc?.verified_address || customerDoc.address || "";
+    resolvedKycRef = resolvedKycRef || customerDoc.aadhaar_kyc?.transaction_id || null;
 
     const tokenPaid = Number(req.body.paid_amount) || (finalPaymentStatus === "paid" ? serverCalculatedAmount : 0);
     const isFullPaid = tokenPaid >= serverCalculatedAmount;
@@ -415,6 +424,8 @@ exports.createBooking = async (req, res) => {
       customer_name: customerName,
       contact_number: customerPhone,
       customer_email: customerEmail,
+      customer_location: customerLocation,
+      aadhaar_kyc_ref: resolvedKycRef,
       bike_id: bike_id || null,
       cluster_id: cluster_id || null,
       vehicle_make_model: vehicleName,
@@ -450,6 +461,17 @@ exports.createBooking = async (req, res) => {
     }
 
     const booking = await Booking.create(bookingData);
+
+    if (resolvedKycRef) {
+      try {
+        await KycVerification.updateOne(
+          { $or: [{ transaction_id: resolvedKycRef }, { request_id: resolvedKycRef }] },
+          { $set: { booking_id: booking._id, customer_id: customer_id } }
+        );
+      } catch (kycLinkErr) {
+        console.warn("Failed to link KYC verification to online booking:", kycLinkErr.message);
+      }
+    }
 
     // 🔒 AUTO-SYNC: If online booking is confirmed or active, mark bike as booked immediately
     if (booking.bike_id && (finalStatus === "confirmed" || finalStatus === "active")) {

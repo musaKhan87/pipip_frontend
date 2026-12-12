@@ -8,8 +8,12 @@ const {
   handleAadhaarWebhook,
   streamAadhaarPdfByTransaction,
   streamAadhaarPdfByCustomer,
+  initiatePublicAadhaarKyc,
+  checkPublicAadhaarSession,
+  checkPublicAadhaarByRequestId,
 } = require("../controllers/aadhaar.controller");
 const { protect, authorizeRoles } = require("../middleware/auth");
+const { customerCreationLimiter } = require("../middleware/rateLimiter");
 
 const router = express.Router();
 
@@ -18,6 +22,11 @@ router.get("/webhook", (req, res) => {
   res.status(200).json({ status: "active", service: "signcare-digilocker-webhook" });
 });
 router.post("/webhook", handleAadhaarWebhook);
+
+// Public Online Checkout DigiLocker Aadhaar KYC Routes (Rate-limited & token-scoped by request_id)
+router.post("/public/initiate", customerCreationLimiter, initiatePublicAadhaarKyc);
+router.get("/public/session/:transactionId", checkPublicAadhaarSession);
+router.get("/public/request/:requestId", checkPublicAadhaarByRequestId);
 
 // Admin / Manager / Staff Protected Routes
 router.post(
