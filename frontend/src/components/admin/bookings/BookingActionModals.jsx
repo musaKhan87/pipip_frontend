@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import {
@@ -87,9 +87,17 @@ export function StartRideDialog({
   const isExtensionBooking = Boolean(booking?.is_extension);
   const canStartRental =
     isExtensionBooking || esignState.status === "completed";
+  const lastInitBookingIdRef = useRef(null);
 
   useEffect(() => {
-    if (bookingId) {
+    if (!bookingId) {
+      lastInitBookingIdRef.current = null;
+      return;
+    }
+
+    const isNewDialogOpen = lastInitBookingIdRef.current !== bookingId;
+    if (isNewDialogOpen) {
+      lastInitBookingIdRef.current = bookingId;
       setStartRideData({
         fuel_out_liters:
           booking?.fuel_out_liters !== undefined &&
@@ -110,20 +118,32 @@ export function StartRideDialog({
         failureReason: booking?.esign?.failure_reason || null,
         signedAt: booking?.esign?.signed_at || null,
       });
+    } else if (booking?.esign?.status === "completed") {
+      setEsignState((prev) => ({
+        ...prev,
+        status: "completed",
+        documentId: booking.esign.document_id || prev.documentId,
+        referenceId: booking.esign.reference_id || prev.referenceId,
+        esignLink: booking.esign.esign_link || prev.esignLink,
+        signedDocumentUrl:
+          booking.esign.signed_document_url || prev.signedDocumentUrl,
+        failureReason: null,
+        signedAt: booking.esign.signed_at || prev.signedAt,
+      }));
     }
   }, [bookingId, booking]);
 
-  // Auto-poll SignCare eSign status while signature is pending
+  // Auto-poll SignCare eSign status & refresh on window focus while signature is pending
   useEffect(() => {
     if (!bookingId || isExtensionBooking || esignState.status !== "pending") {
       return;
     }
 
     let cancelled = false;
-    const intervalId = setInterval(async () => {
+    const pollOnce = async () => {
       if (cancelled) return;
       try {
-        const res = await checkEsignStatus(bookingId);
+        const res = await checkEsignStatus(bookingId, true);
         if (cancelled || !res?.esign) return;
         setEsignState(res.esign);
         if (res.esign.status === "completed") {
@@ -143,11 +163,15 @@ export function StartRideDialog({
       } catch {
         // Silent poll retry
       }
-    }, 4000);
+    };
+
+    const intervalId = setInterval(pollOnce, 2500);
+    window.addEventListener("focus", pollOnce);
 
     return () => {
       cancelled = true;
       clearInterval(intervalId);
+      window.removeEventListener("focus", pollOnce);
     };
   }, [bookingId, isExtensionBooking, esignState.status, queryClient]);
 
@@ -173,7 +197,7 @@ export function StartRideDialog({
         bookingId,
         fuel_out_liters: fuelValue,
         km_in: kmInValue,
-        returnUrl: `${window.location.origin}/admin/panel/bookings`,
+        returnUrl: `${window.location.origin}/`,
         forceReinitiate,
       });
       if (res?.esign) {

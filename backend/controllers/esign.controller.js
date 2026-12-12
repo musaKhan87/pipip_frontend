@@ -294,16 +294,11 @@ exports.initiateEsign = async (req, res) => {
     const docName = `Pipip_Agreement_${String(booking._id).slice(-8)}.pdf`;
 
     const cfg = signcareService.getSignCareConfig();
-    const baseReturn =
+    const defaultReturnUrl =
       returnUrl ||
+      (process.env.BASE_URL ? `${process.env.BASE_URL.replace(/\/+$/, "")}/` : null) ||
       cfg.returnUrl ||
-      (process.env.BASE_URL
-        ? `${process.env.BASE_URL.replace(/\/+$/, "")}/admin/panel/bookings`
-        : null);
-    const defaultReturnUrl = buildDynamicReturnUrl(baseReturn, {
-      esign_return: "1",
-      booking_id: String(booking._id),
-    });
+      null;
     const resolvedWebhookUrl = resolveHttpsWebhookUrl(
       req,
       cfg.esignWebhookUrl,

@@ -918,13 +918,20 @@ async function createEsignRequest({
 }
 
 function normalizeEsignStatus(documentStatus, signerStatus) {
-  const docSt = String(documentStatus || "").toLowerCase();
-  const sigSt = String(signerStatus || "").toLowerCase();
+  const docSt = String(documentStatus || "").trim().toLowerCase();
+  const sigSt = String(signerStatus || "").trim().toLowerCase();
 
-  if (docSt === "completed" || (sigSt === "signed" && !docSt)) {
+  if (
+    docSt === "completed" ||
+    docSt === "signed" ||
+    docSt === "complete" ||
+    docSt === "success" ||
+    (sigSt === "signed" && (!docSt || docSt === "inprogress" || docSt === "in_progress")) ||
+    (sigSt === "completed" && (!docSt || docSt === "inprogress" || docSt === "in_progress"))
+  ) {
     return "completed";
   }
-  if (docSt === "rejected" || sigSt === "rejected") {
+  if (docSt === "rejected" || docSt === "declined" || sigSt === "rejected" || sigSt === "declined") {
     return "rejected";
   }
   if (docSt === "expired" || sigSt === "expired") {
