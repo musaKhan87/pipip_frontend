@@ -4,6 +4,7 @@ const {
   getEsignStatus,
   resendEsignInvitation,
   handleEsignWebhook,
+  streamSignedAgreementPdf,
 } = require("../controllers/esign.controller");
 const { protect, authorizeRoles } = require("../middleware/auth");
 
@@ -35,6 +36,13 @@ router.post(
   protect,
   authorizeRoles("super_admin", "admin", "manager", "staff"),
   resendEsignInvitation
+);
+
+router.get(
+  "/document/:bookingId",
+  protect,
+  authorizeRoles("super_admin", "admin", "manager", "staff"),
+  streamSignedAgreementPdf
 );
 
 module.exports = router;

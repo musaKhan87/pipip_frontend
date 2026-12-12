@@ -41,6 +41,7 @@ import {
   checkAadhaarByRequestId,
   checkAadhaarSession,
   initiateAadhaarKyc,
+  openAuthenticatedPdf,
 } from "../../../hooks/useSignCare";
 
 const OFFLINE_DRAFT_KEY = "pipip_offline_booking_draft";
@@ -2275,15 +2276,23 @@ export default function BookingFormModal({
                     )}
                     {kycSession.verifiedDetails.aadhaar_pdf_url && (
                       <div className="sm:col-span-2 pt-0.5">
-                        <a
-                          href={kycSession.verifiedDetails.aadhaar_pdf_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await openAuthenticatedPdf(
+                                `/kyc/aadhaar/pdf/transaction/${encodeURIComponent(kycSession.transactionId)}`,
+                                `aadhaar_${kycSession.transactionId || "kyc"}.pdf`
+                              );
+                            } catch (e) {
+                              toast.error(e.message || "Could not open Aadhaar PDF");
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
                         >
                           <ExternalLink className="w-3 h-3" />
                           View Official DigiLocker Aadhaar PDF
-                        </a>
+                        </button>
                       </div>
                     )}
                   </div>

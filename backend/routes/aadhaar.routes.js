@@ -6,6 +6,8 @@ const {
   getAadhaarStatusByBooking,
   getAadhaarStatusByCustomer,
   handleAadhaarWebhook,
+  streamAadhaarPdfByTransaction,
+  streamAadhaarPdfByCustomer,
 } = require("../controllers/aadhaar.controller");
 const { protect, authorizeRoles } = require("../middleware/auth");
 
@@ -51,6 +53,20 @@ router.get(
   protect,
   authorizeRoles("super_admin", "admin", "manager", "staff"),
   getAadhaarStatusByBooking
+);
+
+router.get(
+  "/pdf/transaction/:transactionId",
+  protect,
+  authorizeRoles("super_admin", "admin", "manager", "staff"),
+  streamAadhaarPdfByTransaction
+);
+
+router.get(
+  "/pdf/customer/:customerId",
+  protect,
+  authorizeRoles("super_admin", "admin", "manager", "staff"),
+  streamAadhaarPdfByCustomer
 );
 
 module.exports = router;

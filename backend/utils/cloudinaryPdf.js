@@ -1,3 +1,4 @@
+const axios = require("axios");
 const cloudinary = require("../config/cloudinary");
 
 /**
@@ -83,8 +84,49 @@ function uploadBase64ImageToCloudinary(imageBase64, { folder = "pipip/aadhaar-ky
   });
 }
 
+/**
+ * Extracts Cloudinary resource_type, cloud_name, and public_id from a delivery URL
+ * and downloads the raw PDF bytes via Cloudinary's signed private_download_url
+ * (works even when unauthenticated CDN PDF delivery is disabled in Cloudinary security settings).
+ */
+async function fetchPdfBufferFromCloudinaryUrl(url) {
+  if (!url || typeof url !== "string") {
+    throw new Error("PDF URL is missing");
+  }
+
+  const parsedMatch = url.match(
+    /https?:\/\/res\.cloudinary\.com\/([^/]+)\/(raw|image)\/upload\/(?:v\d+\/)?(.+)$/i
+  );
+
+  if (parsedMatch) {
+    const [, urlCloudName, resourceType, rawPublicId] = parsedMatch;
+    const configuredCloudName = process.env.CLOUDINARY_CLOUD_NAME;
+    const cleanPublicId = decodeURIComponent(rawPublicId.split("?")[0]);
+
+    if (urlCloudName && configuredCloudName && urlCloudName === configuredCloudName) {
+      const signedDownloadUrl = cloudinary.utils.private_download_url(
+        cleanPublicId,
+        resourceType === "raw" ? undefined : "pdf",
+        { resource_type: resourceType, type: "upload" }
+      );
+      const response = await axios.get(signedDownloadUrl, {
+        responseType: "arraybuffer",
+        timeout: 15000,
+      });
+      return Buffer.from(response.data);
+    }
+  }
+
+  const fallbackResponse = await axios.get(url, {
+    responseType: "arraybuffer",
+    timeout: 15000,
+  });
+  return Buffer.from(fallbackResponse.data);
+}
+
 module.exports = {
   uploadSignedPdfToCloudinary,
   uploadAadhaarPdfToCloudinary,
   uploadBase64ImageToCloudinary,
+  fetchPdfBufferFromCloudinaryUrl,
 };

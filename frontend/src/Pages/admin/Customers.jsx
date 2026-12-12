@@ -42,6 +42,7 @@ import {
 import {
   getCustomerAadhaarStatus,
   initiateAadhaarKyc,
+  openAuthenticatedPdf,
 } from "../../hooks/useSignCare";
 import { Badge } from "../../components/ui/badge";
 import { format } from "date-fns";
@@ -875,15 +876,23 @@ export default function Customers() {
                             )}
                             {viewingCustomer.aadhaar_kyc.aadhaar_pdf_url && (
                               <div className="col-span-2 pt-0.5">
-                                <a
-                                  href={viewingCustomer.aadhaar_kyc.aadhaar_pdf_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    try {
+                                      await openAuthenticatedPdf(
+                                        `/kyc/aadhaar/pdf/customer/${encodeURIComponent(viewingCustomer._id)}`,
+                                        `aadhaar_${viewingCustomer._id.slice(-8)}.pdf`
+                                      );
+                                    } catch (e) {
+                                      toast.error(e.message || "Could not open Aadhaar PDF");
+                                    }
+                                  }}
+                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
                                 >
                                   <Download className="w-3 h-3" />
                                   Open Official DigiLocker Aadhaar PDF
-                                </a>
+                                </button>
                               </div>
                             )}
                           </div>
@@ -1185,14 +1194,26 @@ export default function Customers() {
                                 </p>
                               </div>
                               {ag.signed_document_url && (
-                                <a
-                                  href={ag.signed_document_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold hover:bg-emerald-500/25 shrink-0"
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    try {
+                                      if (ag.booking_id) {
+                                        await openAuthenticatedPdf(
+                                          `/esign/document/${encodeURIComponent(ag.booking_id)}`,
+                                          ag.document_name || "Rental_Agreement.pdf"
+                                        );
+                                      } else {
+                                        window.open(ag.signed_document_url, "_blank", "noopener,noreferrer");
+                                      }
+                                    } catch (e) {
+                                      toast.error(e.message || "Could not open Signed Agreement PDF");
+                                    }
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold hover:bg-emerald-500/25 shrink-0 cursor-pointer"
                                 >
                                   <Download className="w-3 h-3" /> PDF
-                                </a>
+                                </button>
                               )}
                             </div>
                           ))}

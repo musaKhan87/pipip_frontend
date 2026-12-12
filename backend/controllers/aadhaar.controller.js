@@ -7,6 +7,7 @@ const { logAudit, getClientIp } = require("../utils/auditLogger");
 const {
   uploadBase64ImageToCloudinary,
   uploadAadhaarPdfToCloudinary,
+  fetchPdfBufferFromCloudinaryUrl,
 } = require("../utils/cloudinaryPdf");
 
 function sanitizeVerificationResponse(doc) {
@@ -637,5 +638,89 @@ exports.handleAadhaarWebhook = async (req, res) => {
   } catch (error) {
     console.error("[SignCare Aadhaar Webhook Error]:", error.message);
     res.status(200).json({ status: 200, message: "Webhook received" });
+  }
+};
+
+async function resolveAndSendAadhaarPdf({ pdfUrl, transactionId, res }) {
+  if (pdfUrl) {
+    try {
+      const buf = await fetchPdfBufferFromCloudinaryUrl(pdfUrl);
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader(
+        "Content-Disposition",
+        `inline; filename="aadhaar_${String(transactionId || "kyc").replace(/[^a-zA-Z0-9_-]/g, "")}.pdf"`
+      );
+      return res.send(buf);
+    } catch (cldErr) {
+      console.warn("[Aadhaar PDF Cloudinary Fetch Fallback]:", cldErr.message);
+    }
+  }
+
+  if (transactionId) {
+    const parsed = await signcareService.getDigilockerDetails(transactionId);
+    const pdfBase64 = parsed?.aadhaarAssets?.pdfBase64;
+    if (pdfBase64) {
+      const buf = Buffer.from(pdfBase64, "base64");
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader(
+        "Content-Disposition",
+        `inline; filename="aadhaar_${String(transactionId).replace(/[^a-zA-Z0-9_-]/g, "")}.pdf"`
+      );
+      return res.send(buf);
+    }
+  }
+
+  return res.status(404).json({ message: "Aadhaar PDF is not available for this record" });
+}
+
+/**
+ * GET /api/kyc/aadhaar/pdf/transaction/:transactionId
+ */
+exports.streamAadhaarPdfByTransaction = async (req, res) => {
+  try {
+    const { transactionId } = req.params;
+    if (!transactionId) {
+      return res.status(400).json({ message: "transactionId is required" });
+    }
+    const kycDoc = await KycVerification.findOne({ transaction_id: transactionId }).lean();
+    if (!kycDoc) {
+      return res.status(404).json({ message: "KYC verification session not found" });
+    }
+    return await resolveAndSendAadhaarPdf({
+      pdfUrl: kycDoc.verified_details?.aadhaar_pdf_url,
+      transactionId,
+      res,
+    });
+  } catch (error) {
+    console.error("[Stream Aadhaar PDF Error]:", error.message);
+    return res.status(error.statusCode || 500).json({
+      message: error.message || "Failed to load Aadhaar PDF",
+    });
+  }
+};
+
+/**
+ * GET /api/kyc/aadhaar/pdf/customer/:customerId
+ */
+exports.streamAadhaarPdfByCustomer = async (req, res) => {
+  try {
+    const customer = await Customer.findById(req.params.customerId)
+      .select("aadhaar_kyc")
+      .lean();
+    if (!customer) {
+      return res.status(404).json({ message: "Customer not found" });
+    }
+    const txnId = customer.aadhaar_kyc?.transaction_id || null;
+    let pdfUrl = customer.aadhaar_kyc?.aadhaar_pdf_url || null;
+    if (!pdfUrl && txnId) {
+      const kycDoc = await KycVerification.findOne({ transaction_id: txnId }).lean();
+      pdfUrl = kycDoc?.verified_details?.aadhaar_pdf_url || null;
+    }
+    return await resolveAndSendAadhaarPdf({ pdfUrl, transactionId: txnId, res });
+  } catch (error) {
+    console.error("[Stream Customer Aadhaar PDF Error]:", error.message);
+    return res.status(error.statusCode || 500).json({
+      message: error.message || "Failed to load Aadhaar PDF",
+    });
   }
 };

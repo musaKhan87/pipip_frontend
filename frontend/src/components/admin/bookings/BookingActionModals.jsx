@@ -49,6 +49,7 @@ import { useBikeAvailability } from "../../../hooks/useBikeAvailability";
 import {
   checkEsignStatus,
   initiateEsign,
+  openAuthenticatedPdf,
   resendEsignInvitation,
 } from "../../../hooks/useSignCare";
 import {
@@ -524,15 +525,23 @@ export function StartRideDialog({
                     Signed &amp; saved to customer profile
                   </span>
                   {esignState.signedDocumentUrl && (
-                    <a
-                      href={esignState.signedDocumentUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await openAuthenticatedPdf(
+                            `/esign/document/${encodeURIComponent(bookingId)}`,
+                            `Pipip_Agreement_${String(bookingId).slice(-8)}.pdf`
+                          );
+                        } catch (e) {
+                          toast.error(e.message || "Could not open Signed PDF");
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 font-semibold text-primary hover:underline cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" />
                       View Signed PDF
-                    </a>
+                    </button>
                   )}
                 </div>
               )}

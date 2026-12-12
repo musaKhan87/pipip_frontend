@@ -6,7 +6,10 @@ const EsignRecord = require("../models/EsignRecord");
 const { getUserAreaIds } = require("../middleware/auth");
 const signcareService = require("../services/signcare.service");
 const { generateRentalAgreementPdf } = require("../utils/agreementPdf");
-const { uploadSignedPdfToCloudinary } = require("../utils/cloudinaryPdf");
+const {
+  uploadSignedPdfToCloudinary,
+  fetchPdfBufferFromCloudinaryUrl,
+} = require("../utils/cloudinaryPdf");
 const { logAudit, getClientIp } = require("../utils/auditLogger");
 
 async function userCanAccessBooking(booking, user) {
@@ -587,5 +590,70 @@ exports.handleEsignWebhook = async (req, res) => {
   } catch (error) {
     console.error("[SignCare eSign Webhook Error]:", error.message);
     res.status(200).json({ status: 200, message: "Webhook received" });
+  }
+};
+
+/**
+ * GET /api/esign/document/:bookingId
+ * Streams the signed rental agreement PDF through the backend so browser PDF viewers
+ * never fail with Cloudinary raw-PDF ACL 401 errors.
+ */
+exports.streamSignedAgreementPdf = async (req, res) => {
+  try {
+    const { bookingId } = req.params;
+    const booking = await Booking.findById(bookingId);
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
+
+    const hasAccess = await userCanAccessBooking(booking, req.user);
+    if (!hasAccess) {
+      return res.status(403).json({ message: "Access denied for this booking" });
+    }
+
+    const esignDoc = await EsignRecord.findOne({ booking_id: booking._id })
+      .sort({ createdAt: -1 })
+      .lean();
+    const pdfUrl =
+      booking.esign?.signed_document_url || esignDoc?.signed_document_url || null;
+
+    if (pdfUrl) {
+      try {
+        const buf = await fetchPdfBufferFromCloudinaryUrl(pdfUrl);
+        res.setHeader("Content-Type", "application/pdf");
+        res.setHeader(
+          "Content-Disposition",
+          `inline; filename="Pipip_Agreement_${String(booking._id).slice(-8)}.pdf"`
+        );
+        return res.send(buf);
+      } catch (cldErr) {
+        console.warn("[eSign PDF Cloudinary Fetch Fallback]:", cldErr.message);
+      }
+    }
+
+    const docId = booking.esign?.document_id || esignDoc?.document_id;
+    const refId = booking.esign?.reference_id || esignDoc?.reference_id;
+    if (docId && refId) {
+      const statusResult = await signcareService.getEsignStatus({
+        documentId: docId,
+        documentReferenceId: refId,
+      });
+      if (statusResult?.signedPdfBase64) {
+        const buf = Buffer.from(statusResult.signedPdfBase64, "base64");
+        res.setHeader("Content-Type", "application/pdf");
+        res.setHeader(
+          "Content-Disposition",
+          `inline; filename="Pipip_Agreement_${String(booking._id).slice(-8)}.pdf"`
+        );
+        return res.send(buf);
+      }
+    }
+
+    return res.status(404).json({ message: "Signed rental agreement PDF is not available yet" });
+  } catch (error) {
+    console.error("[Stream Signed Agreement PDF Error]:", error.message);
+    return res.status(error.statusCode || 500).json({
+      message: error.message || "Failed to load signed agreement PDF",
+    });
   }
 };

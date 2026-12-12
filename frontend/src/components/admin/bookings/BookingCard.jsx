@@ -1,5 +1,7 @@
 import { memo } from "react";
 import { format } from "date-fns";
+import { toast } from "sonner";
+import { openAuthenticatedPdf } from "../../../hooks/useSignCare";
 import {
   Phone,
   Calendar,
@@ -330,16 +332,24 @@ const BookingCard = memo(function BookingCard({
 
           <div className="flex items-center gap-2">
             {booking.esign?.signed_document_url && (
-              <a
-                href={booking.esign.signed_document_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-medium border border-emerald-500/40 text-emerald-500 bg-emerald-500/5 hover:bg-emerald-500/15 transition-colors"
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await openAuthenticatedPdf(
+                      `/esign/document/${encodeURIComponent(booking._id)}`,
+                      `Pipip_Agreement_${String(booking._id).slice(-8)}.pdf`
+                    );
+                  } catch (e) {
+                    toast.error(e.message || "Could not open Agreement PDF");
+                  }
+                }}
+                className="inline-flex items-center gap-1 h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-medium border border-emerald-500/40 text-emerald-500 bg-emerald-500/5 hover:bg-emerald-500/15 transition-colors cursor-pointer"
                 title="View Signed Rental Agreement PDF"
               >
                 <FileCheck2 className="w-3.5 h-3.5" />
                 <span>Agreement</span>
-              </a>
+              </button>
             )}
 
             <Badge className={`${statusColors[booking.status]} border text-[11px]`}>
@@ -800,14 +810,22 @@ const BookingCard = memo(function BookingCard({
                           Aadhaar &amp; KYC Documents
                         </span>
                         {aadhaarKyc?.aadhaar_pdf_url && (
-                          <a
-                            href={aadhaarKyc.aadhaar_pdf_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                const path = cust._id
+                                  ? `/kyc/aadhaar/pdf/customer/${encodeURIComponent(cust._id)}`
+                                  : `/kyc/aadhaar/pdf/transaction/${encodeURIComponent(aadhaarKyc.transaction_id)}`;
+                                await openAuthenticatedPdf(path, "aadhaar_kyc.pdf");
+                              } catch (e) {
+                                toast.error(e.message || "Could not open Aadhaar PDF");
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
                           >
                             <ExternalLink className="w-3 h-3" /> Aadhaar PDF
-                          </a>
+                          </button>
                         )}
                       </div>
                       <div className="flex flex-col sm:flex-row gap-3 items-start text-xs">
@@ -925,14 +943,22 @@ const BookingCard = memo(function BookingCard({
                           {booking.esign.status}
                         </span>
                         {booking.esign.signed_document_url && (
-                          <a
-                            href={booking.esign.signed_document_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-xs text-primary font-semibold hover:underline inline-flex items-center gap-1"
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await openAuthenticatedPdf(
+                                  `/esign/document/${encodeURIComponent(booking._id)}`,
+                                  `Pipip_Agreement_${String(booking._id).slice(-8)}.pdf`
+                                );
+                              } catch (e) {
+                                toast.error(e.message || "Could not open Agreement PDF");
+                              }
+                            }}
+                            className="text-xs text-primary font-semibold hover:underline inline-flex items-center gap-1 cursor-pointer"
                           >
                             <Download className="w-3 h-3" /> PDF
-                          </a>
+                          </button>
                         )}
                       </div>
                     </div>

@@ -79,3 +79,58 @@ export async function resendEsignInvitation(bookingId) {
   );
   return data;
 }
+
+/**
+ * Fetches a protected PDF stream from our backend (which safely pulls from Cloudinary's
+ * signed download API or SignCare fallback) and opens it in Chrome's PDF viewer.
+ */
+export async function openAuthenticatedPdf(endpointPath, filename = "document.pdf") {
+  const tab = window.open("", "_blank");
+  if (tab) {
+    try {
+      tab.document.title = `Loading ${filename}...`;
+      tab.document.body.innerHTML =
+        '<p style="font-family:system-ui,sans-serif;padding:24px;color:#555;">Loading PDF document...</p>';
+    } catch {
+      // ignore cross-context errors
+    }
+  }
+
+  try {
+    const response = await axios.get(`${API_BASE_URL}${endpointPath}`, {
+      responseType: "blob",
+    });
+    const pdfBlob = new Blob([response.data], { type: "application/pdf" });
+    const blobUrl = URL.createObjectURL(pdfBlob);
+
+    if (tab && !tab.closed) {
+      tab.location.replace(blobUrl);
+    } else {
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+  } catch (err) {
+    if (tab && !tab.closed) {
+      tab.close();
+    }
+    let message = "Failed to load PDF document";
+    try {
+      if (err?.response?.data instanceof Blob) {
+        const text = await err.response.data.text();
+        const parsed = JSON.parse(text);
+        if (parsed?.message) message = parsed.message;
+      } else if (err?.response?.data?.message) {
+        message = err.response.data.message;
+      }
+    } catch {
+      // keep default message
+    }
+    throw new Error(message);
+  }
+}
