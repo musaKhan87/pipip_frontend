@@ -2,6 +2,8 @@ const webpush = require("web-push");
 const Subscription = require("../models/Subscription");
 const Bike = require("../models/Bike");
 const Cluster = require("../models/Cluster");
+const Booking = require("../models/Booking");
+const { getAreaScope } = require("../middleware/auth");
 
 // Configure VAPID standard identification keys
 if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
@@ -81,7 +83,7 @@ exports.sendOrderAlerts = async (orderData, io) => {
   // 1. Instant WebSocket push for dashboard screens currently active on monitor
   if (io) {
     io.emit("newOnlineOrderStream", {
-      id: Date.now(),
+      id: orderData._id ? `order-${orderData._id}` : Date.now(),
       title: "🔔 New Online Order!",
       message: alertText.replace(/\n/g, " | "),
       type: "order",
@@ -125,5 +127,77 @@ exports.sendOrderAlerts = async (orderData, io) => {
     });
   } catch (err) {
     console.error("Web Push broadcasting delivery engine exception:", err);
+  }
+};
+
+// GET recent online bookings for Admin / Staff Notification Center sync
+exports.getRecentOnlineOrders = async (req, res) => {
+  try {
+    const scope = getAreaScope(req);
+    const lookbackDate = new Date();
+    lookbackDate.setDate(lookbackDate.getDate() - 14);
+
+    const conditions = [
+      { booking_source: "online" },
+      { status: { $ne: "cancelled" } },
+      { createdAt: { $gte: lookbackDate } },
+    ];
+
+    if (scope && scope.length > 0) {
+      const areaBikes = await Bike.find({ area_id: { $in: scope } }).select("_id").lean();
+      const areaClusters = await Cluster.find({ area_id: { $in: scope } }).select("_id").lean();
+      conditions.push({
+        $or: [
+          { bike_id: { $in: areaBikes.map((b) => b._id) } },
+          { cluster_id: { $in: areaClusters.map((c) => c._id) } },
+        ],
+      });
+    }
+
+    const bookings = await Booking.find({ $and: conditions })
+      .populate({
+        path: "bike_id",
+        select: "bike_name model number_plate area_id",
+        populate: { path: "area_id", select: "name" },
+      })
+      .populate({
+        path: "cluster_id",
+        select: "name area_id",
+        populate: { path: "area_id", select: "name" },
+      })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
+
+    const alerts = bookings.map((b) => {
+      const areaObj = b.bike_id?.area_id || b.cluster_id?.area_id || null;
+      const areaId = areaObj?._id ? areaObj._id.toString() : areaObj ? areaObj.toString() : null;
+      const areaName = areaObj?.name || "";
+      const modelName = (
+        b.bike_id?.bike_name ||
+        b.bike_id?.model ||
+        b.vehicle_make_model ||
+        b.cluster_id?.name ||
+        "Scooter"
+      )
+        .replace(/^undefined\s*/i, "")
+        .trim();
+
+      return {
+        id: `order-${b._id}`,
+        title: "🔔 New Online Order!",
+        message: `📦 ${b.customer_name || "Customer"} placed an online order! | 💰 Total: ₹${b.total_amount || 0} | 🛵 Model: ${modelName}${areaName ? ` | 📍 Area: ${areaName}` : ""}`,
+        type: "order",
+        areaId,
+        areaName,
+        bookingData: b,
+        createdAt: b.createdAt,
+      };
+    });
+
+    res.json({ success: true, data: alerts });
+  } catch (error) {
+    console.error("Failed to fetch online order notifications:", error);
+    res.status(500).json({ success: false, message: "Failed to fetch online order notifications" });
   }
 };

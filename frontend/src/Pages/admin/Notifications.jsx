@@ -233,7 +233,8 @@ export default function NotificationsCenter() {
                   .filter(
                     (l) =>
                       l.id.toString().startsWith("expiry-") ||
-                      l.id.toString().startsWith("car-rental-")
+                      l.id.toString().startsWith("car-rental-") ||
+                      l.id.toString().startsWith("order-")
                   )
                   .map((l) => l.id);
                 if (dismissibleIds.length > 0) {

@@ -219,6 +219,72 @@ export default function AdminLayout() {
     };
   }, [user, isAdminOrStaff]);
 
+  // Sync recent online bookings from backend so notifications appear even if admin tab was closed or push clicked
+  useEffect(() => {
+    if (!user || !isAdminOrStaff) return;
+    let cancelled = false;
+
+    const syncOnlineOrders = async () => {
+      try {
+        const res = await axios.get(`${API_BASE_URL}/notifications/online-orders`);
+        const orders = res.data?.data;
+        if (cancelled || !Array.isArray(orders) || orders.length === 0) return;
+
+        let dismissed = [];
+        try {
+          const savedDismissed = localStorage.getItem("pipip_dismissed_notifications");
+          dismissed = savedDismissed ? JSON.parse(savedDismissed) : [];
+        } catch (e) {}
+
+        setLogs((prev) => {
+          const existingIds = new Set(prev.map((l) => String(l.id)));
+          const existingBookingIds = new Set(
+            prev
+              .map((l) => l.bookingData?._id && String(l.bookingData._id))
+              .filter(Boolean)
+          );
+
+          const incoming = orders
+            .map((order) => {
+              const orderId = String(order.id);
+              const bookingId = order.bookingData?._id ? String(order.bookingData._id) : null;
+              if (
+                existingIds.has(orderId) ||
+                (bookingId && existingBookingIds.has(bookingId)) ||
+                dismissed.includes(orderId)
+              ) {
+                return null;
+              }
+              const createdLabel = order.createdAt
+                ? new Date(order.createdAt).toLocaleString("en-IN", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })
+                : "Recent";
+              return {
+                ...order,
+                read: false,
+                time: createdLabel,
+              };
+            })
+            .filter(Boolean);
+
+          return incoming.length > 0 ? [...incoming, ...prev] : prev;
+        });
+      } catch (err) {
+        console.error("Failed to sync online order notifications:", err);
+      }
+    };
+
+    syncOnlineOrders();
+    const handleFocus = () => syncOnlineOrders();
+    window.addEventListener("focus", handleFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [user, isAdminOrStaff]);
+
   // Global socket listener for new order alerts
   useEffect(() => {
     if (!user || !isAdminOrStaff) return;
@@ -246,10 +312,27 @@ export default function AdminLayout() {
           ),
         );
 
-      setLogs((prev) => [
-        { ...incomingAlert, id: Date.now(), read: false, time: "Just Now" },
-        ...prev,
-      ]);
+      setLogs((prev) => {
+        const alertId =
+          incomingAlert.id ||
+          (incomingAlert.bookingData?._id
+            ? `order-${incomingAlert.bookingData._id}`
+            : Date.now());
+        if (
+          prev.some(
+            (l) =>
+              String(l.id) === String(alertId) ||
+              (incomingAlert.bookingData?._id &&
+                String(l.bookingData?._id) === String(incomingAlert.bookingData._id))
+          )
+        ) {
+          return prev;
+        }
+        return [
+          { ...incomingAlert, id: alertId, read: false, time: "Just Now" },
+          ...prev,
+        ];
+      });
     });
 
     socket.on("carRentalRequestStream", (incomingAlert) => {
