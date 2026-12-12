@@ -1,4 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { Card, CardContent } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -32,7 +34,15 @@ import {
   ShieldCheck,
   CheckCircle2,
   Calendar,
+  FileCheck2,
+  ExternalLink,
+  RefreshCw,
+  Download,
 } from "lucide-react";
+import {
+  getCustomerAadhaarStatus,
+  initiateAadhaarKyc,
+} from "../../hooks/useSignCare";
 import { Badge } from "../../components/ui/badge";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -149,8 +159,13 @@ export default function Customers() {
     return null;
   };
 
+  const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [viewingCustomer, setViewingCustomer] = useState(null);
+  const [isInitiatingCustKyc, setIsInitiatingCustKyc] = useState(false);
+  const [isCheckingCustKyc, setIsCheckingCustKyc] = useState(false);
+  const [custKycDocs, setCustKycDocs] = useState(["ADHAR"]);
   const [formData, setFormData] = useState(initialFormData);
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -169,6 +184,43 @@ export default function Customers() {
   });
   const createCustomer = useCreateCustomer();
 
+  // Handle return from DigiLocker redirectUrl (?kyc_return=1&customer_id=...)
+  useEffect(() => {
+    const kycReturn = searchParams.get("kyc_return");
+    const custId = searchParams.get("customer_id");
+    if (kycReturn === "1" && custId) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("kyc_return");
+      next.delete("request_id");
+      next.delete("customer_id");
+      setSearchParams(next, { replace: true });
+
+      const matched = (customers || []).find((c) => c._id === custId);
+      if (matched) setViewingCustomer(matched);
+
+      getCustomerAadhaarStatus(custId, true)
+        .then((res) => {
+          queryClient.invalidateQueries({ queryKey: ["customers"] });
+          if (res?.aadhaarKyc) {
+            setViewingCustomer((prev) =>
+              prev && prev._id === custId
+                ? {
+                    ...prev,
+                    aadhaar_kyc: res.aadhaarKyc,
+                    ...(res.panKyc ? { pan_kyc: res.panKyc } : {}),
+                    ...(res.dlKyc ? { dl_kyc: res.dlKyc } : {}),
+                  }
+                : prev
+            );
+            if (res.aadhaarKyc.status === "verified") {
+              toast.success("DigiLocker KYC verified!");
+            }
+          }
+        })
+        .catch(() => {});
+    }
+  }, [searchParams, customers, queryClient, setSearchParams]);
+
   const handleSearchChange = (e) => {
     setSearchQuery(e.target.value);
     setCurrentPage(1);
@@ -182,9 +234,97 @@ export default function Customers() {
 
   const verifiedKycCount = useMemo(() => {
     return (customers || []).filter(
-      (c) => c.aadhaar_image_url || c.license_image_url
+      (c) =>
+        c.aadhaar_kyc?.status === "verified" ||
+        c.aadhaar_image_url ||
+        c.license_image_url
     ).length;
   }, [customers]);
+
+  const handleStartCustomerKyc = async (customerId, forceReinitiate = false, overrideDocs = null) => {
+    if (!customerId || isInitiatingCustKyc) return;
+    try {
+      setIsInitiatingCustKyc(true);
+      const docsToSend = overrideDocs || custKycDocs;
+      const res = await initiateAadhaarKyc({
+        customerId,
+        usingAadhaar: true,
+        docs: docsToSend.includes("ADHAR") ? docsToSend : ["ADHAR", ...docsToSend],
+        returnUrl: `${window.location.origin}/admin/panel/customers`,
+        forceReinitiate,
+      });
+      if (res.alreadyVerified) {
+        setViewingCustomer((prev) =>
+          prev
+            ? {
+                ...prev,
+                aadhaar_kyc: res.aadhaarKyc,
+                ...(res.panKyc ? { pan_kyc: res.panKyc } : {}),
+                ...(res.dlKyc ? { dl_kyc: res.dlKyc } : {}),
+              }
+            : prev
+        );
+        queryClient.invalidateQueries({ queryKey: ["customers"] });
+        toast.success("Customer Aadhaar is already verified!");
+        return;
+      }
+      if (res.requestUrl) {
+        window.open(res.requestUrl, "_blank", "noopener,noreferrer");
+      }
+      setViewingCustomer((prev) =>
+        prev
+          ? {
+              ...prev,
+              aadhaar_kyc: {
+                ...(prev.aadhaar_kyc || {}),
+                status: "pending",
+                transaction_id: res.transactionId,
+                verification_ref_id: res.requestId,
+              },
+            }
+          : prev
+      );
+      toast.success("DigiLocker link opened. Refresh status once completed.");
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.message || "Failed to initiate DigiLocker KYC"
+      );
+    } finally {
+      setIsInitiatingCustKyc(false);
+    }
+  };
+
+  const handleRefreshCustomerKyc = async (customerId) => {
+    if (!customerId || isCheckingCustKyc) return;
+    try {
+      setIsCheckingCustKyc(true);
+      const res = await getCustomerAadhaarStatus(customerId, true);
+      if (res?.aadhaarKyc) {
+        setViewingCustomer((prev) =>
+          prev
+            ? {
+                ...prev,
+                aadhaar_kyc: res.aadhaarKyc,
+                ...(res.panKyc ? { pan_kyc: res.panKyc } : {}),
+                ...(res.dlKyc ? { dl_kyc: res.dlKyc } : {}),
+              }
+            : prev
+        );
+        queryClient.invalidateQueries({ queryKey: ["customers"] });
+        if (res.aadhaarKyc.status === "verified") {
+          toast.success("DigiLocker KYC verified!");
+        } else {
+          toast.info(`KYC status: ${res.aadhaarKyc.status}`);
+        }
+      }
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.message || "Failed to refresh KYC status"
+      );
+    } finally {
+      setIsCheckingCustKyc(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -409,7 +549,11 @@ export default function Customers() {
 
                       {/* KYC Badges */}
                       <div className="flex items-center gap-1.5 mt-3 flex-wrap">
-                        {hasAadhaar ? (
+                        {customer.aadhaar_kyc?.status === "verified" ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/40">
+                            <ShieldCheck className="w-2.5 h-2.5" /> DigiLocker KYC ✓
+                          </span>
+                        ) : hasAadhaar ? (
                           <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                             <ShieldCheck className="w-2.5 h-2.5" /> Aadhaar ✓
                           </span>
@@ -419,7 +563,23 @@ export default function Customers() {
                           </span>
                         )}
 
-                        {hasDl ? (
+                        {customer.pan_kyc?.status === "verified" && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-500/15 text-teal-600 dark:text-teal-400 border border-teal-500/30">
+                            <ShieldCheck className="w-2.5 h-2.5" /> PAN ✓
+                          </span>
+                        )}
+
+                        {customer.signed_agreements?.length > 0 && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30">
+                            <FileCheck2 className="w-2.5 h-2.5" /> eSign ({customer.signed_agreements.length})
+                          </span>
+                        )}
+
+                        {customer.dl_kyc?.status === "verified" ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/40">
+                            <ShieldCheck className="w-2.5 h-2.5" /> DigiLocker DL ✓
+                          </span>
+                        ) : hasDl ? (
                           <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30">
                             <ShieldCheck className="w-2.5 h-2.5" /> DL ✓
                           </span>
@@ -602,6 +762,334 @@ export default function Customers() {
                       </div>
                     )}
 
+                    <div className="p-3 bg-muted/30 rounded-xl border border-border/60 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[10px] text-muted-foreground uppercase font-bold flex items-center gap-1">
+                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                          DigiLocker Aadhaar KYC
+                        </p>
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] font-bold capitalize ${
+                            viewingCustomer.aadhaar_kyc?.status === "verified"
+                              ? "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"
+                              : viewingCustomer.aadhaar_kyc?.status === "pending"
+                                ? "bg-amber-500/15 text-amber-500 border-amber-500/30"
+                                : "bg-muted text-muted-foreground"
+                          }`}
+                        >
+                          {viewingCustomer.aadhaar_kyc?.status || "unverified"}
+                        </Badge>
+                      </div>
+
+                      {viewingCustomer.aadhaar_kyc?.status === "verified" ? (
+                        <div className="space-y-2 text-xs">
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <div>
+                              <span className="text-muted-foreground">Aadhaar:</span>{" "}
+                              <span className="font-mono font-semibold">
+                                {viewingCustomer.aadhaar_kyc.masked_aadhaar || "Verified"}
+                              </span>
+                            </div>
+                            {viewingCustomer.aadhaar_kyc.verified_dob && (
+                              <div>
+                                <span className="text-muted-foreground">DOB:</span>{" "}
+                                <span className="font-semibold">
+                                  {viewingCustomer.aadhaar_kyc.verified_dob}
+                                </span>
+                              </div>
+                            )}
+                            {viewingCustomer.aadhaar_kyc.verified_name && (
+                              <div>
+                                <span className="text-muted-foreground">Name:</span>{" "}
+                                <span className="font-semibold">
+                                  {viewingCustomer.aadhaar_kyc.verified_name}
+                                </span>
+                              </div>
+                            )}
+                            {viewingCustomer.aadhaar_kyc.verified_gender && (
+                              <div>
+                                <span className="text-muted-foreground">Gender:</span>{" "}
+                                <span className="font-semibold">
+                                  {viewingCustomer.aadhaar_kyc.verified_gender}
+                                </span>
+                              </div>
+                            )}
+                            {(viewingCustomer.aadhaar_kyc.verified_care_of ||
+                              viewingCustomer.aadhaar_kyc.address_parts?.care_of) && (
+                              <div className="col-span-2">
+                                <span className="text-muted-foreground">Care Of:</span>{" "}
+                                <span className="font-semibold">
+                                  {viewingCustomer.aadhaar_kyc.verified_care_of ||
+                                    viewingCustomer.aadhaar_kyc.address_parts?.care_of}
+                                </span>
+                              </div>
+                            )}
+                            {viewingCustomer.aadhaar_kyc.verified_address && (
+                              <div className="col-span-2">
+                                <span className="text-muted-foreground">Complete Address:</span>{" "}
+                                <span className="font-semibold leading-relaxed">
+                                  {viewingCustomer.aadhaar_kyc.verified_address}
+                                </span>
+                              </div>
+                            )}
+                            {(viewingCustomer.aadhaar_kyc.address_parts?.district ||
+                              viewingCustomer.aadhaar_kyc.address_parts?.state ||
+                              viewingCustomer.aadhaar_kyc.address_parts?.pincode) && (
+                              <div className="col-span-2 text-[11px] text-muted-foreground">
+                                {[
+                                  viewingCustomer.aadhaar_kyc.address_parts?.vtc,
+                                  viewingCustomer.aadhaar_kyc.address_parts?.district,
+                                  viewingCustomer.aadhaar_kyc.address_parts?.state,
+                                  viewingCustomer.aadhaar_kyc.address_parts?.pincode,
+                                ]
+                                  .filter(Boolean)
+                                  .join(", ")}
+                              </div>
+                            )}
+                            {viewingCustomer.aadhaar_kyc.verified_at && (
+                              <div className="col-span-2 text-[10px] text-muted-foreground">
+                                Verified At:{" "}
+                                {format(
+                                  new Date(viewingCustomer.aadhaar_kyc.verified_at),
+                                  "dd MMM yyyy, hh:mm a"
+                                )}
+                              </div>
+                            )}
+                            {viewingCustomer.aadhaar_kyc.verification_ref_id && (
+                              <div className="col-span-2 text-[10px] text-muted-foreground font-mono">
+                                Ref: {viewingCustomer.aadhaar_kyc.verification_ref_id}
+                              </div>
+                            )}
+                          </div>
+
+                          {(viewingCustomer.pan_kyc?.status !== "verified" ||
+                            viewingCustomer.dl_kyc?.status !== "verified") && (
+                            <div className="pt-2 border-t border-border/50 space-y-2">
+                              <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                                {viewingCustomer.pan_kyc?.status !== "verified" && (
+                                  <label className="flex items-center gap-1 cursor-pointer">
+                                    <input
+                                      type="checkbox"
+                                      checked={custKycDocs.includes("PANCR")}
+                                      onChange={(e) =>
+                                        setCustKycDocs((prev) =>
+                                          e.target.checked
+                                            ? [...new Set([...prev, "PANCR"])]
+                                            : prev.filter((d) => d !== "PANCR")
+                                        )
+                                      }
+                                    />
+                                    <span>PAN Card (Optional)</span>
+                                  </label>
+                                )}
+                                {viewingCustomer.dl_kyc?.status !== "verified" && (
+                                  <label className="flex items-center gap-1 cursor-pointer">
+                                    <input
+                                      type="checkbox"
+                                      checked={custKycDocs.includes("DRVLC")}
+                                      onChange={(e) =>
+                                        setCustKycDocs((prev) =>
+                                          e.target.checked
+                                            ? [...new Set([...prev, "DRVLC"])]
+                                            : prev.filter((d) => d !== "DRVLC")
+                                        )
+                                      }
+                                    />
+                                    <span>Driving Licence (Optional)</span>
+                                  </label>
+                                )}
+                              </div>
+                              {(custKycDocs.includes("PANCR") || custKycDocs.includes("DRVLC")) && (
+                                <Button
+                                  type="button"
+                                  size="xs"
+                                  variant="outline"
+                                  disabled={isInitiatingCustKyc}
+                                  onClick={() =>
+                                    handleStartCustomerKyc(viewingCustomer._id, true, custKycDocs)
+                                  }
+                                  className="h-7 text-[11px] font-semibold"
+                                >
+                                  <ExternalLink className="w-3 h-3 mr-1" />
+                                  {isInitiatingCustKyc
+                                    ? "Opening..."
+                                    : "Fetch Selected Optional Docs via DigiLocker"}
+                                </Button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="space-y-2 pt-1">
+                          <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                            <label className="flex items-center gap-1 opacity-90">
+                              <input type="checkbox" checked disabled />
+                              <span>Aadhaar (Required)</span>
+                            </label>
+                            <label className="flex items-center gap-1 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={custKycDocs.includes("PANCR")}
+                                onChange={(e) =>
+                                  setCustKycDocs((prev) =>
+                                    e.target.checked
+                                      ? [...new Set([...prev, "PANCR"])]
+                                      : prev.filter((d) => d !== "PANCR")
+                                  )
+                                }
+                              />
+                              <span>PAN (Optional)</span>
+                            </label>
+                            <label className="flex items-center gap-1 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={custKycDocs.includes("DRVLC")}
+                                onChange={(e) =>
+                                  setCustKycDocs((prev) =>
+                                    e.target.checked
+                                      ? [...new Set([...prev, "DRVLC"])]
+                                      : prev.filter((d) => d !== "DRVLC")
+                                  )
+                                }
+                              />
+                              <span>DL (Optional)</span>
+                            </label>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            disabled={isInitiatingCustKyc}
+                            onClick={() =>
+                              handleStartCustomerKyc(viewingCustomer._id, false)
+                            }
+                            className="h-7 text-xs font-semibold"
+                          >
+                            <ExternalLink className="w-3 h-3 mr-1" />
+                            {isInitiatingCustKyc
+                              ? "Opening..."
+                              : "Verify via DigiLocker"}
+                          </Button>
+                          {viewingCustomer.aadhaar_kyc?.transaction_id && (
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant="outline"
+                              disabled={isCheckingCustKyc}
+                              onClick={() =>
+                                handleRefreshCustomerKyc(viewingCustomer._id)
+                              }
+                              className="h-7 text-xs font-semibold"
+                            >
+                              <RefreshCw className="w-3 h-3 mr-1" />
+                              {isCheckingCustKyc ? "Checking..." : "Refresh KYC"}
+                            </Button>
+                          )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {viewingCustomer.pan_kyc?.status === "verified" && (
+                      <div className="p-3 bg-teal-500/5 rounded-xl border border-teal-500/30 space-y-1.5 text-xs">
+                        <div className="flex items-center justify-between">
+                          <p className="text-[10px] text-teal-600 dark:text-teal-400 uppercase font-bold">
+                            PAN Card (DigiLocker)
+                          </p>
+                          <Badge variant="outline" className="text-[10px] bg-teal-500/15 text-teal-500 border-teal-500/30">
+                            Verified ✓
+                          </Badge>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <div>
+                            <span className="text-muted-foreground">PAN:</span>{" "}
+                            <span className="font-mono font-semibold">
+                              {viewingCustomer.pan_kyc.pan_number || "—"}
+                            </span>
+                          </div>
+                          {viewingCustomer.pan_kyc.verified_dob && (
+                            <div>
+                              <span className="text-muted-foreground">DOB:</span>{" "}
+                              <span className="font-semibold">
+                                {viewingCustomer.pan_kyc.verified_dob}
+                              </span>
+                            </div>
+                          )}
+                          {viewingCustomer.pan_kyc.verified_name && (
+                            <div className="col-span-2">
+                              <span className="text-muted-foreground">Name:</span>{" "}
+                              <span className="font-semibold">
+                                {viewingCustomer.pan_kyc.verified_name}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {viewingCustomer.dl_kyc?.status === "verified" && (
+                      <div className="p-3 bg-blue-500/5 rounded-xl border border-blue-500/30 space-y-1.5 text-xs">
+                        <div className="flex items-center justify-between">
+                          <p className="text-[10px] text-blue-600 dark:text-blue-400 uppercase font-bold">
+                            Driving Licence (DigiLocker)
+                          </p>
+                          <Badge variant="outline" className="text-[10px] bg-blue-500/15 text-blue-500 border-blue-500/30">
+                            Verified ✓
+                          </Badge>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <div className="col-span-2">
+                            <span className="text-muted-foreground">DL Number:</span>{" "}
+                            <span className="font-mono font-semibold">
+                              {viewingCustomer.dl_kyc.dl_number || "—"}
+                            </span>
+                          </div>
+                          {viewingCustomer.dl_kyc.verified_name && (
+                            <div>
+                              <span className="text-muted-foreground">Name:</span>{" "}
+                              <span className="font-semibold">
+                                {viewingCustomer.dl_kyc.verified_name}
+                              </span>
+                            </div>
+                          )}
+                          {viewingCustomer.dl_kyc.valid_till && (
+                            <div>
+                              <span className="text-muted-foreground">Valid Till:</span>{" "}
+                              <span className="font-semibold">
+                                {viewingCustomer.dl_kyc.valid_till}
+                              </span>
+                            </div>
+                          )}
+                          {viewingCustomer.dl_kyc.vehicle_classes?.length > 0 && (
+                            <div className="col-span-2">
+                              <span className="text-muted-foreground">Vehicle Classes:</span>{" "}
+                              <span className="font-semibold">
+                                {viewingCustomer.dl_kyc.vehicle_classes.join(", ")}
+                              </span>
+                            </div>
+                          )}
+                          {viewingCustomer.dl_kyc.rto_name && (
+                            <div className="col-span-2">
+                              <span className="text-muted-foreground">RTO:</span>{" "}
+                              <span className="font-semibold">
+                                {viewingCustomer.dl_kyc.rto_name}
+                              </span>
+                            </div>
+                          )}
+                          {viewingCustomer.dl_kyc.verified_address && (
+                            <div className="col-span-2">
+                              <span className="text-muted-foreground">Address:</span>{" "}
+                              <span className="font-semibold">
+                                {viewingCustomer.dl_kyc.verified_address}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
                     <div className="text-[11px] text-muted-foreground pt-1">
                       Registered on{" "}
                       {viewingCustomer.createdAt || viewingCustomer.created_at
@@ -647,10 +1135,51 @@ export default function Customers() {
                       </div>
                     )}
 
+                    {viewingCustomer.signed_agreements?.length > 0 && (
+                      <div className="space-y-2 pt-2 border-t border-border">
+                        <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                          Signed Rental Agreements (eSign)
+                        </p>
+                        <div className="space-y-2">
+                          {viewingCustomer.signed_agreements.map((ag, idx) => (
+                            <div
+                              key={ag.document_id || idx}
+                              className="flex items-center justify-between p-2.5 bg-emerald-500/5 border border-emerald-500/20 rounded-xl text-xs"
+                            >
+                              <div className="min-w-0">
+                                <p className="font-bold text-foreground truncate flex items-center gap-1.5">
+                                  <FileCheck2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                                  {ag.document_name || "Rental Agreement"}
+                                </p>
+                                <p className="text-[10px] text-muted-foreground font-mono">
+                                  {ag.signed_at
+                                    ? format(new Date(ag.signed_at), "dd MMM yyyy, hh:mm a")
+                                    : "Signed"}{" "}
+                                  {ag.reference_id ? `• ${ag.reference_id}` : ""}
+                                </p>
+                              </div>
+                              {ag.signed_document_url && (
+                                <a
+                                  href={ag.signed_document_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold hover:bg-emerald-500/25 shrink-0"
+                                >
+                                  <Download className="w-3 h-3" /> PDF
+                                </a>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     {!viewingCustomer.aadhaar_image_url &&
                       !viewingCustomer.license_image_url &&
                       (!viewingCustomer.extra_documents ||
-                        viewingCustomer.extra_documents.length === 0) && (
+                        viewingCustomer.extra_documents.length === 0) &&
+                      (!viewingCustomer.signed_agreements ||
+                        viewingCustomer.signed_agreements.length === 0) && (
                         <div className="flex flex-col items-center justify-center py-6 text-center bg-muted/20 rounded-xl border border-dashed border-border">
                           <FileImage className="w-8 h-8 text-muted-foreground mb-1.5 opacity-30" />
                           <p className="text-xs text-muted-foreground">

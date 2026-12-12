@@ -220,6 +220,7 @@ const Bike = require("../models/Bike");
 const Booking = require("../models/Booking");
 const Cluster = require("../models/Cluster");
 const Customer = require("../models/Customer");
+const KycVerification = require("../models/KycVerification");
 const { sendOrderAlerts } = require("./notificationController");
 const { getUserAreaIds, getAreaScope } = require("../middleware/auth");
 const { logAudit, getClientIp } = require("../utils/auditLogger");
@@ -368,7 +369,10 @@ exports.createBooking = async (req, res) => {
         if (!Cashfree.XClientId && process.env.CASHFREE_APP_ID) {
           Cashfree.XClientId = process.env.CASHFREE_APP_ID;
           Cashfree.XClientSecret = process.env.CASHFREE_SECRET_KEY;
-          Cashfree.XEnvironment = CFEnvironment.PRODUCTION;
+          Cashfree.XEnvironment =
+            (process.env.CASHFREE_ENV || "").trim().toLowerCase() === "production"
+              ? CFEnvironment.PRODUCTION
+              : CFEnvironment.SANDBOX;
         }
         const cfPayments = await Cashfree.PGOrderFetchPayments("2023-08-01", payment_order_id);
         const isPaid = cfPayments?.data?.some((p) => p.payment_status === "SUCCESS");
@@ -794,7 +798,8 @@ exports.adminCreateBooking = async (req, res) => {
       extra_hours,
       challan_amount,
       damage_cost,
-      pickup_drop_charges
+      pickup_drop_charges,
+      aadhaar_kyc_ref
 
     } = req.body;
 
@@ -1045,11 +1050,23 @@ exports.adminCreateBooking = async (req, res) => {
 
       payment_method,
       payment_splits,
+      aadhaar_kyc_ref: aadhaar_kyc_ref || null,
 
       status: "confirmed",
       updated_by_admin: true,
 
     });
+
+    if (aadhaar_kyc_ref) {
+      try {
+        await KycVerification.updateOne(
+          { $or: [{ transaction_id: aadhaar_kyc_ref }, { request_id: aadhaar_kyc_ref }] },
+          { $set: { booking_id: booking._id, customer_id: customer_id } }
+        );
+      } catch (kycLinkErr) {
+        console.warn("Failed to link KYC verification to booking:", kycLinkErr.message);
+      }
+    }
 
     // 🔒 AUTO-SYNC: Mark assigned bike as booked on admin booking creation
     if (bike_id) {
@@ -1255,7 +1272,7 @@ exports.getAllBookings = async (req, res) => {
 
     let query = Booking.find(filter)
       .select("-customer_license_files -customer_id_proof_files")
-      .populate("customer_id", isInvestor ? "" : "name phone email")
+      .populate("customer_id", isInvestor ? "" : "name phone email aadhaar_kyc pan_kyc dl_kyc signed_agreements")
       .populate({
         path: "bike_id",
         select: "bike_name model number_plate bike_owner area_id",
@@ -1302,6 +1319,8 @@ exports.getAllBookings = async (req, res) => {
         delete b.payment_screenshot;
         delete b.deposit_return_screenshot;
         delete b.remarks;
+        delete b.aadhaar_kyc_ref;
+        delete b.esign;
       }
 
       const fin = getBookingFinancials(b);
@@ -1419,7 +1438,7 @@ exports.getBookingChain = async (req, res) => {
 exports.getBookingById = async (req, res) => {
   try {
     const booking = await Booking.findById(req.params.id)
-      .populate("customer_id", "name phone email")
+      .populate("customer_id", "name phone email aadhaar_kyc pan_kyc dl_kyc signed_agreements")
       // .populate("bike_id", "model number_plate");
       .populate({
         path: "bike_id",
@@ -1652,6 +1671,14 @@ exports.updateBooking = async (req, res) => {
     const newStatus = updateData.status;
 
     if (newStatus && newStatus !== oldStatus) {
+      if (newStatus === "active" && oldStatus !== "active" && !booking.is_extension) {
+        if (booking.esign?.status !== "completed") {
+          return res.status(400).json({
+            message: "Customer must complete Rental Agreement eSign before starting the rental.",
+            code: "ESIGN_REQUIRED",
+          });
+        }
+      }
       if (newStatus === "active" && !booking.activated_at) {
         updateData.activated_at = new Date();
       } else if (newStatus === "completed" && !booking.completed_at) {
@@ -1851,6 +1878,15 @@ exports.updateBookingStatus = async (req, res) => {
       if (activeChild) {
         return res.status(400).json({
           message: `Cannot ${status} a booking with an active extension. Please ${status} the extension booking instead.`,
+        });
+      }
+    }
+
+    if (status === "active" && booking.status !== "active" && !booking.is_extension) {
+      if (booking.esign?.status !== "completed") {
+        return res.status(400).json({
+          message: "Customer must complete Rental Agreement eSign before starting the rental.",
+          code: "ESIGN_REQUIRED",
         });
       }
     }

@@ -20,6 +20,8 @@ import {
   Repeat,
   ArrowLeft,
   Download,
+  FileCheck2,
+  ShieldCheck,
 } from "lucide-react";
 import { Card, CardContent } from "../../ui/card";
 import { Badge } from "../../ui/badge";
@@ -326,6 +328,19 @@ const BookingCard = memo(function BookingCard({
           </div>
 
           <div className="flex items-center gap-2">
+            {booking.esign?.signed_document_url && (
+              <a
+                href={booking.esign.signed_document_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-medium border border-emerald-500/40 text-emerald-500 bg-emerald-500/5 hover:bg-emerald-500/15 transition-colors"
+                title="View Signed Rental Agreement PDF"
+              >
+                <FileCheck2 className="w-3.5 h-3.5" />
+                <span>Agreement</span>
+              </a>
+            )}
+
             <Badge className={`${statusColors[booking.status]} border text-[11px]`}>
               {booking.status}
             </Badge>
@@ -423,6 +438,23 @@ const BookingCard = memo(function BookingCard({
                 <span className="truncate">
                   {booking.contact_number || booking.customers?.phone || "—"}
                 </span>
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                {(booking.customers?.aadhaar_kyc?.status === "verified" ||
+                  booking.customer_id?.aadhaar_kyc?.status === "verified") && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
+                    <ShieldCheck className="w-2.5 h-2.5" /> Aadhaar KYC ✓
+                  </span>
+                )}
+                {booking.esign?.status === "completed" ? (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-500 border border-blue-500/30">
+                    <FileCheck2 className="w-2.5 h-2.5" /> eSign ✓
+                  </span>
+                ) : booking.esign?.status === "pending" ? (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                    <FileCheck2 className="w-2.5 h-2.5" /> eSign Pending
+                  </span>
+                ) : null}
               </div>
             </div>
 
@@ -736,6 +768,46 @@ const BookingCard = memo(function BookingCard({
                     </p>
                   </div>
                 )}
+
+                {(booking.customers?.aadhaar_kyc?.status === "verified" ||
+                  booking.customer_id?.aadhaar_kyc?.status === "verified") && (
+                  <div>
+                    <span className="text-xs text-muted-foreground uppercase">
+                      Aadhaar KYC
+                    </span>
+                    <p className="font-medium text-emerald-500 text-xs sm:text-sm">
+                      Verified (
+                      {booking.customers?.aadhaar_kyc?.masked_aadhaar ||
+                        booking.customer_id?.aadhaar_kyc?.masked_aadhaar ||
+                        "DigiLocker"}
+                      )
+                    </p>
+                  </div>
+                )}
+
+                {booking.esign?.status &&
+                  booking.esign.status !== "not_initiated" && (
+                    <div>
+                      <span className="text-xs text-muted-foreground uppercase">
+                        Agreement eSign
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium capitalize text-xs sm:text-sm">
+                          {booking.esign.status}
+                        </span>
+                        {booking.esign.signed_document_url && (
+                          <a
+                            href={booking.esign.signed_document_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs text-primary font-semibold hover:underline inline-flex items-center gap-1"
+                          >
+                            <Download className="w-3 h-3" /> PDF
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  )}
 
                 <div>
                   <span className="text-xs text-muted-foreground uppercase">

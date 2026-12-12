@@ -1,15 +1,16 @@
 const rateLimit = require("express-rate-limit");
+const { ipKeyGenerator } = rateLimit;
 
 /**
  * Helper to resolve accurate client IP behind Cloudflare and reverse proxies (e.g. Render)
  */
 const getClientIp = (req) => {
-  return (
+  const rawIp =
     req.headers["cf-connecting-ip"] ||
     req.headers["x-forwarded-for"]?.split(",")[0].trim() ||
     req.ip ||
-    "127.0.0.1"
-  );
+    "127.0.0.1";
+  return ipKeyGenerator(rawIp);
 };
 
 /**
@@ -21,8 +22,7 @@ const bookingCreationLimiter = rateLimit({
   max: 5,
   standardHeaders: true,
   legacyHeaders: false,
-  validate: false,
-  keyGenerator: getClientIp,
+  keyGenerator: (req) => getClientIp(req),
   statusCode: 429,
   message: {
     message: "Too many booking requests from this IP. Please try again after 15 minutes.",
@@ -38,8 +38,7 @@ const customerCreationLimiter = rateLimit({
   max: 5,
   standardHeaders: true,
   legacyHeaders: false,
-  validate: false,
-  keyGenerator: getClientIp,
+  keyGenerator: (req) => getClientIp(req),
   statusCode: 429,
   message: {
     message: "Too many customer creation requests from this IP. Please try again after 15 minutes.",
@@ -47,6 +46,7 @@ const customerCreationLimiter = rateLimit({
 });
 
 module.exports = {
+  getClientIp,
   bookingCreationLimiter,
   customerCreationLimiter,
 };

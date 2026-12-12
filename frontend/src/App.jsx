@@ -23,6 +23,7 @@ const RefundPolicy = lazy(() => import("./Pages/RefundPolicy"));
 const PricingPage = lazy(() => import("./Pages/PricingPage"));
 const FAQPage = lazy(() => import("./Pages/FAQPage"));
 const PaymentStatus = lazy(() => import("./Pages/PaymentStatus"));
+const SignCareCallback = lazy(() => import("./Pages/SignCareCallback"));
 
 // ⚡ Lazy-loaded Admin Routes (Never downloaded by public visitors)
 const AdminLayout = lazy(() => import("./components/admin/AdminLayout"));
@@ -94,6 +95,8 @@ const App = () => {
               <Route path="/pricing" element={<PricingPage />} />
               <Route path="/faqs" element={<FAQPage />} />
               <Route path="/payment-status" element={<PaymentStatus />} />
+              <Route path="/digilocker-done" element={<SignCareCallback type="digilocker" />} />
+              <Route path="/esign-done" element={<SignCareCallback type="esign" />} />
 
               {/* Admin Panel Nested Routes */}
               <Route path="/admin/panel" element={<AdminLayout />}>

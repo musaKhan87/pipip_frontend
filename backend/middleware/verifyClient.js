@@ -10,11 +10,13 @@ const verifyClient = (req, res, next) => {
     return next();
   }
 
-  // 2. Allow third-party server-to-server callbacks (e.g. Cashfree payment webhooks)
+  // 2. Allow third-party server-to-server callbacks (e.g. Cashfree & SignCare webhooks)
   if (
     req.path.startsWith("/payment/webhook") ||
     req.baseUrl.includes("/payment/webhook") ||
-    req.originalUrl.includes("/payment/webhook")
+    req.originalUrl.includes("/payment/webhook") ||
+    req.originalUrl.includes("/esign/webhook") ||
+    req.originalUrl.includes("/kyc/aadhaar/webhook")
   ) {
     return next();
   }

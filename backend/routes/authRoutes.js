@@ -18,6 +18,7 @@ const {
 } = require("../controllers/authController");
 const { protect, adminOnly, authorizeRoles } = require("../middleware/auth");
 const rateLimit = require("express-rate-limit");
+const { getClientIp } = require("../middleware/rateLimiter");
 
 const router = express.Router();
 
@@ -28,13 +29,7 @@ const authLimiter = rateLimit({
   skipSuccessfulRequests: true, // Legitimate logins do NOT consume quota
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: (req) => {
-    return (
-      req.headers["cf-connecting-ip"] ||
-      req.headers["x-forwarded-for"]?.split(",")[0].trim() ||
-      req.ip
-    );
-  },
+  keyGenerator: (req) => getClientIp(req),
   message: { message: "Too many failed login attempts from this device. Please try again after 15 minutes." },
 });
 

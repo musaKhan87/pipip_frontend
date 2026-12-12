@@ -41,7 +41,10 @@ import { useAdminArea } from "../../lib/AreaContext";
 import { getBookingFinancials } from "../../lib/bookingFinancials";
 import { API_BASE_URL } from "../../config/api";
 import BookingCard from "../../components/admin/bookings/BookingCard";
-import BookingFormModal from "../../components/admin/bookings/BookingFormModal";
+import BookingFormModal, {
+  clearOfflineDraft,
+} from "../../components/admin/bookings/BookingFormModal";
+import { checkEsignStatus } from "../../hooks/useSignCare";
 import {
   AssignBikeDialog,
   CollectPaymentDialog,
@@ -55,7 +58,8 @@ const BOOKINGS_PER_PAGE = 20;
 
 export default function Bookings() {
   const queryClient = useQueryClient();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [restoredKycRequestId, setRestoredKycRequestId] = useState(null);
   const { user, role } = useAuth();
   const { selectedAreaIds } = useAdminArea();
 
@@ -204,8 +208,44 @@ export default function Bookings() {
     [bikeMap, areaMap]
   );
 
-  // Sync URL ?search= query param
+  // Sync URL ?search=, ?kyc_return=1, ?esign_return=1 query params
   useEffect(() => {
+    const kycReturn = searchParams.get("kyc_return");
+    const reqId = searchParams.get("request_id");
+    if (kycReturn === "1" && reqId) {
+      setRestoredKycRequestId(reqId);
+      setFormModalState({ mode: "create", booking: null });
+      const next = new URLSearchParams(searchParams);
+      next.delete("kyc_return");
+      next.delete("request_id");
+      next.delete("customer_id");
+      setSearchParams(next, { replace: true });
+      return;
+    }
+
+    const esignReturn = searchParams.get("esign_return");
+    const esignBookingId = searchParams.get("booking_id");
+    if (esignReturn === "1" && esignBookingId) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("esign_return");
+      next.delete("booking_id");
+      setSearchParams(next, { replace: true });
+
+      setExpandedBookingId(esignBookingId);
+      setStartRideBookingId(esignBookingId);
+      checkEsignStatus(esignBookingId, true)
+        .then((res) => {
+          queryClient.invalidateQueries({ queryKey: ["bookings"] });
+          queryClient.invalidateQueries({ queryKey: ["bookings-paginated"] });
+          queryClient.invalidateQueries({ queryKey: ["customers"] });
+          if (res?.esign?.status === "completed") {
+            toast.success("Rental Agreement eSign completed!");
+          }
+        })
+        .catch(() => {});
+      return;
+    }
+
     const searchVal = searchParams.get("search");
     if (searchVal) {
       setSearchQuery(searchVal);
@@ -219,7 +259,7 @@ export default function Bookings() {
         setExpandedBookingId(matched._id);
       }
     }
-  }, [searchParams, bookings]);
+  }, [searchParams, bookings, queryClient, setSearchParams]);
 
   // Precompute financials + booking lookup map + extension chains once per page load (O(N))
   const bookingsWithFinancials = useMemo(
@@ -914,12 +954,23 @@ export default function Bookings() {
         updateCustomerMutation={updateCustomerMutation}
         adminCreateMutation={adminCreateMutation}
         updateBookingMutation={updateBooking}
-        onClose={() => setFormModalState({ mode: null, booking: null })}
+        restoredKycRequestId={restoredKycRequestId}
+        onClearRestoredKyc={() => setRestoredKycRequestId(null)}
+        onClose={() => {
+          clearOfflineDraft();
+          setRestoredKycRequestId(null);
+          setFormModalState({ mode: null, booking: null });
+        }}
       />
 
       {/* Action Modals */}
       <StartRideDialog
         bookingId={startRideBookingId}
+        booking={
+          startRideBookingId
+            ? bookingByIdMap.get(String(startRideBookingId)) || null
+            : null
+        }
         updateBookingMutation={updateBooking}
         onClose={() => setStartRideBookingId(null)}
       />

@@ -382,16 +382,22 @@ async function confirmBookingPayment(orderId, paidAmountFromGateway, io) {
   return booking;
 }
 
-// 1. Logs to verify environment on Render
+// 1. Logs to verify environment
+const cashfreeEnv =
+  (process.env.CASHFREE_ENV || "").trim().toLowerCase() === "production"
+    ? CFEnvironment.PRODUCTION
+    : CFEnvironment.SANDBOX;
+
 console.log("--- CASHFREE CONFIG CHECK ---");
 console.log("App ID exists:", !!process.env.CASHFREE_APP_ID);
 console.log("Secret exists:", !!process.env.CASHFREE_SECRET_KEY);
+console.log("Environment:", cashfreeEnv === CFEnvironment.PRODUCTION ? "PRODUCTION" : "SANDBOX");
 console.log("-----------------------------");
 
 // 2. Global Configuration (Static)
 Cashfree.XClientId = process.env.CASHFREE_APP_ID;
 Cashfree.XClientSecret = process.env.CASHFREE_SECRET_KEY;
-Cashfree.XEnvironment = CFEnvironment.PRODUCTION; // 🚀 PRODUCTION MODE
+Cashfree.XEnvironment = cashfreeEnv;
 
 // CREATE ORDER
 // exports.createOrder = async (req, res) => {
@@ -594,7 +600,7 @@ exports.createOrder = async (req, res) => {
       },
       order_meta: {
         // This is a fallback if the modal fails
-        return_url: `${process.env.BASE_URL}/payment-status?order_id={order_id}`,
+        return_url: `${process.env.BASE_URL || "http://localhost:5173"}/payment-status?order_id={order_id}`,
       },
     };
 

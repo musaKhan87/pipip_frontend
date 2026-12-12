@@ -392,6 +392,27 @@ cluster_id: {
     default: null,
   },
 
+  aadhaar_kyc_ref: {
+    type: String,
+    default: null,
+  },
+
+  esign: {
+    status: {
+      type: String,
+      enum: ["not_initiated", "pending", "completed", "rejected", "expired", "failed"],
+      default: "not_initiated",
+    },
+    document_id: { type: String, default: null },
+    reference_id: { type: String, default: null },
+    esign_link: { type: String, default: null },
+    signer_status: { type: String, default: null },
+    signed_document_url: { type: String, default: null },
+    signed_at: { type: Date, default: null },
+    last_checked_at: { type: Date, default: null },
+    failure_reason: { type: String, default: null },
+  },
+
 },
 { timestamps: true }
 );

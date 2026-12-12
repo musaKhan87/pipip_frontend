@@ -26,6 +26,7 @@
     "multer-storage-cloudinary": "^4.0.0",
     "node-cron": "^4.6.0",
     "nodemailer": "^7.0.12",
+    "pdfkit": "^0.21.0",
     "sib-api-v3-sdk": "^8.5.0",
     "socket.io": "^4.8.3",
     "web-push": "^3.6.7"

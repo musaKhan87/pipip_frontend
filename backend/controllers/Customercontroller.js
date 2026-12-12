@@ -4,6 +4,7 @@ const Customer = require("../models/Customer");
 const Bike = require("../models/Bike");
 const Cluster = require("../models/Cluster");
 const User = require("../models/User");
+const KycVerification = require("../models/KycVerification");
 const { getAreaScope, getUserAreaIds } = require("../middleware/auth");
 
 exports.createCustomer = async (req, res) => {
@@ -15,6 +16,26 @@ exports.createCustomer = async (req, res) => {
     let extraDocs = [];
     if (req.files?.extra_documents) {
       extraDocs = req.files.extra_documents.map(file => file.path);
+    }
+
+    const requireAadhaarKyc =
+      req.body.require_aadhaar_kyc === true || req.body.require_aadhaar_kyc === "true";
+    const aadhaarTxnId = req.body.aadhaar_transaction_id || null;
+    const aadhaarVerificationId = req.body.aadhaar_verification_id || null;
+
+    let kycDoc = null;
+    if (aadhaarTxnId || aadhaarVerificationId) {
+      const kycFilter = aadhaarTxnId
+        ? { transaction_id: aadhaarTxnId }
+        : { _id: aadhaarVerificationId };
+      kycDoc = await KycVerification.findOne(kycFilter);
+    }
+
+    if (requireAadhaarKyc && (!kycDoc || kycDoc.status !== "verified")) {
+      return res.status(400).json({
+        message: "Aadhaar verification via DigiLocker must be completed before creating this customer.",
+        code: "AADHAAR_KYC_REQUIRED",
+      });
     }
 
     let area_id = req.body.area_id || null;
@@ -30,13 +51,78 @@ exports.createCustomer = async (req, res) => {
       } catch (e) {}
     }
 
-    const customer = await Customer.create({
+    const customerPayload = {
       ...req.body,
       area_id: area_id || undefined,
       aadhaar_image_url: aadhaarImage,
       license_image_url: licenseImage,
       extra_documents: extraDocs // Store the array of paths
-    });
+    };
+    delete customerPayload.require_aadhaar_kyc;
+    delete customerPayload.aadhaar_transaction_id;
+    delete customerPayload.aadhaar_verification_id;
+
+    if (kycDoc && kycDoc.status === "verified" && kycDoc.verified_details) {
+      customerPayload.aadhaar_kyc = {
+        status: "verified",
+        verification_ref_id: kycDoc.request_id,
+        transaction_id: kycDoc.transaction_id,
+        masked_aadhaar: kycDoc.verified_details.masked_aadhaar,
+        verified_name: kycDoc.verified_details.name,
+        verified_dob: kycDoc.verified_details.dob,
+        verified_gender: kycDoc.verified_details.gender,
+        verified_care_of: kycDoc.verified_details.care_of,
+        verified_address: kycDoc.verified_details.address,
+        address_parts: kycDoc.verified_details.address_parts || {},
+        verified_at: kycDoc.verified_at || new Date(),
+        failure_reason: null,
+        provider: "signcare_digilocker",
+      };
+      const reqDocs = Array.isArray(kycDoc.requested_docs) ? kycDoc.requested_docs : ["ADHAR"];
+      if (reqDocs.includes("PANCR") && kycDoc.pan_details?.status === "verified") {
+        customerPayload.pan_kyc = {
+          status: "verified",
+          pan_number: kycDoc.pan_details.pan_number,
+          verified_name: kycDoc.pan_details.name,
+          verified_dob: kycDoc.pan_details.dob,
+          transaction_id: kycDoc.transaction_id,
+          verified_at: kycDoc.pan_details.verified_at || kycDoc.verified_at || new Date(),
+        };
+      }
+      if (reqDocs.includes("DRVLC") && kycDoc.dl_details?.status === "verified") {
+        customerPayload.dl_kyc = {
+          status: "verified",
+          dl_number: kycDoc.dl_details.dl_number,
+          verified_name: kycDoc.dl_details.name,
+          verified_dob: kycDoc.dl_details.dob,
+          father_or_husband_name: kycDoc.dl_details.father_or_husband_name,
+          verified_address: kycDoc.dl_details.address,
+          issue_date: kycDoc.dl_details.issue_date,
+          valid_till: kycDoc.dl_details.valid_till,
+          vehicle_classes: kycDoc.dl_details.vehicle_classes || [],
+          rto_name: kycDoc.dl_details.rto_name,
+          transaction_id: kycDoc.transaction_id,
+          verified_at: kycDoc.dl_details.verified_at || kycDoc.verified_at || new Date(),
+        };
+      }
+      if (!customerPayload.address && kycDoc.verified_details.address) {
+        customerPayload.address = kycDoc.verified_details.address;
+      }
+      if (!customerPayload.id_proof_type) {
+        customerPayload.id_proof_type = "Aadhaar (DigiLocker)";
+      }
+      if (!customerPayload.id_proof_number && kycDoc.verified_details.masked_aadhaar) {
+        customerPayload.id_proof_number = kycDoc.verified_details.masked_aadhaar;
+      }
+    }
+
+    const customer = await Customer.create(customerPayload);
+
+    if (kycDoc) {
+      kycDoc.customer_id = customer._id;
+      kycDoc.consumed_by_customer = true;
+      await kycDoc.save();
+    }
 
     res.status(201).json(customer);
   } catch (error) {

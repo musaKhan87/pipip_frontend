@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import {
   AlertCircle,
@@ -7,10 +8,16 @@ import {
   Calendar,
   CheckCircle,
   Clock,
+  Copy,
   CreditCard,
   Download,
+  ExternalLink,
+  FileCheck2,
   Fuel,
+  Loader2,
+  RefreshCw,
   Repeat,
+  Send,
   Shield,
   Wrench,
 } from "lucide-react";
@@ -40,6 +47,11 @@ import {
 import { getBookingFinancials } from "../../../lib/bookingFinancials";
 import { useBikeAvailability } from "../../../hooks/useBikeAvailability";
 import {
+  checkEsignStatus,
+  initiateEsign,
+  resendEsignInvitation,
+} from "../../../hooks/useSignCare";
+import {
   calculateLegFinancials,
   compressImageFile,
   emptyCompletionData,
@@ -49,23 +61,188 @@ import {
 
 export function StartRideDialog({
   bookingId,
+  booking = null,
   updateBookingMutation,
   onClose,
 }) {
+  const queryClient = useQueryClient();
   const [startRideData, setStartRideData] = useState({
     fuel_out_liters: "",
     km_in: "",
   });
   const [isStarting, setIsStarting] = useState(false);
+  const [isInitiatingEsign, setIsInitiatingEsign] = useState(false);
+  const [isCheckingEsign, setIsCheckingEsign] = useState(false);
+  const [isResendingEsign, setIsResendingEsign] = useState(false);
+  const [esignState, setEsignState] = useState({
+    status: "not_initiated",
+    documentId: null,
+    referenceId: null,
+    esignLink: null,
+    signedDocumentUrl: null,
+    failureReason: null,
+    signedAt: null,
+  });
+
+  const isExtensionBooking = Boolean(booking?.is_extension);
+  const canStartRental =
+    isExtensionBooking || esignState.status === "completed";
 
   useEffect(() => {
     if (bookingId) {
-      setStartRideData({ fuel_out_liters: "", km_in: "" });
+      setStartRideData({
+        fuel_out_liters:
+          booking?.fuel_out_liters !== undefined &&
+          booking?.fuel_out_liters !== null
+            ? String(booking.fuel_out_liters)
+            : "",
+        km_in:
+          booking?.km_in !== undefined && booking?.km_in !== null
+            ? String(booking.km_in)
+            : "",
+      });
+      setEsignState({
+        status: booking?.esign?.status || "not_initiated",
+        documentId: booking?.esign?.document_id || null,
+        referenceId: booking?.esign?.reference_id || null,
+        esignLink: booking?.esign?.esign_link || null,
+        signedDocumentUrl: booking?.esign?.signed_document_url || null,
+        failureReason: booking?.esign?.failure_reason || null,
+        signedAt: booking?.esign?.signed_at || null,
+      });
     }
-  }, [bookingId]);
+  }, [bookingId, booking]);
+
+  // Auto-poll SignCare eSign status while signature is pending
+  useEffect(() => {
+    if (!bookingId || isExtensionBooking || esignState.status !== "pending") {
+      return;
+    }
+
+    let cancelled = false;
+    const intervalId = setInterval(async () => {
+      if (cancelled) return;
+      try {
+        const res = await checkEsignStatus(bookingId);
+        if (cancelled || !res?.esign) return;
+        setEsignState(res.esign);
+        if (res.esign.status === "completed") {
+          queryClient.invalidateQueries({ queryKey: ["bookings"] });
+          queryClient.invalidateQueries({ queryKey: ["bookings-paginated"] });
+          queryClient.invalidateQueries({ queryKey: ["customers"] });
+          toast.success("Rental Agreement signed! You can now start the rental.");
+        } else if (
+          res.esign.status === "rejected" ||
+          res.esign.status === "expired" ||
+          res.esign.status === "failed"
+        ) {
+          queryClient.invalidateQueries({ queryKey: ["bookings"] });
+          queryClient.invalidateQueries({ queryKey: ["bookings-paginated"] });
+          toast.error(res.esign.failureReason || `eSign ${res.esign.status}`);
+        }
+      } catch {
+        // Silent poll retry
+      }
+    }, 4000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(intervalId);
+    };
+  }, [bookingId, isExtensionBooking, esignState.status, queryClient]);
+
+  const handleInitiateEsign = async (forceReinitiate = false) => {
+    if (!bookingId || isInitiatingEsign) return;
+    const fuelValue =
+      startRideData.fuel_out_liters !== ""
+        ? Number(startRideData.fuel_out_liters)
+        : undefined;
+    const kmInValue =
+      startRideData.km_in !== "" && startRideData.km_in !== undefined
+        ? Number(startRideData.km_in)
+        : undefined;
+
+    if (kmInValue !== undefined && (isNaN(kmInValue) || kmInValue < 0)) {
+      toast.error("KM In must be a valid non-negative odometer reading");
+      return;
+    }
+
+    try {
+      setIsInitiatingEsign(true);
+      const res = await initiateEsign({
+        bookingId,
+        fuel_out_liters: fuelValue,
+        km_in: kmInValue,
+        returnUrl: `${window.location.origin}/admin/panel/bookings`,
+        forceReinitiate,
+      });
+      if (res?.esign) {
+        setEsignState(res.esign);
+        queryClient.invalidateQueries({ queryKey: ["bookings"] });
+        queryClient.invalidateQueries({ queryKey: ["bookings-paginated"] });
+        if (res.alreadyCompleted) {
+          toast.success("Agreement is already signed!");
+        } else {
+          toast.success(
+            "Rental Agreement sent for eSign. Ask the customer to sign using the link."
+          );
+        }
+      }
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.message || "Failed to send agreement for eSign"
+      );
+    } finally {
+      setIsInitiatingEsign(false);
+    }
+  };
+
+  const handleCheckEsignStatus = async () => {
+    if (!bookingId || isCheckingEsign) return;
+    try {
+      setIsCheckingEsign(true);
+      const res = await checkEsignStatus(bookingId, true);
+      if (res?.esign) {
+        setEsignState(res.esign);
+        queryClient.invalidateQueries({ queryKey: ["bookings"] });
+        queryClient.invalidateQueries({ queryKey: ["bookings-paginated"] });
+        queryClient.invalidateQueries({ queryKey: ["customers"] });
+        if (res.esign.status === "completed") {
+          toast.success("Agreement signed and saved to customer profile!");
+        } else if (res.esign.status === "pending") {
+          toast.info("Signature still pending. Waiting for customer.");
+        } else {
+          toast.error(res.esign.failureReason || `eSign ${res.esign.status}`);
+        }
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Failed to check eSign status");
+    } finally {
+      setIsCheckingEsign(false);
+    }
+  };
+
+  const handleResendEsign = async () => {
+    if (!bookingId || isResendingEsign) return;
+    try {
+      setIsResendingEsign(true);
+      await resendEsignInvitation(bookingId);
+      toast.success("eSign invitation resent to customer.");
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.message || "Failed to resend eSign invitation"
+      );
+    } finally {
+      setIsResendingEsign(false);
+    }
+  };
 
   const handleConfirm = async () => {
     if (!bookingId || isStarting) return;
+    if (!canStartRental) {
+      toast.error("Customer must sign the Rental Agreement before starting the rental.");
+      return;
+    }
     const fuelValue =
       startRideData.fuel_out_liters !== ""
         ? Number(startRideData.fuel_out_liters)
@@ -107,18 +284,18 @@ export function StartRideDialog({
         if (!open && !isStarting) onClose();
       }}
     >
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Fuel className="w-5 h-5 text-primary" /> Start Ride - Fuel &amp;
-            Odometer
+            <Fuel className="w-5 h-5 text-primary" /> Start Ride - Handover &amp;
+            eSign
           </DialogTitle>
+          <DialogDescription>
+            Record fuel &amp; odometer readings, complete customer Rental Agreement
+            eSign, then start the rental.
+          </DialogDescription>
         </DialogHeader>
-        <div className="space-y-4 py-4">
-          <p className="text-sm text-muted-foreground">
-            Enter fuel level (liters) and starting odometer reading (KM In)
-            before handing over the bike.
-          </p>
+        <div className="space-y-4 py-2">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Fuel Out (Liters)</Label>
@@ -150,6 +327,193 @@ export function StartRideDialog({
               />
             </div>
           </div>
+
+          {!isExtensionBooking && (
+            <div
+              className={`p-4 rounded-xl border space-y-3 ${
+                esignState.status === "completed"
+                  ? "bg-emerald-500/5 border-emerald-500/40"
+                  : esignState.status === "pending"
+                    ? "bg-amber-500/5 border-amber-500/30"
+                    : esignState.status === "rejected" ||
+                        esignState.status === "expired" ||
+                        esignState.status === "failed"
+                      ? "bg-red-500/5 border-red-500/40"
+                      : "bg-muted/40 border-border"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <FileCheck2
+                    className={`w-4 h-4 ${
+                      esignState.status === "completed"
+                        ? "text-emerald-500"
+                        : "text-primary"
+                    }`}
+                  />
+                  <span className="text-sm font-semibold">
+                    Rental Agreement eSign{" "}
+                    <span className="text-red-500">*</span>
+                  </span>
+                </div>
+                <Badge
+                  variant="outline"
+                  className={`text-[11px] font-bold capitalize ${
+                    esignState.status === "completed"
+                      ? "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"
+                      : esignState.status === "pending"
+                        ? "bg-amber-500/15 text-amber-500 border-amber-500/30"
+                        : esignState.status === "rejected" ||
+                            esignState.status === "expired" ||
+                            esignState.status === "failed"
+                          ? "bg-red-500/15 text-red-500 border-red-500/30"
+                          : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  {esignState.status === "completed"
+                    ? "Signed ✓"
+                    : esignState.status === "pending"
+                      ? "Pending Signature"
+                      : esignState.status === "not_initiated"
+                        ? "Required"
+                        : esignState.status}
+                </Badge>
+              </div>
+
+              {esignState.status === "not_initiated" && (
+                <div className="space-y-2">
+                  <p className="text-xs text-muted-foreground">
+                    Generate the Pipip Rental Agreement PDF and send an electronic
+                    signing link to{" "}
+                    <strong className="text-foreground">
+                      {booking?.customer_name || "the customer"}
+                    </strong>
+                    .
+                  </p>
+                  <LoadingButton
+                    type="button"
+                    size="sm"
+                    loading={isInitiatingEsign}
+                    loadingText="Sending eSign..."
+                    onClick={() => handleInitiateEsign(false)}
+                    className="gradient-sunset text-primary-foreground"
+                  >
+                    <Send className="w-3.5 h-3.5 mr-1.5" />
+                    Send Agreement for eSign
+                  </LoadingButton>
+                </div>
+              )}
+
+              {esignState.status === "pending" && (
+                <div className="space-y-2.5">
+                  <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    Waiting for customer to sign electronically. Open or share the
+                    link below:
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {esignState.esignLink && (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() =>
+                            window.open(
+                              esignState.esignLink,
+                              "_blank",
+                              "noopener,noreferrer"
+                            )
+                          }
+                          className="gradient-sunset text-primary-foreground"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5 mr-1" />
+                          Open Signing Link
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(
+                              esignState.esignLink
+                            );
+                            toast.success("Signing link copied");
+                          }}
+                        >
+                          <Copy className="w-3.5 h-3.5 mr-1" />
+                          Copy Link
+                        </Button>
+                      </>
+                    )}
+                    <LoadingButton
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      loading={isCheckingEsign}
+                      loadingText="Checking..."
+                      onClick={handleCheckEsignStatus}
+                    >
+                      <RefreshCw className="w-3.5 h-3.5 mr-1" />
+                      Check Status
+                    </LoadingButton>
+                    <LoadingButton
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      loading={isResendingEsign}
+                      loadingText="Resending..."
+                      onClick={handleResendEsign}
+                    >
+                      <Send className="w-3.5 h-3.5 mr-1" />
+                      Resend Invite
+                    </LoadingButton>
+                  </div>
+                </div>
+              )}
+
+              {(esignState.status === "rejected" ||
+                esignState.status === "expired" ||
+                esignState.status === "failed") && (
+                <div className="space-y-2">
+                  <p className="text-xs text-red-500">
+                    {esignState.failureReason ||
+                      `Agreement ${esignState.status}. Please re-send for signature.`}
+                  </p>
+                  <LoadingButton
+                    type="button"
+                    size="sm"
+                    loading={isInitiatingEsign}
+                    loadingText="Re-sending..."
+                    onClick={() => handleInitiateEsign(true)}
+                    className="gradient-sunset text-primary-foreground"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
+                    Re-initiate eSign
+                  </LoadingButton>
+                </div>
+              )}
+
+              {esignState.status === "completed" && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1.5">
+                    <CheckCircle className="w-4 h-4" />
+                    Signed &amp; saved to customer profile
+                  </span>
+                  {esignState.signedDocumentUrl && (
+                    <a
+                      href={esignState.signedDocumentUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      View Signed PDF
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
         <DialogFooter>
           <Button
@@ -157,11 +521,12 @@ export function StartRideDialog({
             disabled={isStarting}
             onClick={onClose}
           >
-            Skip
+            Cancel
           </Button>
           <LoadingButton
             loading={isStarting}
             loadingText="Starting..."
+            disabled={!canStartRental || isStarting}
             onClick={handleConfirm}
             className="gradient-sunset"
           >

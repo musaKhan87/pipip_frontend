@@ -671,7 +671,13 @@ export default function BookBike() {
 
       // 4. Open Cashfree Checkout Modal (Loaded dynamically on-demand)
       const CashfreeSDK = await loadCashfreeSDK();
-      const cashfree = new CashfreeSDK({ mode: "production" });
+      const isLocalHost =
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1";
+      const cashfreeMode =
+        import.meta.env.VITE_CASHFREE_ENV ||
+        (isLocalHost ? "sandbox" : "production");
+      const cashfree = new CashfreeSDK({ mode: cashfreeMode });
       await cashfree.checkout({
         paymentSessionId: paymentOrder.paymentSessionId,
         redirectTarget: "_modal",

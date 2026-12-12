@@ -17,15 +17,24 @@ const isLocalhost =
   (window.location.hostname === "localhost" ||
     window.location.hostname === "127.0.0.1");
 
+const isPipipCustomDomain =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "pipip.in" ||
+    window.location.hostname.endsWith(".pipip.in"));
+
+const defaultProdBackend = isPipipCustomDomain
+  ? "https://api.pipip.in"
+  : "https://pipip-backend.onrender.com";
+
 // Root backend domain (used for Socket.io, auth redirects, etc.)
 export const BACKEND_URL =
   import.meta.env.VITE_BACKEND_URL ||
-  (isLocalhost ? "" : "https://api.pipip.in");
+  (isLocalhost ? "" : defaultProdBackend);
 
 // Base API endpoint for all REST queries (e.g., /api/bikes)
 export const API_BASE_URL =
   import.meta.env.VITE_API_URL ||
-  (isLocalhost ? "/api" : "https://api.pipip.in/api");
+  (isLocalhost ? "/api" : `${defaultProdBackend}/api`);
 
 import axios from "axios";
 

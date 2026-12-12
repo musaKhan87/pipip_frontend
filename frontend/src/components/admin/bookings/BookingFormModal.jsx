@@ -4,8 +4,13 @@ import {
   AlertCircle,
   CheckCircle,
   CheckCircle2,
+  Copy,
+  ExternalLink,
+  Loader2,
   Plus,
+  RefreshCw,
   Search,
+  ShieldCheck,
   Upload,
   X,
   XCircle,
@@ -33,6 +38,57 @@ import {
 import { useBikeAvailability } from "../../../hooks/useBikeAvailability";
 import { useCustomers } from "../../../hooks/useCustomer";
 import {
+  checkAadhaarByRequestId,
+  checkAadhaarSession,
+  initiateAadhaarKyc,
+} from "../../../hooks/useSignCare";
+
+const OFFLINE_DRAFT_KEY = "pipip_offline_booking_draft";
+
+function saveOfflineDraft(formData, kycSession, usingAadhaarFlow, selectedDocs) {
+  try {
+    const serializable = { ...formData };
+    delete serializable.aadhaar_file;
+    delete serializable.license_file;
+    sessionStorage.setItem(
+      OFFLINE_DRAFT_KEY,
+      JSON.stringify({
+        data: serializable,
+        kycSession,
+        usingAadhaarFlow,
+        selectedDocs,
+        savedAt: Date.now(),
+      })
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function loadOfflineDraft() {
+  try {
+    const raw = sessionStorage.getItem(OFFLINE_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    // Expire drafts older than 2 hours
+    if (!parsed?.savedAt || Date.now() - parsed.savedAt > 2 * 60 * 60 * 1000) {
+      sessionStorage.removeItem(OFFLINE_DRAFT_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function clearOfflineDraft() {
+  try {
+    sessionStorage.removeItem(OFFLINE_DRAFT_KEY);
+  } catch {
+    // ignore
+  }
+}
+import {
   compressImageFile,
   emptyFormData,
   toLocalISO,
@@ -57,6 +113,8 @@ export default function BookingFormModal({
   updateCustomerMutation,
   adminCreateMutation,
   updateBookingMutation,
+  restoredKycRequestId = null,
+  onClearRestoredKyc,
   onClose,
 }) {
   const isEdit = mode === "edit";
@@ -90,6 +148,21 @@ export default function BookingFormModal({
   const [licensePreview, setLicensePreview] = useState(null);
   const [extraDocFiles, setExtraDocFiles] = useState([]);
   const [extraDocPreviews, setExtraDocPreviews] = useState([]);
+
+  const [kycSession, setKycSession] = useState({
+    status: "unverified",
+    transactionId: null,
+    requestId: null,
+    requestUrl: null,
+    verifiedDetails: null,
+    panDetails: null,
+    dlDetails: null,
+    failureReason: null,
+  });
+  const [selectedDocs, setSelectedDocs] = useState(["ADHAR"]);
+  const [usingAadhaarFlow, setUsingAadhaarFlow] = useState(true);
+  const [isInitiatingKyc, setIsInitiatingKyc] = useState(false);
+  const [isCheckingKyc, setIsCheckingKyc] = useState(false);
 
   const aadhaarInputRef = useRef(null);
   const licenseInputRef = useRef(null);
@@ -140,6 +213,18 @@ export default function BookingFormModal({
         return [];
       });
       setExtraDocFiles([]);
+      setKycSession({
+        status: "unverified",
+        transactionId: null,
+        requestId: null,
+        requestUrl: null,
+        verifiedDetails: null,
+        panDetails: null,
+        dlDetails: null,
+        failureReason: null,
+      });
+      setSelectedDocs(["ADHAR"]);
+      setUsingAadhaarFlow(true);
       setData(emptyFormData);
       return;
     }
@@ -242,9 +327,252 @@ export default function BookingFormModal({
     } else if (!isEdit) {
       setFormErrors({});
       setSelectedCustomerSnapshot(null);
-      setData(emptyFormData);
+      const draft = loadOfflineDraft();
+      if (draft?.data) {
+        setData({ ...emptyFormData, ...draft.data, aadhaar_file: null, license_file: null });
+        if (draft.kycSession) setKycSession(draft.kycSession);
+        if (Array.isArray(draft.selectedDocs) && draft.selectedDocs.length > 0) {
+          setSelectedDocs(draft.selectedDocs);
+        }
+        if (typeof draft.usingAadhaarFlow === "boolean") {
+          setUsingAadhaarFlow(draft.usingAadhaarFlow);
+        }
+      } else {
+        setKycSession({
+          status: "unverified",
+          transactionId: null,
+          requestId: null,
+          requestUrl: null,
+          verifiedDetails: null,
+          panDetails: null,
+          dlDetails: null,
+          failureReason: null,
+        });
+        setSelectedDocs(["ADHAR"]);
+        setData(emptyFormData);
+      }
     }
   }, [open, isEdit, booking]);
+
+  // Persist draft whenever offline create form fields or KYC session change
+  useEffect(() => {
+    if (!open || isEdit) return;
+    if (
+      data.is_new_customer ||
+      data.bike_id ||
+      data.customer_name ||
+      data.customer_phone ||
+      kycSession.transactionId
+    ) {
+      saveOfflineDraft(data, kycSession, usingAadhaarFlow, selectedDocs);
+    }
+  }, [open, isEdit, data, kycSession, usingAadhaarFlow, selectedDocs]);
+
+  const applyVerifiedKycToForm = (result) => {
+    const draftPhone = loadOfflineDraft()?.data?.customer_phone || "";
+    setData((prev) => ({
+      ...prev,
+      is_new_customer: true,
+      customer_name:
+        prev.customer_name?.trim() ||
+        result?.verifiedDetails?.name ||
+        prev.customer_name,
+      customer_phone:
+        prev.customer_phone?.trim() ||
+        draftPhone.trim() ||
+        result?.verifiedDetails?.phone ||
+        prev.customer_phone,
+      customer_location:
+        prev.customer_location?.trim() ||
+        result?.verifiedDetails?.address ||
+        prev.customer_location,
+    }));
+  };
+
+  // When returning from DigiLocker redirectUrl (?kyc_return=1&request_id=...), verify & populate
+  useEffect(() => {
+    if (!open || isEdit || !restoredKycRequestId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const result = await checkAadhaarByRequestId(restoredKycRequestId, true);
+        if (cancelled || !result) return;
+        setKycSession({
+          status: result.status || "pending",
+          transactionId: result.transactionId || null,
+          requestId: result.requestId || restoredKycRequestId,
+          requestUrl: result.requestUrl || null,
+          verifiedDetails: result.verifiedDetails || null,
+          panDetails: result.panDetails || null,
+          dlDetails: result.dlDetails || null,
+          failureReason: result.failureReason || null,
+        });
+        applyVerifiedKycToForm(result);
+        if (result.status === "verified") {
+          clearError("aadhaar_kyc");
+          clearError("aadhaar_file");
+          if (result.dlDetails?.status === "verified") {
+            clearError("license_file");
+          }
+          toast.success("DigiLocker KYC verified!");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          toast.error(err?.response?.data?.message || "Could not refresh DigiLocker session");
+        }
+      } finally {
+        onClearRestoredKyc?.();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, isEdit, restoredKycRequestId]);
+
+  // Auto-poll SignCare DigiLocker session while New Customer verification is pending
+  useEffect(() => {
+    if (
+      !open ||
+      isEdit ||
+      !data.is_new_customer ||
+      kycSession.status !== "pending" ||
+      !kycSession.transactionId
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    const intervalId = setInterval(async () => {
+      if (cancelled) return;
+      try {
+        const result = await checkAadhaarSession(kycSession.transactionId);
+        if (cancelled) return;
+        if (result?.status && result.status !== "pending") {
+          setKycSession((prev) => ({
+            ...prev,
+            status: result.status,
+            verifiedDetails: result.verifiedDetails || null,
+            panDetails: result.panDetails || null,
+            dlDetails: result.dlDetails || null,
+            failureReason: result.failureReason || null,
+          }));
+          if (result.status === "verified") {
+            clearError("aadhaar_kyc");
+            clearError("aadhaar_file");
+            if (result.dlDetails?.status === "verified") {
+              clearError("license_file");
+            }
+            applyVerifiedKycToForm(result);
+            toast.success("DigiLocker KYC verified!");
+          } else if (result.status === "failed" || result.status === "expired") {
+            toast.error(
+              result.failureReason || "DigiLocker verification failed."
+            );
+          }
+        }
+      } catch {
+        // Ignore transient poll errors; user can also refresh manually
+      }
+    }, 3500);
+
+    return () => {
+      cancelled = true;
+      clearInterval(intervalId);
+    };
+  }, [
+    open,
+    isEdit,
+    data.is_new_customer,
+    kycSession.status,
+    kycSession.transactionId,
+  ]);
+
+  const handleStartDigiLockerKyc = async (forceAadhaar = usingAadhaarFlow) => {
+    if (isInitiatingKyc) return;
+    if (!forceAadhaar && !(data.customer_phone || "").replace(/\D/g, "").slice(-10)) {
+      toast.error("Enter the customer's 10-digit mobile number first, or use the Aadhaar OTP Flow.");
+      return;
+    }
+    try {
+      setIsInitiatingKyc(true);
+      const returnUrl = `${window.location.origin}${window.location.pathname}`;
+      const docsToRequest = selectedDocs.includes("ADHAR")
+        ? selectedDocs
+        : ["ADHAR", ...selectedDocs];
+      const result = await initiateAadhaarKyc({
+        usingAadhaar: forceAadhaar,
+        mobileNumber: forceAadhaar ? "" : data.customer_phone,
+        returnUrl,
+        docs: docsToRequest,
+        forceReinitiate: true,
+      });
+
+      const nextSession = {
+        status: "pending",
+        transactionId: result.transactionId,
+        requestId: result.requestId,
+        requestUrl: result.requestUrl,
+        verifiedDetails: null,
+        panDetails: null,
+        dlDetails: null,
+        failureReason: null,
+      };
+      setKycSession(nextSession);
+      saveOfflineDraft(data, nextSession, forceAadhaar, docsToRequest);
+      clearError("aadhaar_kyc");
+
+      if (result.requestUrl) {
+        const popup = window.open(result.requestUrl, "_blank", "noopener,noreferrer");
+        if (!popup) {
+          window.location.href = result.requestUrl;
+          return;
+        }
+      }
+      toast.success(
+        "DigiLocker link opened. Complete consent for the selected documents, then wait for verification."
+      );
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.message ||
+          "Failed to initiate DigiLocker verification"
+      );
+    } finally {
+      setIsInitiatingKyc(false);
+    }
+  };
+
+  const handleRefreshDigiLockerStatus = async () => {
+    if (!kycSession.transactionId || isCheckingKyc) return;
+    try {
+      setIsCheckingKyc(true);
+      const result = await checkAadhaarSession(kycSession.transactionId, true);
+      setKycSession((prev) => ({
+        ...prev,
+        status: result.status || prev.status,
+        verifiedDetails: result.verifiedDetails || prev.verifiedDetails,
+        panDetails: result.panDetails || prev.panDetails,
+        dlDetails: result.dlDetails || prev.dlDetails,
+        failureReason: result.failureReason || null,
+      }));
+      if (result.status === "verified") {
+        clearError("aadhaar_kyc");
+        clearError("aadhaar_file");
+        if (result.dlDetails?.status === "verified") {
+          clearError("license_file");
+        }
+        applyVerifiedKycToForm(result);
+        toast.success("DigiLocker KYC verified successfully!");
+      } else if (result.status === "pending") {
+        toast.info("Verification still pending. Ask the customer to complete DigiLocker consent.");
+      } else {
+        toast.error(result.failureReason || "Verification did not succeed.");
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Failed to check KYC status");
+    } finally {
+      setIsCheckingKyc(false);
+    }
+  };
 
   // Debounced + AbortController availability check
   useEffect(() => {
@@ -454,11 +782,16 @@ export default function BookingFormModal({
           errors.customer_phone = "Enter a valid 10-digit phone number";
           missingLabels.push("Valid Phone Number");
         }
-        if (!data.aadhaar_file) {
+        if (kycSession.status !== "verified") {
+          errors.aadhaar_kyc =
+            "Please complete DigiLocker Aadhaar verification before creating a new customer";
+          missingLabels.push("Aadhaar DigiLocker KYC");
+        }
+        if (!data.aadhaar_file && kycSession.status !== "verified") {
           errors.aadhaar_file = "Aadhaar Card photo is required";
           missingLabels.push("Aadhaar Photo");
         }
-        if (!data.license_file) {
+        if (!data.license_file && kycSession.dlDetails?.status !== "verified") {
           errors.license_file = "License photo is required";
           missingLabels.push("License Photo");
         }
@@ -519,8 +852,12 @@ export default function BookingFormModal({
       if (data.is_new_customer) {
         const [compressedAadhaar, compressedLicense, ...compressedExtras] =
           await Promise.all([
-            compressImageFile(data.aadhaar_file),
-            compressImageFile(data.license_file),
+            data.aadhaar_file
+              ? compressImageFile(data.aadhaar_file)
+              : Promise.resolve(null),
+            data.license_file
+              ? compressImageFile(data.license_file)
+              : Promise.resolve(null),
             ...(extraDocFiles || []).map((f) => compressImageFile(f)),
           ]);
 
@@ -528,8 +865,20 @@ export default function BookingFormModal({
         customerFormData.append("name", finalCustomerName);
         customerFormData.append("phone", finalCustomerPhone);
         customerFormData.append("email", data.customer_email || "");
-        customerFormData.append("aadhaar_image", compressedAadhaar);
-        customerFormData.append("license_image", compressedLicense);
+        customerFormData.append("address", finalCustomerLocation || "");
+        customerFormData.append("require_aadhaar_kyc", "true");
+        if (kycSession.transactionId) {
+          customerFormData.append(
+            "aadhaar_transaction_id",
+            kycSession.transactionId
+          );
+        }
+        if (compressedAadhaar) {
+          customerFormData.append("aadhaar_image", compressedAadhaar);
+        }
+        if (compressedLicense) {
+          customerFormData.append("license_image", compressedLicense);
+        }
         compressedExtras.forEach((file) => {
           customerFormData.append("extra_documents", file);
         });
@@ -641,8 +990,12 @@ export default function BookingFormModal({
       bookingData.append("fuel_quantity", data.fuel_quantity || 0);
       bookingData.append("notes", data.notes || "");
       bookingData.append("remarks", data.remarks || "");
+      if (data.is_new_customer && kycSession.transactionId) {
+        bookingData.append("aadhaar_kyc_ref", kycSession.transactionId);
+      }
 
       await adminCreateMutation.mutateAsync(bookingData);
+      clearOfflineDraft();
       toast.success("Booking created successfully!");
       onClose();
     } catch (err) {
@@ -1297,6 +1650,7 @@ export default function BookingFormModal({
                   clearError("customer_id");
                   clearError("customer_name");
                   clearError("customer_phone");
+                  clearError("aadhaar_kyc");
                   clearError("aadhaar_file");
                   clearError("license_file");
                 }}
@@ -1524,6 +1878,328 @@ export default function BookingFormModal({
 
       {!isEdit && data.is_new_customer && (
         <div className="space-y-4">
+          <div
+            data-field="aadhaar_kyc"
+            data-error={formErrors.aadhaar_kyc ? "true" : "false"}
+            className={`p-4 rounded-xl border space-y-3 ${
+              kycSession.status === "verified"
+                ? "bg-emerald-500/5 border-emerald-500/40"
+                : formErrors.aadhaar_kyc
+                  ? "bg-red-500/5 border-red-500"
+                  : "bg-muted/40 border-border"
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ShieldCheck
+                  className={`w-4 h-4 ${
+                    kycSession.status === "verified"
+                      ? "text-emerald-500"
+                      : "text-primary"
+                  }`}
+                />
+                <span className="text-sm font-semibold">
+                  Aadhaar Verification (DigiLocker){" "}
+                  <span className="text-red-500">*</span>
+                </span>
+              </div>
+              <span
+                className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                  kycSession.status === "verified"
+                    ? "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"
+                    : kycSession.status === "pending"
+                      ? "bg-amber-500/15 text-amber-500 border-amber-500/30"
+                      : kycSession.status === "failed" ||
+                          kycSession.status === "expired"
+                        ? "bg-red-500/15 text-red-500 border-red-500/30"
+                        : "bg-muted text-muted-foreground border-border"
+                }`}
+              >
+                {kycSession.status === "verified"
+                  ? "Verified ✓"
+                  : kycSession.status === "pending"
+                    ? "Pending DigiLocker"
+                    : kycSession.status === "failed"
+                      ? "Failed"
+                      : kycSession.status === "expired"
+                        ? "Expired"
+                        : "Required"}
+              </span>
+            </div>
+
+            {kycSession.status !== "verified" && (
+              <>
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                    Documents to Fetch from DigiLocker
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3 text-xs">
+                    <label className="flex items-center gap-1.5 opacity-90">
+                      <input type="checkbox" checked disabled />
+                      <span>Aadhaar (Required)</span>
+                    </label>
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={selectedDocs.includes("PANCR")}
+                        onChange={(e) => {
+                          setSelectedDocs((prev) =>
+                            e.target.checked
+                              ? [...new Set([...prev, "PANCR"])]
+                              : prev.filter((d) => d !== "PANCR")
+                          );
+                        }}
+                      />
+                      <span>PAN Card (Optional)</span>
+                    </label>
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={selectedDocs.includes("DRVLC")}
+                        onChange={(e) => {
+                          setSelectedDocs((prev) =>
+                            e.target.checked
+                              ? [...new Set([...prev, "DRVLC"])]
+                              : prev.filter((d) => d !== "DRVLC")
+                          );
+                        }}
+                      />
+                      <span>Driving Licence (Optional)</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                  <label className="flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="digilocker_flow"
+                      checked={usingAadhaarFlow}
+                      onChange={() => setUsingAadhaarFlow(true)}
+                    />
+                    <span>Aadhaar OTP Flow (Recommended)</span>
+                  </label>
+                  <label className="flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="digilocker_flow"
+                      checked={!usingAadhaarFlow}
+                      onChange={() => setUsingAadhaarFlow(false)}
+                    />
+                    <span>Mobile Number Flow</span>
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <LoadingButton
+                    type="button"
+                    size="sm"
+                    loading={isInitiatingKyc}
+                    loadingText="Opening DigiLocker..."
+                    onClick={() => handleStartDigiLockerKyc(usingAadhaarFlow)}
+                    className="gradient-sunset text-primary-foreground"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 mr-1.5" />
+                    {kycSession.status === "pending"
+                      ? "Re-open / New DigiLocker Link"
+                      : "Verify Aadhaar via DigiLocker"}
+                  </LoadingButton>
+
+                  {kycSession.status === "pending" && kycSession.requestUrl && (
+                    <>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          window.open(
+                            kycSession.requestUrl,
+                            "_blank",
+                            "noopener,noreferrer"
+                          )
+                        }
+                      >
+                        <ExternalLink className="w-3.5 h-3.5 mr-1" />
+                        Open Link
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(kycSession.requestUrl);
+                          toast.success("DigiLocker link copied");
+                        }}
+                      >
+                        <Copy className="w-3.5 h-3.5 mr-1" />
+                        Copy
+                      </Button>
+                      <LoadingButton
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        loading={isCheckingKyc}
+                        loadingText="Checking..."
+                        onClick={handleRefreshDigiLockerStatus}
+                      >
+                        <RefreshCw className="w-3.5 h-3.5 mr-1" />
+                        Check Status
+                      </LoadingButton>
+                    </>
+                  )}
+                </div>
+
+                {kycSession.status === "pending" && (
+                  <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    Waiting for customer to complete DigiLocker Aadhaar OTP &amp;
+                    PIN consent...
+                  </p>
+                )}
+
+                {(kycSession.status === "failed" ||
+                  kycSession.status === "expired") && (
+                  <div className="text-xs text-red-500 space-y-1">
+                    <p>
+                      {kycSession.failureReason ||
+                        "Verification failed or expired."}
+                    </p>
+                    {!usingAadhaarFlow && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUsingAadhaarFlow(true);
+                          handleStartDigiLockerKyc(true);
+                        }}
+                        className="underline font-semibold text-primary cursor-pointer"
+                      >
+                        Retry with Aadhaar OTP Flow (Recommended)
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {formErrors.aadhaar_kyc && (
+                  <p className="text-xs text-red-500">
+                    {formErrors.aadhaar_kyc}
+                  </p>
+                )}
+              </>
+            )}
+
+            {kycSession.status === "verified" && kycSession.verifiedDetails && (
+              <div className="space-y-2.5 text-xs bg-background/70 p-3 rounded-lg border border-emerald-500/20">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <span className="text-muted-foreground">Verified Name:</span>{" "}
+                    <strong className="text-foreground">
+                      {kycSession.verifiedDetails.name || "—"}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Aadhaar:</span>{" "}
+                    <strong className="font-mono text-foreground">
+                      {kycSession.verifiedDetails.masked_aadhaar || "Verified"}
+                    </strong>
+                  </div>
+                  {kycSession.verifiedDetails.care_of && (
+                    <div>
+                      <span className="text-muted-foreground">Care Of:</span>{" "}
+                      <strong className="text-foreground">
+                        {kycSession.verifiedDetails.care_of}
+                      </strong>
+                    </div>
+                  )}
+                  {kycSession.verifiedDetails.dob && (
+                    <div>
+                      <span className="text-muted-foreground">DOB:</span>{" "}
+                      <strong className="text-foreground">
+                        {kycSession.verifiedDetails.dob}
+                      </strong>
+                    </div>
+                  )}
+                  {kycSession.verifiedDetails.gender && (
+                    <div>
+                      <span className="text-muted-foreground">Gender:</span>{" "}
+                      <strong className="text-foreground">
+                        {kycSession.verifiedDetails.gender}
+                      </strong>
+                    </div>
+                  )}
+                  {kycSession.verifiedDetails.pincode && (
+                    <div>
+                      <span className="text-muted-foreground">Pincode / State:</span>{" "}
+                      <strong className="text-foreground">
+                        {kycSession.verifiedDetails.pincode}
+                        {kycSession.verifiedDetails.state
+                          ? ` (${kycSession.verifiedDetails.state})`
+                          : ""}
+                      </strong>
+                    </div>
+                  )}
+                  {kycSession.verifiedDetails.address && (
+                    <div className="sm:col-span-2">
+                      <span className="text-muted-foreground">Complete Address:</span>{" "}
+                      <strong className="text-foreground">
+                        {kycSession.verifiedDetails.address}
+                      </strong>
+                    </div>
+                  )}
+                </div>
+
+                {kycSession.panDetails?.status === "verified" && (
+                  <div className="pt-2 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    <div className="sm:col-span-2 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                      PAN Card Fetched ✓
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">PAN Number:</span>{" "}
+                      <strong className="font-mono text-foreground">
+                        {kycSession.panDetails.pan_number || "—"}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Name:</span>{" "}
+                      <strong className="text-foreground">
+                        {kycSession.panDetails.name || "—"}
+                      </strong>
+                    </div>
+                  </div>
+                )}
+
+                {kycSession.dlDetails?.status === "verified" && (
+                  <div className="pt-2 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    <div className="sm:col-span-2 text-[11px] font-bold text-blue-600 dark:text-blue-400">
+                      Driving Licence Fetched ✓
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">DL Number:</span>{" "}
+                      <strong className="font-mono text-foreground">
+                        {kycSession.dlDetails.dl_number || "—"}
+                      </strong>
+                    </div>
+                    {kycSession.dlDetails.valid_till && (
+                      <div>
+                        <span className="text-muted-foreground">Valid Till:</span>{" "}
+                        <strong className="text-foreground">
+                          {kycSession.dlDetails.valid_till}
+                        </strong>
+                      </div>
+                    )}
+                    {kycSession.dlDetails.vehicle_classes?.length > 0 && (
+                      <div className="sm:col-span-2">
+                        <span className="text-muted-foreground">Classes:</span>{" "}
+                        <strong className="text-foreground">
+                          {kycSession.dlDetails.vehicle_classes.join(", ")}
+                        </strong>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
             Documents
           </h3>
@@ -1533,7 +2209,10 @@ export default function BookingFormModal({
               data-field="aadhaar_file"
               data-error={formErrors.aadhaar_file ? "true" : "false"}
             >
-              <RequiredLabel>Aadhaar Card Photo</RequiredLabel>
+              <RequiredLabel required={kycSession.status !== "verified"}>
+                Aadhaar Card Photo{" "}
+                {kycSession.status === "verified" ? "(optional)" : ""}
+              </RequiredLabel>
               <div
                 onClick={() => aadhaarInputRef.current?.click()}
                 className={`border-2 border-dashed rounded-xl p-4 text-center cursor-pointer hover:border-primary/50 transition-colors min-h-[100px] flex items-center justify-center ${
@@ -1580,7 +2259,10 @@ export default function BookingFormModal({
               data-field="license_file"
               data-error={formErrors.license_file ? "true" : "false"}
             >
-              <RequiredLabel>License Photo</RequiredLabel>
+              <RequiredLabel required={kycSession.dlDetails?.status !== "verified"}>
+                License Photo{" "}
+                {kycSession.dlDetails?.status === "verified" ? "(optional)" : ""}
+              </RequiredLabel>
               <div
                 onClick={() => licenseInputRef.current?.click()}
                 className={`border-2 border-dashed rounded-xl p-4 text-center cursor-pointer hover:border-primary/50 transition-colors min-h-[100px] flex items-center justify-center ${

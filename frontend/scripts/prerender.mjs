@@ -261,7 +261,9 @@ async function fetchJsonSafe(url) {
 }
 
 async function prefetchPublicCatalog() {
-  const apiBase = (process.env.VITE_API_URL || "https://api.pipip.in/api").replace(
+  const apiBase = (
+    process.env.VITE_API_URL || "https://pipip-backend.onrender.com/api"
+  ).replace(
     /\/+$/,
     ""
   );

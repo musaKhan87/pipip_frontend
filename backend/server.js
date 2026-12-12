@@ -74,7 +74,9 @@ const io = new Server(server, {
     origin: [
       "https://www.pipip.in",   // 👈 Fixed: Added without trailing slash
       "https://www.pipip.in/",  // Keeps the existing one safe
+      "https://pipip-frontend.onrender.com",
       "http://localhost:5173",  // Recommended: Add local frontend port if you develop locally
+      ...(process.env.BASE_URL ? [process.env.BASE_URL.replace(/\/$/, "")] : []),
     ],
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
@@ -92,9 +94,11 @@ app.use(compression());
 const allowedOrigins = [
   "https://www.pipip.in",
   "https://pipip.in",
+  "https://pipip-frontend.onrender.com",
   "http://localhost:5173",
   "http://localhost:5174",
   "http://localhost:3000",
+  ...(process.env.BASE_URL ? [process.env.BASE_URL.replace(/\/$/, "")] : []),
 ];
 
 const corsOptions = {
@@ -104,7 +108,8 @@ const corsOptions = {
     if (
       allowedOrigins.includes(cleanOrigin) ||
       cleanOrigin.endsWith(".pipip.in") ||
-      cleanOrigin.startsWith("http://localhost:")
+      cleanOrigin.startsWith("http://localhost:") ||
+      cleanOrigin.startsWith("http://127.0.0.1:")
     ) {
       callback(null, true);
     } else {
@@ -125,20 +130,13 @@ app.use(cors(corsOptions));
 
 // Global Rate Limiter: 200 requests per minute per IP
 const rateLimit = require("express-rate-limit");
+const { getClientIp } = require("./middleware/rateLimiter");
 const globalApiLimiter = rateLimit({
   windowMs: 1 * 60 * 1000,
   max: 200,
   standardHeaders: true,
   legacyHeaders: false,
-  validate: false,
-  keyGenerator: (req) => {
-    return (
-      req.headers["cf-connecting-ip"] ||
-      req.headers["x-forwarded-for"]?.split(",")[0].trim() ||
-      req.ip ||
-      "127.0.0.1"
-    );
-  },
+  keyGenerator: (req) => getClientIp(req),
   message: { message: "Too many requests from this IP, please try again in a minute." },
 });
 app.use("/api", globalApiLimiter);
@@ -148,6 +146,8 @@ const verifyClient = require("./middleware/verifyClient");
 app.use("/api", verifyClient);
 
 app.use('/api/payment/webhook', express.raw({ type: 'application/json', limit: '1mb' }));
+app.use('/api/esign/webhook', express.json({ limit: '25mb' }));
+app.use('/api/kyc/aadhaar/webhook', express.json({ limit: '5mb' }));
 
 app.use(express.json({ limit: "25kb" }));
 app.use(express.urlencoded({ extended: true, limit: "25kb" }));
@@ -185,6 +185,8 @@ app.use("/api/expenses", require("./routes/ExpenseRoute"));
 app.use("/api/daily-accounts", require("./routes/DailyAccountRoutes"));
 app.use("/api/daily-reports", require("./routes/dailyReportRoutes"));
 app.use("/api/vehicle-services", require("./routes/VehicleServiceHistoryRoutes"));
+app.use("/api/esign", require("./routes/esign.routes"));
+app.use("/api/kyc/aadhaar", require("./routes/aadhaar.routes"));
 
 // 5. Socket.io Connection Monitoring Log
 io.on("connection", (socket) => {
