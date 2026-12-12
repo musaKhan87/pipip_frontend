@@ -4,6 +4,10 @@ const Customer = require("../models/Customer");
 const Booking = require("../models/Booking");
 const signcareService = require("../services/signcare.service");
 const { logAudit, getClientIp } = require("../utils/auditLogger");
+const {
+  uploadBase64ImageToCloudinary,
+  uploadAadhaarPdfToCloudinary,
+} = require("../utils/cloudinaryPdf");
 
 function sanitizeVerificationResponse(doc) {
   if (!doc) return null;
@@ -37,14 +41,61 @@ async function syncKycRecordFromSignCare(kycDoc, parsedResult, req = null) {
     ...(parsedResult.providerMetadata || {}),
   };
 
+  const reqDocs = Array.isArray(kycDoc.requested_docs) ? kycDoc.requested_docs : ["ADHAR"];
+
   if (parsedResult.status === "verified" && parsedResult.verifiedDetails) {
-    kycDoc.verified_details = parsedResult.verifiedDetails;
+    const existingPhotoUrl = kycDoc.verified_details?.photo_url || null;
+    const existingPdfUrl = kycDoc.verified_details?.aadhaar_pdf_url || null;
+    const photoBase64 = parsedResult.aadhaarAssets?.photoBase64 || null;
+    const pdfBase64 = parsedResult.aadhaarAssets?.pdfBase64 || null;
+
+    let photoUrl = existingPhotoUrl;
+    let aadhaarPdfUrl = existingPdfUrl;
+    const uploadTasks = [];
+
+    if (!photoUrl && photoBase64) {
+      uploadTasks.push(
+        uploadBase64ImageToCloudinary(photoBase64, {
+          folder: "pipip/aadhaar-kyc",
+          publicId: `aadhaar_photo_${kycDoc.transaction_id || kycDoc.request_id}`,
+        })
+          .then((url) => {
+            if (url) photoUrl = url;
+          })
+          .catch((err) => {
+            console.warn("[SignCare Aadhaar Photo Upload Warning]:", err.message);
+          })
+      );
+    }
+
+    if (!aadhaarPdfUrl && pdfBase64) {
+      uploadTasks.push(
+        uploadAadhaarPdfToCloudinary(pdfBase64, {
+          transactionId: kycDoc.transaction_id || kycDoc.request_id,
+        })
+          .then((url) => {
+            if (url) aadhaarPdfUrl = url;
+          })
+          .catch((err) => {
+            console.warn("[SignCare Aadhaar PDF Upload Warning]:", err.message);
+          })
+      );
+    }
+
+    if (uploadTasks.length > 0) {
+      await Promise.all(uploadTasks);
+    }
+
+    kycDoc.verified_details = {
+      ...parsedResult.verifiedDetails,
+      photo_url: photoUrl,
+      aadhaar_pdf_url: aadhaarPdfUrl,
+    };
     kycDoc.failure_reason = null;
     if (!kycDoc.verified_at) {
       kycDoc.verified_at = new Date();
     }
 
-    const reqDocs = Array.isArray(kycDoc.requested_docs) ? kycDoc.requested_docs : ["ADHAR"];
     if (reqDocs.includes("PANCR") && parsedResult.panDetails?.status === "verified") {
       kycDoc.pan_details = parsedResult.panDetails;
     } else {
@@ -82,6 +133,12 @@ async function syncKycRecordFromSignCare(kycDoc, parsedResult, req = null) {
       }
       kycUpdate["aadhaar_kyc.verified_at"] = kycDoc.verified_at;
       kycUpdate["aadhaar_kyc.failure_reason"] = null;
+      if (kycDoc.verified_details.photo_url) {
+        kycUpdate["aadhaar_kyc.photo_url"] = kycDoc.verified_details.photo_url;
+      }
+      if (kycDoc.verified_details.aadhaar_pdf_url) {
+        kycUpdate["aadhaar_kyc.aadhaar_pdf_url"] = kycDoc.verified_details.aadhaar_pdf_url;
+      }
       kycUpdate.id_proof_type = "Aadhaar (DigiLocker)";
       if (kycDoc.verified_details.masked_aadhaar) {
         kycUpdate.id_proof_number = kycDoc.verified_details.masked_aadhaar;
@@ -111,9 +168,14 @@ async function syncKycRecordFromSignCare(kycDoc, parsedResult, req = null) {
         kycUpdate["dl_kyc.verified_at"] = kycDoc.dl_details.verified_at || kycDoc.verified_at;
       }
 
-      const existingCustomer = await Customer.findById(kycDoc.customer_id).select("address").lean();
+      const existingCustomer = await Customer.findById(kycDoc.customer_id)
+        .select("address aadhaar_image_url")
+        .lean();
       if (existingCustomer && !existingCustomer.address && kycDoc.verified_details.address) {
         kycUpdate.address = kycDoc.verified_details.address;
+      }
+      if (existingCustomer && !existingCustomer.aadhaar_image_url && kycDoc.verified_details.photo_url) {
+        kycUpdate.aadhaar_image_url = kycDoc.verified_details.photo_url;
       }
     } else if (kycDoc.status === "failed" || kycDoc.status === "expired") {
       kycUpdate["aadhaar_kyc.failure_reason"] = kycDoc.failure_reason;

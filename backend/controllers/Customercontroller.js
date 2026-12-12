@@ -76,8 +76,13 @@ exports.createCustomer = async (req, res) => {
         address_parts: kycDoc.verified_details.address_parts || {},
         verified_at: kycDoc.verified_at || new Date(),
         failure_reason: null,
+        photo_url: kycDoc.verified_details.photo_url || null,
+        aadhaar_pdf_url: kycDoc.verified_details.aadhaar_pdf_url || null,
         provider: "signcare_digilocker",
       };
+      if (!customerPayload.aadhaar_image_url && kycDoc.verified_details.photo_url) {
+        customerPayload.aadhaar_image_url = kycDoc.verified_details.photo_url;
+      }
       const reqDocs = Array.isArray(kycDoc.requested_docs) ? kycDoc.requested_docs : ["ADHAR"];
       if (reqDocs.includes("PANCR") && kycDoc.pan_details?.status === "verified") {
         customerPayload.pan_kyc = {

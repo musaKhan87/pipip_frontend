@@ -72,6 +72,8 @@ const kycVerificationSchema = new mongoose.Schema(
       pincode: { type: String, default: null },
       state: { type: String, default: null },
       care_of: { type: String, default: null },
+      photo_url: { type: String, default: null },
+      aadhaar_pdf_url: { type: String, default: null },
     },
     pan_details: {
       status: {

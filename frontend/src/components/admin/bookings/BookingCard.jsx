@@ -22,6 +22,7 @@ import {
   Download,
   FileCheck2,
   ShieldCheck,
+  ExternalLink,
 } from "lucide-react";
 import { Card, CardContent } from "../../ui/card";
 import { Badge } from "../../ui/badge";
@@ -443,7 +444,11 @@ const BookingCard = memo(function BookingCard({
                 {(booking.customers?.aadhaar_kyc?.status === "verified" ||
                   booking.customer_id?.aadhaar_kyc?.status === "verified") && (
                   <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
-                    <ShieldCheck className="w-2.5 h-2.5" /> Aadhaar KYC ✓
+                    <ShieldCheck className="w-2.5 h-2.5" />{" "}
+                    {booking.customers?.aadhaar_kyc?.masked_aadhaar ||
+                      booking.customer_id?.aadhaar_kyc?.masked_aadhaar ||
+                      "Aadhaar KYC"}{" "}
+                    ✓
                   </span>
                 )}
                 {booking.esign?.status === "completed" ? (
@@ -769,21 +774,145 @@ const BookingCard = memo(function BookingCard({
                   </div>
                 )}
 
-                {(booking.customers?.aadhaar_kyc?.status === "verified" ||
-                  booking.customer_id?.aadhaar_kyc?.status === "verified") && (
-                  <div>
-                    <span className="text-xs text-muted-foreground uppercase">
-                      Aadhaar KYC
-                    </span>
-                    <p className="font-medium text-emerald-500 text-xs sm:text-sm">
-                      Verified (
-                      {booking.customers?.aadhaar_kyc?.masked_aadhaar ||
-                        booking.customer_id?.aadhaar_kyc?.masked_aadhaar ||
-                        "DigiLocker"}
-                      )
-                    </p>
-                  </div>
-                )}
+                {(() => {
+                  const cust = booking.customers || booking.customer_id || {};
+                  const aadhaarKyc = cust.aadhaar_kyc;
+                  const aadhaarPhoto =
+                    aadhaarKyc?.photo_url || cust.aadhaar_image_url || null;
+                  const licensePhoto = cust.license_image_url || null;
+                  const hasAadhaarVerified = aadhaarKyc?.status === "verified";
+                  const hasPanVerified = cust.pan_kyc?.status === "verified";
+                  const hasDlVerified = cust.dl_kyc?.status === "verified";
+                  if (
+                    !hasAadhaarVerified &&
+                    !aadhaarPhoto &&
+                    !licensePhoto &&
+                    !hasPanVerified &&
+                    !hasDlVerified
+                  ) {
+                    return null;
+                  }
+                  return (
+                    <div className="col-span-2 sm:col-span-3 lg:col-span-4 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          Aadhaar &amp; KYC Documents
+                        </span>
+                        {aadhaarKyc?.aadhaar_pdf_url && (
+                          <a
+                            href={aadhaarKyc.aadhaar_pdf_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                          >
+                            <ExternalLink className="w-3 h-3" /> Aadhaar PDF
+                          </a>
+                        )}
+                      </div>
+                      <div className="flex flex-col sm:flex-row gap-3 items-start text-xs">
+                        <div className="flex items-center gap-2 shrink-0">
+                          {aadhaarPhoto && (
+                            <button
+                              type="button"
+                              onClick={() => onPreviewImage(aadhaarPhoto)}
+                              className="group relative rounded-lg overflow-hidden border border-emerald-500/30 bg-background cursor-pointer"
+                              title="Click to enlarge Aadhaar image"
+                            >
+                              <img
+                                src={aadhaarPhoto}
+                                alt="Aadhaar"
+                                className="w-16 h-20 object-cover group-hover:scale-105 transition-transform"
+                              />
+                              <span className="block text-[9px] font-semibold text-center bg-muted/80 py-0.5 px-1">
+                                Aadhaar
+                              </span>
+                            </button>
+                          )}
+                          {licensePhoto && (
+                            <button
+                              type="button"
+                              onClick={() => onPreviewImage(licensePhoto)}
+                              className="group relative rounded-lg overflow-hidden border border-border bg-background cursor-pointer"
+                              title="Click to enlarge License image"
+                            >
+                              <img
+                                src={licensePhoto}
+                                alt="License"
+                                className="w-16 h-20 object-cover group-hover:scale-105 transition-transform"
+                              />
+                              <span className="block text-[9px] font-semibold text-center bg-muted/80 py-0.5 px-1">
+                                License
+                              </span>
+                            </button>
+                          )}
+                        </div>
+                        <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-1 w-full">
+                          {hasAadhaarVerified && (
+                            <>
+                              <div>
+                                <span className="text-muted-foreground">Aadhaar No:</span>{" "}
+                                <strong className="font-mono text-emerald-600 dark:text-emerald-400">
+                                  {aadhaarKyc.masked_aadhaar || "Verified"}
+                                </strong>
+                              </div>
+                              {aadhaarKyc.verified_name && (
+                                <div>
+                                  <span className="text-muted-foreground">Name:</span>{" "}
+                                  <strong>{aadhaarKyc.verified_name}</strong>
+                                </div>
+                              )}
+                              {aadhaarKyc.verified_dob && (
+                                <div>
+                                  <span className="text-muted-foreground">DOB:</span>{" "}
+                                  <strong>{aadhaarKyc.verified_dob}</strong>
+                                </div>
+                              )}
+                              {aadhaarKyc.verified_gender && (
+                                <div>
+                                  <span className="text-muted-foreground">Gender:</span>{" "}
+                                  <strong>{aadhaarKyc.verified_gender}</strong>
+                                </div>
+                              )}
+                              {(aadhaarKyc.verified_care_of ||
+                                aadhaarKyc.address_parts?.care_of) && (
+                                <div>
+                                  <span className="text-muted-foreground">Care Of:</span>{" "}
+                                  <strong>
+                                    {aadhaarKyc.verified_care_of ||
+                                      aadhaarKyc.address_parts?.care_of}
+                                  </strong>
+                                </div>
+                              )}
+                              {aadhaarKyc.verified_address && (
+                                <div className="sm:col-span-2 lg:col-span-3">
+                                  <span className="text-muted-foreground">Aadhaar Address:</span>{" "}
+                                  <strong>{aadhaarKyc.verified_address}</strong>
+                                </div>
+                              )}
+                            </>
+                          )}
+                          {hasPanVerified && (
+                            <div>
+                              <span className="text-muted-foreground">PAN:</span>{" "}
+                              <strong className="font-mono">
+                                {cust.pan_kyc.pan_number || "Verified"}
+                              </strong>
+                            </div>
+                          )}
+                          {hasDlVerified && (
+                            <div>
+                              <span className="text-muted-foreground">DL:</span>{" "}
+                              <strong className="font-mono">
+                                {cust.dl_kyc.dl_number || "Verified"}
+                              </strong>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {booking.esign?.status &&
                   booking.esign.status !== "not_initiated" && (

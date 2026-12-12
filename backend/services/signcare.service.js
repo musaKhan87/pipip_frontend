@@ -153,6 +153,9 @@ function extractCompleteAddress(detailsObj = {}, dataXml = null) {
     (typeof detailsObj?.split_address === "object" && detailsObj.split_address !== null
       ? detailsObj.split_address
       : null) ||
+    (typeof detailsObj?.addressDetails === "object" && detailsObj.addressDetails !== null
+      ? detailsObj.addressDetails
+      : null) ||
     {};
 
   const addressParts = {
@@ -185,6 +188,8 @@ function extractCompleteAddress(detailsObj = {}, dataXml = null) {
       detailsObj?.landmark,
       nestedAddr?.lm,
       nestedAddr?.landmark,
+      detailsObj?.addressLine3,
+      nestedAddr?.addressLine3,
       extractXmlAttr(dataXml, "lm")
     ),
     locality: firstNonEmpty(
@@ -196,8 +201,10 @@ function extractCompleteAddress(detailsObj = {}, dataXml = null) {
     ),
     vtc: firstNonEmpty(
       detailsObj?.vtc,
+      detailsObj?.village,
       detailsObj?.city,
       nestedAddr?.vtc,
+      nestedAddr?.village,
       nestedAddr?.city,
       extractXmlAttr(dataXml, "vtc")
     ),
@@ -209,7 +216,9 @@ function extractCompleteAddress(detailsObj = {}, dataXml = null) {
     ),
     subdist: firstNonEmpty(
       detailsObj?.subdist,
+      detailsObj?.subDistrict,
       nestedAddr?.subdist,
+      nestedAddr?.subDistrict,
       extractXmlAttr(dataXml, "subdist")
     ),
     district: firstNonEmpty(
@@ -227,9 +236,12 @@ function extractCompleteAddress(detailsObj = {}, dataXml = null) {
     pincode: firstNonEmpty(
       detailsObj?.pc,
       detailsObj?.pincode,
+      detailsObj?.pinCode,
+      detailsObj?.pin_code,
       detailsObj?.zip,
       nestedAddr?.pc,
       nestedAddr?.pincode,
+      nestedAddr?.pinCode,
       extractXmlAttr(dataXml, "pc")
     ),
     country: firstNonEmpty(
@@ -554,6 +566,22 @@ function parseDigilockerResponse(rawPayload) {
   const parsedPincode = addressParts.pincode;
   const parsedState = addressParts.state;
 
+  const photoBase64 = firstNonEmpty(
+    detailsObj?.photo,
+    detailsObj?.Photo,
+    detailsObj?.image,
+    detailsObj?.pht,
+    adharDoc?.photo,
+    data?.photo,
+    extractXmlTagText(dataXml, "Pht")
+  );
+  const pdfBase64 = firstNonEmpty(
+    adharDoc?.dataPdf,
+    adharDoc?.DataPdf,
+    adharDoc?.pdf,
+    data?.dataPdf
+  );
+
   // Parse PANCR (PAN Card) if returned
   let panDetails = null;
   if (panDoc) {
@@ -728,6 +756,10 @@ function parseDigilockerResponse(rawPayload) {
         pincode: parsedPincode,
         state: parsedState,
         care_of: parsedCareOf,
+      },
+      aadhaarAssets: {
+        photoBase64: photoBase64 || null,
+        pdfBase64: pdfBase64 || null,
       },
       panDetails,
       dlDetails,

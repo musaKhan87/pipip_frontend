@@ -85,6 +85,8 @@ const customerSchema = new mongoose.Schema(
       },
       verified_at: { type: Date, default: null },
       failure_reason: { type: String, default: null },
+      photo_url: { type: String, default: null },
+      aadhaar_pdf_url: { type: String, default: null },
       provider: { type: String, default: "signcare_digilocker" },
     },
     pan_kyc: {

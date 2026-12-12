@@ -45,21 +45,36 @@ import {
 
 const OFFLINE_DRAFT_KEY = "pipip_offline_booking_draft";
 
-function saveOfflineDraft(formData, kycSession, usingAadhaarFlow, selectedDocs) {
+function saveOfflineDraft({
+  formData,
+  kycSession,
+  usingAadhaarFlow,
+  selectedDocs,
+  aadhaarPreview,
+  licensePreview,
+}) {
   try {
     const serializable = { ...formData };
     delete serializable.aadhaar_file;
     delete serializable.license_file;
-    sessionStorage.setItem(
-      OFFLINE_DRAFT_KEY,
-      JSON.stringify({
-        data: serializable,
-        kycSession,
-        usingAadhaarFlow,
-        selectedDocs,
-        savedAt: Date.now(),
-      })
-    );
+    const payload = JSON.stringify({
+      data: serializable,
+      kycSession,
+      usingAadhaarFlow,
+      selectedDocs,
+      aadhaarPreview:
+        typeof aadhaarPreview === "string" &&
+        (aadhaarPreview.startsWith("http") || aadhaarPreview.startsWith("data:image/"))
+          ? aadhaarPreview
+          : null,
+      licensePreview:
+        typeof licensePreview === "string" &&
+        (licensePreview.startsWith("http") || licensePreview.startsWith("data:image/"))
+          ? licensePreview
+          : null,
+      savedAt: Date.now(),
+    });
+    localStorage.setItem(OFFLINE_DRAFT_KEY, payload);
   } catch {
     // ignore storage quota errors
   }
@@ -67,11 +82,14 @@ function saveOfflineDraft(formData, kycSession, usingAadhaarFlow, selectedDocs) 
 
 function loadOfflineDraft() {
   try {
-    const raw = sessionStorage.getItem(OFFLINE_DRAFT_KEY);
+    const raw =
+      localStorage.getItem(OFFLINE_DRAFT_KEY) ||
+      sessionStorage.getItem(OFFLINE_DRAFT_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    // Expire drafts older than 2 hours
-    if (!parsed?.savedAt || Date.now() - parsed.savedAt > 2 * 60 * 60 * 1000) {
+    // Expire drafts older than 6 hours
+    if (!parsed?.savedAt || Date.now() - parsed.savedAt > 6 * 60 * 60 * 1000) {
+      localStorage.removeItem(OFFLINE_DRAFT_KEY);
       sessionStorage.removeItem(OFFLINE_DRAFT_KEY);
       return null;
     }
@@ -83,10 +101,37 @@ function loadOfflineDraft() {
 
 export function clearOfflineDraft() {
   try {
+    localStorage.removeItem(OFFLINE_DRAFT_KEY);
     sessionStorage.removeItem(OFFLINE_DRAFT_KEY);
   } catch {
     // ignore
   }
+}
+
+function fileToDataUrl(file) {
+  return new Promise((resolve) => {
+    if (!file) return resolve(null);
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(file);
+  });
+}
+
+function dataUrlToFile(dataUrl, filename = "document.jpg") {
+  if (!dataUrl || typeof dataUrl !== "string" || !dataUrl.startsWith("data:")) {
+    return null;
+  }
+  const [header, base64] = dataUrl.split(",");
+  if (!base64) return null;
+  const mimeMatch = header.match(/data:([^;]+);base64/i);
+  const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new File([bytes], filename, { type: mime });
 }
 import {
   compressImageFile,
@@ -163,6 +208,7 @@ export default function BookingFormModal({
   const [usingAadhaarFlow, setUsingAadhaarFlow] = useState(true);
   const [isInitiatingKyc, setIsInitiatingKyc] = useState(false);
   const [isCheckingKyc, setIsCheckingKyc] = useState(false);
+  const [isDraftHydrated, setIsDraftHydrated] = useState(false);
 
   const aadhaarInputRef = useRef(null);
   const licenseInputRef = useRef(null);
@@ -191,6 +237,7 @@ export default function BookingFormModal({
   // Initialize form state when modal opens
   useEffect(() => {
     if (!open) {
+      setIsDraftHydrated(false);
       setBikeSearch("");
       setCustomerSearch("");
       setDebouncedCustomerSearch("");
@@ -230,6 +277,7 @@ export default function BookingFormModal({
     }
 
     if (isEdit && booking) {
+      setIsDraftHydrated(false);
       setFormErrors({});
       setSelectedCustomerSnapshot(null);
       const initBikeId = booking.bike_id?._id || booking.bike_id || "";
@@ -337,6 +385,14 @@ export default function BookingFormModal({
         if (typeof draft.usingAadhaarFlow === "boolean") {
           setUsingAadhaarFlow(draft.usingAadhaarFlow);
         }
+        const restoredAadhaarImg =
+          draft.aadhaarPreview || draft.kycSession?.verifiedDetails?.photo_url || null;
+        if (restoredAadhaarImg) {
+          setAadhaarPreview(restoredAadhaarImg);
+        }
+        if (draft.licensePreview) {
+          setLicensePreview(draft.licensePreview);
+        }
       } else {
         setKycSession({
           status: "unverified",
@@ -351,25 +407,39 @@ export default function BookingFormModal({
         setSelectedDocs(["ADHAR"]);
         setData(emptyFormData);
       }
+      setIsDraftHydrated(true);
     }
   }, [open, isEdit, booking]);
 
-  // Persist draft whenever offline create form fields or KYC session change
+  // Persist ALL entered offline create form fields, KYC session & previews to localStorage
   useEffect(() => {
-    if (!open || isEdit) return;
-    if (
-      data.is_new_customer ||
-      data.bike_id ||
-      data.customer_name ||
-      data.customer_phone ||
-      kycSession.transactionId
-    ) {
-      saveOfflineDraft(data, kycSession, usingAadhaarFlow, selectedDocs);
-    }
-  }, [open, isEdit, data, kycSession, usingAadhaarFlow, selectedDocs]);
+    if (!open || isEdit || !isDraftHydrated) return;
+    saveOfflineDraft({
+      formData: data,
+      kycSession,
+      usingAadhaarFlow,
+      selectedDocs,
+      aadhaarPreview,
+      licensePreview,
+    });
+  }, [
+    open,
+    isEdit,
+    isDraftHydrated,
+    data,
+    kycSession,
+    usingAadhaarFlow,
+    selectedDocs,
+    aadhaarPreview,
+    licensePreview,
+  ]);
 
   const applyVerifiedKycToForm = (result) => {
     const draftPhone = loadOfflineDraft()?.data?.customer_phone || "";
+    const photoUrl = result?.verifiedDetails?.photo_url || null;
+    if (photoUrl) {
+      setAadhaarPreview((prev) => prev || photoUrl);
+    }
     setData((prev) => ({
       ...prev,
       is_new_customer: true,
@@ -429,7 +499,7 @@ export default function BookingFormModal({
     };
   }, [open, isEdit, restoredKycRequestId]);
 
-  // Auto-poll SignCare DigiLocker session while New Customer verification is pending
+  // Auto-poll + focus-check SignCare DigiLocker session while New Customer verification is pending
   useEffect(() => {
     if (
       !open ||
@@ -442,10 +512,10 @@ export default function BookingFormModal({
     }
 
     let cancelled = false;
-    const intervalId = setInterval(async () => {
+    const pollNow = async () => {
       if (cancelled) return;
       try {
-        const result = await checkAadhaarSession(kycSession.transactionId);
+        const result = await checkAadhaarSession(kycSession.transactionId, true);
         if (cancelled) return;
         if (result?.status && result.status !== "pending") {
           setKycSession((prev) => ({
@@ -473,11 +543,22 @@ export default function BookingFormModal({
       } catch {
         // Ignore transient poll errors; user can also refresh manually
       }
-    }, 3500);
+    };
+
+    const intervalId = setInterval(pollNow, 2500);
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === "visible") {
+        pollNow();
+      }
+    };
+    window.addEventListener("focus", onFocusOrVisible);
+    document.addEventListener("visibilitychange", onFocusOrVisible);
 
     return () => {
       cancelled = true;
       clearInterval(intervalId);
+      window.removeEventListener("focus", onFocusOrVisible);
+      document.removeEventListener("visibilitychange", onFocusOrVisible);
     };
   }, [
     open,
@@ -518,7 +599,14 @@ export default function BookingFormModal({
         failureReason: null,
       };
       setKycSession(nextSession);
-      saveOfflineDraft(data, nextSession, forceAadhaar, docsToRequest);
+      saveOfflineDraft({
+        formData: data,
+        kycSession: nextSession,
+        usingAadhaarFlow: forceAadhaar,
+        selectedDocs: docsToRequest,
+        aadhaarPreview,
+        licensePreview,
+      });
       clearError("aadhaar_kyc");
 
       if (result.requestUrl) {
@@ -679,24 +767,28 @@ export default function BookingFormModal({
     );
   }, [availableBikes, bikeSearch]);
 
-  const handleAadhaarChange = (e) => {
+  const handleAadhaarChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setData((prev) => ({ ...prev, aadhaar_file: file }));
     clearError("aadhaar_file");
-    const nextUrl = URL.createObjectURL(file);
+    const compressed = await compressImageFile(file).catch(() => file);
+    const dataUrl = await fileToDataUrl(compressed);
+    const nextUrl = dataUrl || URL.createObjectURL(file);
     setAadhaarPreview((prev) => {
       revokeUrl(prev);
       return nextUrl;
     });
   };
 
-  const handleLicenseChange = (e) => {
+  const handleLicenseChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setData((prev) => ({ ...prev, license_file: file }));
     clearError("license_file");
-    const nextUrl = URL.createObjectURL(file);
+    const compressed = await compressImageFile(file).catch(() => file);
+    const dataUrl = await fileToDataUrl(compressed);
+    const nextUrl = dataUrl || URL.createObjectURL(file);
     setLicensePreview((prev) => {
       revokeUrl(prev);
       return nextUrl;
@@ -787,11 +879,19 @@ export default function BookingFormModal({
             "Please complete DigiLocker Aadhaar verification before creating a new customer";
           missingLabels.push("Aadhaar DigiLocker KYC");
         }
-        if (!data.aadhaar_file && kycSession.status !== "verified") {
+        if (
+          !data.aadhaar_file &&
+          !aadhaarPreview &&
+          kycSession.status !== "verified"
+        ) {
           errors.aadhaar_file = "Aadhaar Card photo is required";
           missingLabels.push("Aadhaar Photo");
         }
-        if (!data.license_file && kycSession.dlDetails?.status !== "verified") {
+        if (
+          !data.license_file &&
+          !(typeof licensePreview === "string" && licensePreview.startsWith("data:")) &&
+          kycSession.dlDetails?.status !== "verified"
+        ) {
           errors.license_file = "License photo is required";
           missingLabels.push("License Photo");
         }
@@ -850,13 +950,28 @@ export default function BookingFormModal({
       let finalCustomerLocation = data.customer_location;
 
       if (data.is_new_customer) {
+        const restoredAadhaarFile =
+          !data.aadhaar_file &&
+          typeof aadhaarPreview === "string" &&
+          aadhaarPreview.startsWith("data:")
+            ? dataUrlToFile(aadhaarPreview, "aadhaar.jpg")
+            : null;
+        const restoredLicenseFile =
+          !data.license_file &&
+          typeof licensePreview === "string" &&
+          licensePreview.startsWith("data:")
+            ? dataUrlToFile(licensePreview, "license.jpg")
+            : null;
+        const effectiveAadhaarFile = data.aadhaar_file || restoredAadhaarFile;
+        const effectiveLicenseFile = data.license_file || restoredLicenseFile;
+
         const [compressedAadhaar, compressedLicense, ...compressedExtras] =
           await Promise.all([
-            data.aadhaar_file
-              ? compressImageFile(data.aadhaar_file)
+            effectiveAadhaarFile
+              ? compressImageFile(effectiveAadhaarFile)
               : Promise.resolve(null),
-            data.license_file
-              ? compressImageFile(data.license_file)
+            effectiveLicenseFile
+              ? compressImageFile(effectiveLicenseFile)
               : Promise.resolve(null),
             ...(extraDocFiles || []).map((f) => compressImageFile(f)),
           ]);
@@ -2089,62 +2204,89 @@ export default function BookingFormModal({
 
             {kycSession.status === "verified" && kycSession.verifiedDetails && (
               <div className="space-y-2.5 text-xs bg-background/70 p-3 rounded-lg border border-emerald-500/20">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div>
-                    <span className="text-muted-foreground">Verified Name:</span>{" "}
-                    <strong className="text-foreground">
-                      {kycSession.verifiedDetails.name || "—"}
-                    </strong>
+                <div className="flex flex-col sm:flex-row gap-3 items-start">
+                  {(kycSession.verifiedDetails.photo_url || aadhaarPreview) && (
+                    <div className="shrink-0">
+                      <img
+                        src={kycSession.verifiedDetails.photo_url || aadhaarPreview}
+                        alt="Aadhaar Photo"
+                        className="w-20 h-24 object-cover rounded-lg border border-emerald-500/30 shadow-xs bg-muted"
+                      />
+                      <p className="text-[10px] text-center text-emerald-600 dark:text-emerald-400 font-semibold mt-1">
+                        Aadhaar Photo
+                      </p>
+                    </div>
+                  )}
+                  <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
+                    <div>
+                      <span className="text-muted-foreground">Verified Name:</span>{" "}
+                      <strong className="text-foreground">
+                        {kycSession.verifiedDetails.name || "—"}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Aadhaar:</span>{" "}
+                      <strong className="font-mono text-foreground">
+                        {kycSession.verifiedDetails.masked_aadhaar || "Verified"}
+                      </strong>
+                    </div>
+                    {kycSession.verifiedDetails.care_of && (
+                      <div>
+                        <span className="text-muted-foreground">Care Of:</span>{" "}
+                        <strong className="text-foreground">
+                          {kycSession.verifiedDetails.care_of}
+                        </strong>
+                      </div>
+                    )}
+                    {kycSession.verifiedDetails.dob && (
+                      <div>
+                        <span className="text-muted-foreground">DOB:</span>{" "}
+                        <strong className="text-foreground">
+                          {kycSession.verifiedDetails.dob}
+                        </strong>
+                      </div>
+                    )}
+                    {kycSession.verifiedDetails.gender && (
+                      <div>
+                        <span className="text-muted-foreground">Gender:</span>{" "}
+                        <strong className="text-foreground">
+                          {kycSession.verifiedDetails.gender}
+                        </strong>
+                      </div>
+                    )}
+                    {kycSession.verifiedDetails.pincode && (
+                      <div>
+                        <span className="text-muted-foreground">Pincode / State:</span>{" "}
+                        <strong className="text-foreground">
+                          {kycSession.verifiedDetails.pincode}
+                          {kycSession.verifiedDetails.state
+                            ? ` (${kycSession.verifiedDetails.state})`
+                            : ""}
+                        </strong>
+                      </div>
+                    )}
+                    {kycSession.verifiedDetails.address && (
+                      <div className="sm:col-span-2">
+                        <span className="text-muted-foreground">Complete Address:</span>{" "}
+                        <strong className="text-foreground">
+                          {kycSession.verifiedDetails.address}
+                        </strong>
+                      </div>
+                    )}
+                    {kycSession.verifiedDetails.aadhaar_pdf_url && (
+                      <div className="sm:col-span-2 pt-0.5">
+                        <a
+                          href={kycSession.verifiedDetails.aadhaar_pdf_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                          View Official DigiLocker Aadhaar PDF
+                        </a>
+                      </div>
+                    )}
                   </div>
-                  <div>
-                    <span className="text-muted-foreground">Aadhaar:</span>{" "}
-                    <strong className="font-mono text-foreground">
-                      {kycSession.verifiedDetails.masked_aadhaar || "Verified"}
-                    </strong>
-                  </div>
-                  {kycSession.verifiedDetails.care_of && (
-                    <div>
-                      <span className="text-muted-foreground">Care Of:</span>{" "}
-                      <strong className="text-foreground">
-                        {kycSession.verifiedDetails.care_of}
-                      </strong>
-                    </div>
-                  )}
-                  {kycSession.verifiedDetails.dob && (
-                    <div>
-                      <span className="text-muted-foreground">DOB:</span>{" "}
-                      <strong className="text-foreground">
-                        {kycSession.verifiedDetails.dob}
-                      </strong>
-                    </div>
-                  )}
-                  {kycSession.verifiedDetails.gender && (
-                    <div>
-                      <span className="text-muted-foreground">Gender:</span>{" "}
-                      <strong className="text-foreground">
-                        {kycSession.verifiedDetails.gender}
-                      </strong>
-                    </div>
-                  )}
-                  {kycSession.verifiedDetails.pincode && (
-                    <div>
-                      <span className="text-muted-foreground">Pincode / State:</span>{" "}
-                      <strong className="text-foreground">
-                        {kycSession.verifiedDetails.pincode}
-                        {kycSession.verifiedDetails.state
-                          ? ` (${kycSession.verifiedDetails.state})`
-                          : ""}
-                      </strong>
-                    </div>
-                  )}
-                  {kycSession.verifiedDetails.address && (
-                    <div className="sm:col-span-2">
-                      <span className="text-muted-foreground">Complete Address:</span>{" "}
-                      <strong className="text-foreground">
-                        {kycSession.verifiedDetails.address}
-                      </strong>
-                    </div>
-                  )}
                 </div>
 
                 {kycSession.panDetails?.status === "verified" && (
@@ -2654,24 +2796,60 @@ export default function BookingFormModal({
           ) : (
             <form onSubmit={handleCreateSubmit} noValidate className="space-y-6 p-6">
               {formFields}
-              <div className="flex justify-end gap-3 pt-4 border-t border-border">
+              <div className="flex items-center justify-between gap-3 pt-4 border-t border-border">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="ghost"
+                  size="sm"
                   disabled={isSubmitting}
-                  onClick={onClose}
+                  onClick={() => {
+                    clearOfflineDraft();
+                    setAadhaarPreview(null);
+                    setLicensePreview(null);
+                    setExtraDocFiles([]);
+                    setExtraDocPreviews([]);
+                    setSelectedDocs(["ADHAR"]);
+                    setUsingAadhaarFlow(true);
+                    setKycSession({
+                      status: "unverified",
+                      transactionId: null,
+                      requestId: null,
+                      requestUrl: null,
+                      verifiedDetails: null,
+                      panDetails: null,
+                      dlDetails: null,
+                      failureReason: null,
+                    });
+                    setData(emptyFormData);
+                    setFormErrors({});
+                    toast.success("Form draft cleared");
+                  }}
+                  className="text-xs text-muted-foreground hover:text-destructive"
                 >
-                  Cancel
+                  Clear Draft
                 </Button>
-                <LoadingButton
-                  type="submit"
-                  className="gradient-sunset"
-                  loading={isSubmitting}
-                  loadingText="Creating..."
-                  disabled={isAvailable === false}
-                >
-                  Create Booking
-                </LoadingButton>
+                <div className="flex items-center gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      clearOfflineDraft();
+                      onClose();
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                  <LoadingButton
+                    type="submit"
+                    className="gradient-sunset"
+                    loading={isSubmitting}
+                    loadingText="Creating..."
+                    disabled={isAvailable === false}
+                  >
+                    Create Booking
+                  </LoadingButton>
+                </div>
               </div>
             </form>
           )}

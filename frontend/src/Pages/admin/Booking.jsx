@@ -41,9 +41,7 @@ import { useAdminArea } from "../../lib/AreaContext";
 import { getBookingFinancials } from "../../lib/bookingFinancials";
 import { API_BASE_URL } from "../../config/api";
 import BookingCard from "../../components/admin/bookings/BookingCard";
-import BookingFormModal, {
-  clearOfflineDraft,
-} from "../../components/admin/bookings/BookingFormModal";
+import BookingFormModal from "../../components/admin/bookings/BookingFormModal";
 import { checkEsignStatus } from "../../hooks/useSignCare";
 import {
   AssignBikeDialog,
@@ -957,7 +955,6 @@ export default function Bookings() {
         restoredKycRequestId={restoredKycRequestId}
         onClearRestoredKyc={() => setRestoredKycRequestId(null)}
         onClose={() => {
-          clearOfflineDraft();
           setRestoredKycRequestId(null);
           setFormModalState({ mode: null, booking: null });
         }}

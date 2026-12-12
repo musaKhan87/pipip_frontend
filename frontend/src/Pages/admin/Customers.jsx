@@ -784,7 +784,19 @@ export default function Customers() {
 
                       {viewingCustomer.aadhaar_kyc?.status === "verified" ? (
                         <div className="space-y-2 text-xs">
-                          <div className="grid grid-cols-2 gap-1.5">
+                          <div className="flex flex-col sm:flex-row gap-3 items-start">
+                            {(viewingCustomer.aadhaar_kyc.photo_url ||
+                              viewingCustomer.aadhaar_image_url) && (
+                              <img
+                                src={
+                                  viewingCustomer.aadhaar_kyc.photo_url ||
+                                  viewingCustomer.aadhaar_image_url
+                                }
+                                alt="Aadhaar Photo"
+                                className="w-16 h-20 object-cover rounded-lg border border-emerald-500/30 shrink-0 bg-muted"
+                              />
+                            )}
+                            <div className="flex-1 grid grid-cols-2 gap-1.5 w-full">
                             <div>
                               <span className="text-muted-foreground">Aadhaar:</span>{" "}
                               <span className="font-mono font-semibold">
@@ -861,6 +873,20 @@ export default function Customers() {
                                 Ref: {viewingCustomer.aadhaar_kyc.verification_ref_id}
                               </div>
                             )}
+                            {viewingCustomer.aadhaar_kyc.aadhaar_pdf_url && (
+                              <div className="col-span-2 pt-0.5">
+                                <a
+                                  href={viewingCustomer.aadhaar_kyc.aadhaar_pdf_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                                >
+                                  <Download className="w-3 h-3" />
+                                  Open Official DigiLocker Aadhaar PDF
+                                </a>
+                              </div>
+                            )}
+                          </div>
                           </div>
 
                           {(viewingCustomer.pan_kyc?.status !== "verified" ||

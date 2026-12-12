@@ -1272,7 +1272,7 @@ exports.getAllBookings = async (req, res) => {
 
     let query = Booking.find(filter)
       .select("-customer_license_files -customer_id_proof_files")
-      .populate("customer_id", isInvestor ? "" : "name phone email aadhaar_kyc pan_kyc dl_kyc signed_agreements")
+      .populate("customer_id", isInvestor ? "" : "name phone email aadhaar_image_url license_image_url aadhaar_kyc pan_kyc dl_kyc signed_agreements")
       .populate({
         path: "bike_id",
         select: "bike_name model number_plate bike_owner area_id",
@@ -1438,7 +1438,7 @@ exports.getBookingChain = async (req, res) => {
 exports.getBookingById = async (req, res) => {
   try {
     const booking = await Booking.findById(req.params.id)
-      .populate("customer_id", "name phone email aadhaar_kyc pan_kyc dl_kyc signed_agreements")
+      .populate("customer_id", "name phone email aadhaar_image_url license_image_url aadhaar_kyc pan_kyc dl_kyc signed_agreements")
       // .populate("bike_id", "model number_plate");
       .populate({
         path: "bike_id",
