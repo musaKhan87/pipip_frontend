@@ -2296,20 +2296,65 @@ export default function BookingFormModal({
 
                 {kycSession.dlDetails?.status === "verified" && (
                   <div className="pt-2 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    <div className="sm:col-span-2 text-[11px] font-bold text-blue-600 dark:text-blue-400">
-                      Driving Licence Fetched ✓
+                    <div className="sm:col-span-2 flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400">
+                        Driving Licence Fetched ✓
+                      </span>
+                      {(kycSession.dlDetails.dl_pdf_url || kycSession.transactionId) && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await openAuthenticatedPdf(
+                                `/kyc/aadhaar/dl-pdf/transaction/${encodeURIComponent(kycSession.transactionId)}`,
+                                `driving_licence_${kycSession.transactionId || "kyc"}.pdf`
+                              );
+                            } catch (e) {
+                              toast.error(e.message || "Could not open Driving Licence PDF");
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                          View Official DigiLocker DL PDF
+                        </button>
+                      )}
                     </div>
                     <div>
                       <span className="text-muted-foreground">DL Number:</span>{" "}
                       <strong className="font-mono text-foreground">
-                        {kycSession.dlDetails.dl_number || "—"}
+                        {kycSession.dlDetails.dl_number || "Verified"}
                       </strong>
                     </div>
+                    {kycSession.dlDetails.name && (
+                      <div>
+                        <span className="text-muted-foreground">Name:</span>{" "}
+                        <strong className="text-foreground">
+                          {kycSession.dlDetails.name}
+                        </strong>
+                      </div>
+                    )}
+                    {kycSession.dlDetails.issue_date && (
+                      <div>
+                        <span className="text-muted-foreground">Issue Date:</span>{" "}
+                        <strong className="text-foreground">
+                          {kycSession.dlDetails.issue_date}
+                        </strong>
+                      </div>
+                    )}
                     {kycSession.dlDetails.valid_till && (
                       <div>
                         <span className="text-muted-foreground">Valid Till:</span>{" "}
                         <strong className="text-foreground">
                           {kycSession.dlDetails.valid_till}
+                        </strong>
+                      </div>
+                    )}
+                    {kycSession.dlDetails.rto_name && (
+                      <div className="sm:col-span-2">
+                        <span className="text-muted-foreground">Authority / RTO:</span>{" "}
+                        <strong className="text-foreground">
+                          {kycSession.dlDetails.rto_name}
                         </strong>
                       </div>
                     )}
@@ -2321,6 +2366,11 @@ export default function BookingFormModal({
                         </strong>
                       </div>
                     )}
+                  </div>
+                )}
+                {kycSession.dlDetails?.status === "not_fetched" && (
+                  <div className="pt-2 border-t border-border/60 text-[11px] text-amber-600 dark:text-amber-400">
+                    Driving Licence was not found in customer&apos;s DigiLocker — please upload License Photo below.
                   </div>
                 )}
               </div>
@@ -2388,14 +2438,18 @@ export default function BookingFormModal({
             >
               <RequiredLabel required={kycSession.dlDetails?.status !== "verified"}>
                 License Photo{" "}
-                {kycSession.dlDetails?.status === "verified" ? "(optional)" : ""}
+                {kycSession.dlDetails?.status === "verified"
+                  ? "(optional - DL verified via DigiLocker ✓)"
+                  : ""}
               </RequiredLabel>
               <div
                 onClick={() => licenseInputRef.current?.click()}
                 className={`border-2 border-dashed rounded-xl p-4 text-center cursor-pointer hover:border-primary/50 transition-colors min-h-[100px] flex items-center justify-center ${
                   formErrors.license_file
                     ? "border-red-500 bg-red-500/5"
-                    : "border-border"
+                    : kycSession.dlDetails?.status === "verified" && !licensePreview
+                      ? "border-blue-500/40 bg-blue-500/5"
+                      : "border-border"
                 }`}
               >
                 {licensePreview ? (
@@ -2407,6 +2461,16 @@ export default function BookingFormModal({
                     />
                     <p className="text-xs text-muted-foreground mt-1">
                       Click to change
+                    </p>
+                  </div>
+                ) : kycSession.dlDetails?.status === "verified" ? (
+                  <div className="flex flex-col items-center gap-1 text-blue-600 dark:text-blue-400">
+                    <CheckCircle2 className="w-6 h-6" />
+                    <p className="text-xs font-semibold">
+                      DL Verified via DigiLocker ({kycSession.dlDetails.dl_number || "PDF Ready"})
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      No upload needed · Click to optionally upload photo
                     </p>
                   </div>
                 ) : (

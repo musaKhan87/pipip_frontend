@@ -7,6 +7,7 @@ const { logAudit, getClientIp } = require("../utils/auditLogger");
 const {
   uploadBase64ImageToCloudinary,
   uploadAadhaarPdfToCloudinary,
+  uploadDlPdfToCloudinary,
   fetchPdfBufferFromCloudinaryUrl,
 } = require("../utils/cloudinaryPdf");
 
@@ -47,11 +48,14 @@ async function syncKycRecordFromSignCare(kycDoc, parsedResult, req = null) {
   if (parsedResult.status === "verified" && parsedResult.verifiedDetails) {
     const existingPhotoUrl = kycDoc.verified_details?.photo_url || null;
     const existingPdfUrl = kycDoc.verified_details?.aadhaar_pdf_url || null;
+    const existingDlPdfUrl = kycDoc.dl_details?.dl_pdf_url || null;
     const photoBase64 = parsedResult.aadhaarAssets?.photoBase64 || null;
     const pdfBase64 = parsedResult.aadhaarAssets?.pdfBase64 || null;
+    const dlPdfBase64 = parsedResult.dlAssets?.pdfBase64 || null;
 
     let photoUrl = existingPhotoUrl;
     let aadhaarPdfUrl = existingPdfUrl;
+    let dlPdfUrl = existingDlPdfUrl;
     const uploadTasks = [];
 
     if (!photoUrl && photoBase64) {
@@ -83,6 +87,20 @@ async function syncKycRecordFromSignCare(kycDoc, parsedResult, req = null) {
       );
     }
 
+    if (!dlPdfUrl && dlPdfBase64 && reqDocs.includes("DRVLC")) {
+      uploadTasks.push(
+        uploadDlPdfToCloudinary(dlPdfBase64, {
+          transactionId: kycDoc.transaction_id || kycDoc.request_id,
+        })
+          .then((url) => {
+            if (url) dlPdfUrl = url;
+          })
+          .catch((err) => {
+            console.warn("[SignCare DL PDF Upload Warning]:", err.message);
+          })
+      );
+    }
+
     if (uploadTasks.length > 0) {
       await Promise.all(uploadTasks);
     }
@@ -99,12 +117,19 @@ async function syncKycRecordFromSignCare(kycDoc, parsedResult, req = null) {
 
     if (reqDocs.includes("PANCR") && parsedResult.panDetails?.status === "verified") {
       kycDoc.pan_details = parsedResult.panDetails;
+    } else if (reqDocs.includes("PANCR")) {
+      kycDoc.pan_details = { status: "not_fetched" };
     } else {
       kycDoc.pan_details = { status: "not_requested" };
     }
 
     if (reqDocs.includes("DRVLC") && parsedResult.dlDetails?.status === "verified") {
-      kycDoc.dl_details = parsedResult.dlDetails;
+      kycDoc.dl_details = {
+        ...parsedResult.dlDetails,
+        dl_pdf_url: dlPdfUrl || existingDlPdfUrl || null,
+      };
+    } else if (reqDocs.includes("DRVLC")) {
+      kycDoc.dl_details = { status: "not_fetched" };
     } else {
       kycDoc.dl_details = { status: "not_requested" };
     }
@@ -165,6 +190,9 @@ async function syncKycRecordFromSignCare(kycDoc, parsedResult, req = null) {
         kycUpdate["dl_kyc.valid_till"] = kycDoc.dl_details.valid_till;
         kycUpdate["dl_kyc.vehicle_classes"] = kycDoc.dl_details.vehicle_classes || [];
         kycUpdate["dl_kyc.rto_name"] = kycDoc.dl_details.rto_name;
+        if (kycDoc.dl_details.dl_pdf_url) {
+          kycUpdate["dl_kyc.dl_pdf_url"] = kycDoc.dl_details.dl_pdf_url;
+        }
         kycUpdate["dl_kyc.transaction_id"] = kycDoc.transaction_id;
         kycUpdate["dl_kyc.verified_at"] = kycDoc.dl_details.verified_at || kycDoc.verified_at;
       }
@@ -641,36 +669,37 @@ exports.handleAadhaarWebhook = async (req, res) => {
   }
 };
 
-async function resolveAndSendAadhaarPdf({ pdfUrl, transactionId, res }) {
+async function resolveAndSendKycPdf({ pdfUrl, transactionId, docPrefix = "aadhaar", assetKey = "aadhaarAssets", label = "Aadhaar PDF", res }) {
+  const safeId = String(transactionId || "kyc").replace(/[^a-zA-Z0-9_-]/g, "");
   if (pdfUrl) {
     try {
       const buf = await fetchPdfBufferFromCloudinaryUrl(pdfUrl);
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader(
         "Content-Disposition",
-        `inline; filename="aadhaar_${String(transactionId || "kyc").replace(/[^a-zA-Z0-9_-]/g, "")}.pdf"`
+        `inline; filename="${docPrefix}_${safeId}.pdf"`
       );
       return res.send(buf);
     } catch (cldErr) {
-      console.warn("[Aadhaar PDF Cloudinary Fetch Fallback]:", cldErr.message);
+      console.warn(`[${label} Cloudinary Fetch Fallback]:`, cldErr.message);
     }
   }
 
   if (transactionId) {
     const parsed = await signcareService.getDigilockerDetails(transactionId);
-    const pdfBase64 = parsed?.aadhaarAssets?.pdfBase64;
+    const pdfBase64 = parsed?.[assetKey]?.pdfBase64;
     if (pdfBase64) {
       const buf = Buffer.from(pdfBase64, "base64");
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader(
         "Content-Disposition",
-        `inline; filename="aadhaar_${String(transactionId).replace(/[^a-zA-Z0-9_-]/g, "")}.pdf"`
+        `inline; filename="${docPrefix}_${safeId}.pdf"`
       );
       return res.send(buf);
     }
   }
 
-  return res.status(404).json({ message: "Aadhaar PDF is not available for this record" });
+  return res.status(404).json({ message: `${label} is not available for this record` });
 }
 
 /**
@@ -686,9 +715,12 @@ exports.streamAadhaarPdfByTransaction = async (req, res) => {
     if (!kycDoc) {
       return res.status(404).json({ message: "KYC verification session not found" });
     }
-    return await resolveAndSendAadhaarPdf({
+    return await resolveAndSendKycPdf({
       pdfUrl: kycDoc.verified_details?.aadhaar_pdf_url,
       transactionId,
+      docPrefix: "aadhaar",
+      assetKey: "aadhaarAssets",
+      label: "Aadhaar PDF",
       res,
     });
   } catch (error) {
@@ -716,11 +748,80 @@ exports.streamAadhaarPdfByCustomer = async (req, res) => {
       const kycDoc = await KycVerification.findOne({ transaction_id: txnId }).lean();
       pdfUrl = kycDoc?.verified_details?.aadhaar_pdf_url || null;
     }
-    return await resolveAndSendAadhaarPdf({ pdfUrl, transactionId: txnId, res });
+    return await resolveAndSendKycPdf({
+      pdfUrl,
+      transactionId: txnId,
+      docPrefix: "aadhaar",
+      assetKey: "aadhaarAssets",
+      label: "Aadhaar PDF",
+      res,
+    });
   } catch (error) {
     console.error("[Stream Customer Aadhaar PDF Error]:", error.message);
     return res.status(error.statusCode || 500).json({
       message: error.message || "Failed to load Aadhaar PDF",
+    });
+  }
+};
+
+/**
+ * GET /api/kyc/aadhaar/dl-pdf/transaction/:transactionId
+ */
+exports.streamDlPdfByTransaction = async (req, res) => {
+  try {
+    const { transactionId } = req.params;
+    if (!transactionId) {
+      return res.status(400).json({ message: "transactionId is required" });
+    }
+    const kycDoc = await KycVerification.findOne({ transaction_id: transactionId }).lean();
+    if (!kycDoc) {
+      return res.status(404).json({ message: "KYC verification session not found" });
+    }
+    return await resolveAndSendKycPdf({
+      pdfUrl: kycDoc.dl_details?.dl_pdf_url,
+      transactionId,
+      docPrefix: "driving_licence",
+      assetKey: "dlAssets",
+      label: "Driving Licence PDF",
+      res,
+    });
+  } catch (error) {
+    console.error("[Stream DL PDF Error]:", error.message);
+    return res.status(error.statusCode || 500).json({
+      message: error.message || "Failed to load Driving Licence PDF",
+    });
+  }
+};
+
+/**
+ * GET /api/kyc/aadhaar/dl-pdf/customer/:customerId
+ */
+exports.streamDlPdfByCustomer = async (req, res) => {
+  try {
+    const customer = await Customer.findById(req.params.customerId)
+      .select("aadhaar_kyc dl_kyc")
+      .lean();
+    if (!customer) {
+      return res.status(404).json({ message: "Customer not found" });
+    }
+    const txnId = customer.dl_kyc?.transaction_id || customer.aadhaar_kyc?.transaction_id || null;
+    let pdfUrl = customer.dl_kyc?.dl_pdf_url || null;
+    if (!pdfUrl && txnId) {
+      const kycDoc = await KycVerification.findOne({ transaction_id: txnId }).lean();
+      pdfUrl = kycDoc?.dl_details?.dl_pdf_url || null;
+    }
+    return await resolveAndSendKycPdf({
+      pdfUrl,
+      transactionId: txnId,
+      docPrefix: "driving_licence",
+      assetKey: "dlAssets",
+      label: "Driving Licence PDF",
+      res,
+    });
+  } catch (error) {
+    console.error("[Stream Customer DL PDF Error]:", error.message);
+    return res.status(error.statusCode || 500).json({
+      message: error.message || "Failed to load Driving Licence PDF",
     });
   }
 };

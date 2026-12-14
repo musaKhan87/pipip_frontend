@@ -2230,9 +2230,21 @@ export default function BookBike() {
                                     </div>
                                   )}
                                   {kycSession.dlDetails?.status === "verified" && (
-                                    <div className="pt-1 border-t border-slate-100 text-blue-700 font-semibold">
-                                      Driving Licence Fetched:{" "}
-                                      {kycSession.dlDetails.dl_number}
+                                    <div className="pt-1.5 border-t border-slate-100 text-blue-700 space-y-0.5">
+                                      <p className="font-bold">
+                                        Driving Licence Verified: {kycSession.dlDetails.dl_number || "Fetched"} ✓
+                                      </p>
+                                      {kycSession.dlDetails.issue_date && (
+                                        <p className="text-[10px] text-slate-600">
+                                          Issue Date: {kycSession.dlDetails.issue_date}
+                                          {kycSession.dlDetails.rto_name ? ` · ${kycSession.dlDetails.rto_name}` : ""}
+                                        </p>
+                                      )}
+                                    </div>
+                                  )}
+                                  {kycSession.dlDetails?.status === "not_fetched" && (
+                                    <div className="pt-1 border-t border-slate-100 text-amber-700 text-[10px] font-medium">
+                                      Driving Licence not found in DigiLocker — please upload License Photo below.
                                     </div>
                                   )}
                                 </div>
@@ -2309,7 +2321,9 @@ export default function BookBike() {
                               className={`flex items-center gap-2.5 p-2.5 rounded-xl border-2 border-dashed transition-all cursor-pointer ${
                                 customerData.license_image || licensePreview
                                   ? "border-emerald-500 bg-emerald-50/50"
-                                  : "border-slate-300 bg-slate-50/80 hover:bg-slate-100/80"
+                                  : kycSession.dlDetails?.status === "verified"
+                                    ? "border-blue-400 bg-blue-50/50"
+                                    : "border-slate-300 bg-slate-50/80 hover:bg-slate-100/80"
                               }`}
                             >
                               <input
@@ -2353,15 +2367,26 @@ export default function BookBike() {
                                     </span>
                                   </div>
                                 </>
+                              ) : kycSession.dlDetails?.status === "verified" ? (
+                                <>
+                                  <div className="w-7 h-7 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                                    <Check className="w-4 h-4 stroke-[3]" />
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-xs font-bold text-blue-800 truncate">
+                                      DL Verified via DigiLocker ✓
+                                    </p>
+                                    <span className="text-[10px] text-blue-600">
+                                      No upload needed · {kycSession.dlDetails.dl_number || "Optional photo"}
+                                    </span>
+                                  </div>
+                                </>
                               ) : (
                                 <>
                                   <Upload className="w-5 h-5 text-slate-400 shrink-0 ml-1" />
                                   <div className="min-w-0">
                                     <p className="text-xs font-bold text-slate-700">
-                                      Upload License Photo{" "}
-                                      {kycSession.dlDetails?.status === "verified"
-                                        ? "(Optional)"
-                                        : "*"}
+                                      Upload License Photo *
                                     </p>
                                     <span className="text-[10px] text-slate-400">
                                       JPG or PNG

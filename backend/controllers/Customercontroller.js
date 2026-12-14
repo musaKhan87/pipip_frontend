@@ -106,6 +106,7 @@ exports.createCustomer = async (req, res) => {
           valid_till: kycDoc.dl_details.valid_till,
           vehicle_classes: kycDoc.dl_details.vehicle_classes || [],
           rto_name: kycDoc.dl_details.rto_name,
+          dl_pdf_url: kycDoc.dl_details.dl_pdf_url || null,
           transaction_id: kycDoc.transaction_id,
           verified_at: kycDoc.dl_details.verified_at || kycDoc.verified_at || new Date(),
         };

@@ -55,6 +55,17 @@ function uploadAadhaarPdfToCloudinary(pdfBase64, { transactionId }) {
 }
 
 /**
+ * Uploads a Base64-encoded DigiLocker Driving Licence PDF buffer to Cloudinary under pipip/aadhaar-kyc.
+ */
+function uploadDlPdfToCloudinary(pdfBase64, { transactionId }) {
+  const safeTxn = String(transactionId || Date.now()).replace(/[^a-zA-Z0-9_-]/g, "");
+  return uploadPdfBufferToCloudinary(pdfBase64, {
+    folder: "pipip/aadhaar-kyc",
+    publicId: `dl_doc_${safeTxn}`,
+  });
+}
+
+/**
  * Uploads a Base64-encoded image buffer (e.g. DigiLocker Aadhaar photo) to Cloudinary.
  */
 function uploadBase64ImageToCloudinary(imageBase64, { folder = "pipip/aadhaar-kyc", publicId }) {
@@ -127,6 +138,7 @@ async function fetchPdfBufferFromCloudinaryUrl(url) {
 module.exports = {
   uploadSignedPdfToCloudinary,
   uploadAadhaarPdfToCloudinary,
+  uploadDlPdfToCloudinary,
   uploadBase64ImageToCloudinary,
   fetchPdfBufferFromCloudinaryUrl,
 };

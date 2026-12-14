@@ -8,6 +8,8 @@ const {
   handleAadhaarWebhook,
   streamAadhaarPdfByTransaction,
   streamAadhaarPdfByCustomer,
+  streamDlPdfByTransaction,
+  streamDlPdfByCustomer,
   initiatePublicAadhaarKyc,
   checkPublicAadhaarSession,
   checkPublicAadhaarByRequestId,
@@ -76,6 +78,20 @@ router.get(
   protect,
   authorizeRoles("super_admin", "admin", "manager", "staff"),
   streamAadhaarPdfByCustomer
+);
+
+router.get(
+  "/dl-pdf/transaction/:transactionId",
+  protect,
+  authorizeRoles("super_admin", "admin", "manager", "staff"),
+  streamDlPdfByTransaction
+);
+
+router.get(
+  "/dl-pdf/customer/:customerId",
+  protect,
+  authorizeRoles("super_admin", "admin", "manager", "staff"),
+  streamDlPdfByCustomer
 );
 
 module.exports = router;

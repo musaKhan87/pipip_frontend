@@ -584,9 +584,11 @@ function parseDigilockerResponse(rawPayload) {
 
   // Parse PANCR (PAN Card) if returned
   let panDetails = null;
+  let panPdfBase64 = null;
   if (panDoc) {
     const pDet = panDoc.Details || panDoc.details || panDoc;
     const pXml = panDoc.DataXml || panDoc.dataXml || null;
+    const panUriMatch = String(panDoc?.issued?.uri || "").match(/-PANCR-([A-Za-z0-9]+)$/i);
     const panNum = firstNonEmpty(
       pDet?.pan,
       pDet?.panNumber,
@@ -595,13 +597,15 @@ function parseDigilockerResponse(rawPayload) {
       pDet?.uid,
       extractXmlAttr(pXml, "num"),
       extractXmlAttr(pXml, "pan"),
-      extractXmlTagText(pXml, "PAN")
+      extractXmlTagText(pXml, "PAN"),
+      panUriMatch ? panUriMatch[1] : null
     );
     const panName = firstNonEmpty(
       pDet?.name,
       pDet?.fullName,
       extractXmlAttr(pXml, "name"),
-      extractXmlTagText(pXml, "Name")
+      extractXmlTagText(pXml, "Name"),
+      String(panDoc.status || "").toUpperCase() === "FETCHED" ? parsedName : null
     );
     const panDob = firstNonEmpty(
       pDet?.dob,
@@ -609,7 +613,12 @@ function parseDigilockerResponse(rawPayload) {
       extractXmlAttr(pXml, "dob"),
       extractXmlTagText(pXml, "DOB")
     );
-    if (panNum || panName) {
+    panPdfBase64 = firstNonEmpty(
+      panDoc?.dataPdf,
+      panDoc?.DataPdf,
+      panDoc?.pdf
+    );
+    if (panNum || panName || panPdfBase64 || String(panDoc.status || "").toUpperCase() === "FETCHED") {
       panDetails = {
         status: "verified",
         pan_number: panNum,
@@ -622,9 +631,12 @@ function parseDigilockerResponse(rawPayload) {
 
   // Parse DRVLC (Driving Licence) if returned
   let dlDetails = null;
+  let dlPdfBase64 = null;
   if (dlDoc) {
     const dDet = dlDoc.Details || dlDoc.details || dlDoc;
     const dXml = dlDoc.DataXml || dlDoc.dataXml || null;
+    const issuedInfo = dlDoc.issued && typeof dlDoc.issued === "object" ? dlDoc.issued : null;
+    const dlUriMatch = String(issuedInfo?.uri || "").match(/-DRVLC-([A-Za-z0-9/_-]+)$/i);
     const dlNum = firstNonEmpty(
       dDet?.dlNumber,
       dDet?.dl_number,
@@ -635,19 +647,23 @@ function parseDigilockerResponse(rawPayload) {
       dDet?.uid,
       extractXmlAttr(dXml, "dlno"),
       extractXmlAttr(dXml, "num"),
-      extractXmlTagText(dXml, "DLNumber")
+      extractXmlTagText(dXml, "DLNumber"),
+      dlUriMatch ? dlUriMatch[1] : null
     );
+    const dlStatusFetched = String(dlDoc.status || "").toUpperCase() === "FETCHED";
     const dlName = firstNonEmpty(
       dDet?.name,
       dDet?.fullName,
       extractXmlAttr(dXml, "name"),
-      extractXmlTagText(dXml, "Name")
+      extractXmlTagText(dXml, "Name"),
+      dlStatusFetched ? parsedName : null
     );
     const dlDob = firstNonEmpty(
       dDet?.dob,
       dDet?.dateOfBirth,
       extractXmlAttr(dXml, "dob"),
-      extractXmlTagText(dXml, "DOB")
+      extractXmlTagText(dXml, "DOB"),
+      dlStatusFetched ? parsedDob : null
     );
     const dlGuardian = firstNonEmpty(
       dDet?.fatherName,
@@ -663,7 +679,8 @@ function parseDigilockerResponse(rawPayload) {
       dDet?.doi,
       dDet?.issuedOn,
       extractXmlAttr(dXml, "issuedOn"),
-      extractXmlAttr(dXml, "doi")
+      extractXmlAttr(dXml, "doi"),
+      issuedInfo?.date
     );
     const dlValidTill = firstNonEmpty(
       dDet?.validTill,
@@ -684,10 +701,16 @@ function parseDigilockerResponse(rawPayload) {
       dDet?.rto,
       dDet?.rtoName,
       dDet?.issuingAuthority,
-      extractXmlAttr(dXml, "rto")
+      extractXmlAttr(dXml, "rto"),
+      issuedInfo?.issuer
+    );
+    dlPdfBase64 = firstNonEmpty(
+      dlDoc?.dataPdf,
+      dlDoc?.DataPdf,
+      dlDoc?.pdf
     );
 
-    if (dlNum || dlName) {
+    if (dlNum || dlName || dlPdfBase64 || dlStatusFetched) {
       dlDetails = {
         status: "verified",
         dl_number: dlNum,
@@ -760,6 +783,12 @@ function parseDigilockerResponse(rawPayload) {
       aadhaarAssets: {
         photoBase64: photoBase64 || null,
         pdfBase64: pdfBase64 || null,
+      },
+      dlAssets: {
+        pdfBase64: dlPdfBase64 || null,
+      },
+      panAssets: {
+        pdfBase64: panPdfBase64 || null,
       },
       panDetails,
       dlDetails,

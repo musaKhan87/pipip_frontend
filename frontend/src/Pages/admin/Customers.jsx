@@ -1089,6 +1089,14 @@ export default function Customers() {
                               </span>
                             </div>
                           )}
+                          {viewingCustomer.dl_kyc.issue_date && (
+                            <div>
+                              <span className="text-muted-foreground">Issue Date:</span>{" "}
+                              <span className="font-semibold">
+                                {viewingCustomer.dl_kyc.issue_date}
+                              </span>
+                            </div>
+                          )}
                           {viewingCustomer.dl_kyc.valid_till && (
                             <div>
                               <span className="text-muted-foreground">Valid Till:</span>{" "}
@@ -1107,7 +1115,7 @@ export default function Customers() {
                           )}
                           {viewingCustomer.dl_kyc.rto_name && (
                             <div className="col-span-2">
-                              <span className="text-muted-foreground">RTO:</span>{" "}
+                              <span className="text-muted-foreground">RTO / Authority:</span>{" "}
                               <span className="font-semibold">
                                 {viewingCustomer.dl_kyc.rto_name}
                               </span>
@@ -1119,6 +1127,29 @@ export default function Customers() {
                               <span className="font-semibold">
                                 {viewingCustomer.dl_kyc.verified_address}
                               </span>
+                            </div>
+                          )}
+                          {(viewingCustomer.dl_kyc.dl_pdf_url ||
+                            viewingCustomer.dl_kyc.transaction_id ||
+                            viewingCustomer.aadhaar_kyc?.transaction_id) && (
+                            <div className="col-span-2 pt-0.5">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await openAuthenticatedPdf(
+                                      `/kyc/aadhaar/dl-pdf/customer/${encodeURIComponent(viewingCustomer._id)}`,
+                                      `driving_licence_${viewingCustomer._id.slice(-8)}.pdf`
+                                    );
+                                  } catch (e) {
+                                    toast.error(e.message || "Could not open Driving Licence PDF");
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                              >
+                                <Download className="w-3 h-3" />
+                                Open Official DigiLocker Driving Licence PDF
+                              </button>
                             </div>
                           )}
                         </div>

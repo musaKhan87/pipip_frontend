@@ -461,6 +461,16 @@ const BookingCard = memo(function BookingCard({
                     ✓
                   </span>
                 )}
+                {(booking.customers?.dl_kyc?.status === "verified" ||
+                  booking.customer_id?.dl_kyc?.status === "verified") && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30">
+                    DL:{" "}
+                    {booking.customers?.dl_kyc?.dl_number ||
+                      booking.customer_id?.dl_kyc?.dl_number ||
+                      "Verified"}{" "}
+                    ✓
+                  </span>
+                )}
                 {booking.esign?.status === "completed" ? (
                   <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-500 border border-blue-500/30">
                     <FileCheck2 className="w-2.5 h-2.5" /> eSign ✓
@@ -809,24 +819,44 @@ const BookingCard = memo(function BookingCard({
                           <ShieldCheck className="w-3.5 h-3.5" />
                           Aadhaar &amp; KYC Documents
                         </span>
-                        {aadhaarKyc?.aadhaar_pdf_url && (
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              try {
-                                const path = cust._id
-                                  ? `/kyc/aadhaar/pdf/customer/${encodeURIComponent(cust._id)}`
-                                  : `/kyc/aadhaar/pdf/transaction/${encodeURIComponent(aadhaarKyc.transaction_id)}`;
-                                await openAuthenticatedPdf(path, "aadhaar_kyc.pdf");
-                              } catch (e) {
-                                toast.error(e.message || "Could not open Aadhaar PDF");
-                              }
-                            }}
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
-                          >
-                            <ExternalLink className="w-3 h-3" /> Aadhaar PDF
-                          </button>
-                        )}
+                        <div className="flex items-center gap-3 flex-wrap">
+                          {aadhaarKyc?.aadhaar_pdf_url && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  const path = cust._id
+                                    ? `/kyc/aadhaar/pdf/customer/${encodeURIComponent(cust._id)}`
+                                    : `/kyc/aadhaar/pdf/transaction/${encodeURIComponent(aadhaarKyc.transaction_id)}`;
+                                  await openAuthenticatedPdf(path, "aadhaar_kyc.pdf");
+                                } catch (e) {
+                                  toast.error(e.message || "Could not open Aadhaar PDF");
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                            >
+                              <ExternalLink className="w-3 h-3" /> Aadhaar PDF
+                            </button>
+                          )}
+                          {(cust.dl_kyc?.dl_pdf_url || hasDlVerified) && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  const path = cust._id
+                                    ? `/kyc/aadhaar/dl-pdf/customer/${encodeURIComponent(cust._id)}`
+                                    : `/kyc/aadhaar/dl-pdf/transaction/${encodeURIComponent(cust.dl_kyc?.transaction_id || aadhaarKyc?.transaction_id)}`;
+                                  await openAuthenticatedPdf(path, "driving_licence_kyc.pdf");
+                                } catch (e) {
+                                  toast.error(e.message || "Could not open Driving Licence PDF");
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                            >
+                              <ExternalLink className="w-3 h-3" /> License PDF
+                            </button>
+                          )}
+                        </div>
                       </div>
                       <div className="flex flex-col sm:flex-row gap-3 items-start text-xs">
                         <div className="flex items-center gap-2 shrink-0">
@@ -919,12 +949,32 @@ const BookingCard = memo(function BookingCard({
                             </div>
                           )}
                           {hasDlVerified && (
-                            <div>
-                              <span className="text-muted-foreground">DL:</span>{" "}
-                              <strong className="font-mono">
-                                {cust.dl_kyc.dl_number || "Verified"}
-                              </strong>
-                            </div>
+                            <>
+                              <div>
+                                <span className="text-muted-foreground">DL Number:</span>{" "}
+                                <strong className="font-mono text-blue-600 dark:text-blue-400">
+                                  {cust.dl_kyc.dl_number || "Verified"}
+                                </strong>
+                              </div>
+                              {cust.dl_kyc.issue_date && (
+                                <div>
+                                  <span className="text-muted-foreground">DL Issue:</span>{" "}
+                                  <strong>{cust.dl_kyc.issue_date}</strong>
+                                </div>
+                              )}
+                              {cust.dl_kyc.valid_till && (
+                                <div>
+                                  <span className="text-muted-foreground">DL Valid Till:</span>{" "}
+                                  <strong>{cust.dl_kyc.valid_till}</strong>
+                                </div>
+                              )}
+                              {cust.dl_kyc.rto_name && (
+                                <div className="sm:col-span-2 lg:col-span-3">
+                                  <span className="text-muted-foreground">DL Authority:</span>{" "}
+                                  <strong>{cust.dl_kyc.rto_name}</strong>
+                                </div>
+                              )}
+                            </>
                           )}
                         </div>
                       </div>
