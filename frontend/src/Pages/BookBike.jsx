@@ -403,6 +403,10 @@ export default function BookBike() {
     if (photoUrl) {
       setAadhaarPreview((prev) => prev || photoUrl);
     }
+    const dlPhotoUrl = result?.dlDetails?.photo_url || null;
+    if (dlPhotoUrl) {
+      setLicensePreview((prev) => prev || dlPhotoUrl);
+    }
     setCustomerData((prev) => ({
       ...prev,
       name: prev.name?.trim() || result?.verifiedDetails?.name || prev.name,
@@ -428,7 +432,11 @@ export default function BookBike() {
     const draft = loadOnlineBookingDraft(bikeId);
     if (draft) {
       if (draft.customerData) {
-        setCustomerData((prev) => ({
+        const dlPhotoUrl = result?.dlDetails?.photo_url || null;
+    if (dlPhotoUrl) {
+      setLicensePreview((prev) => prev || dlPhotoUrl);
+    }
+    setCustomerData((prev) => ({
           ...prev,
           ...draft.customerData,
           aadhaar_image: null,
@@ -2230,16 +2238,29 @@ export default function BookBike() {
                                     </div>
                                   )}
                                   {kycSession.dlDetails?.status === "verified" && (
-                                    <div className="pt-1.5 border-t border-slate-100 text-blue-700 space-y-0.5">
-                                      <p className="font-bold">
-                                        Driving Licence Verified: {kycSession.dlDetails.dl_number || "Fetched"} ✓
-                                      </p>
-                                      {kycSession.dlDetails.issue_date && (
-                                        <p className="text-[10px] text-slate-600">
-                                          Issue Date: {kycSession.dlDetails.issue_date}
-                                          {kycSession.dlDetails.rto_name ? ` · ${kycSession.dlDetails.rto_name}` : ""}
-                                        </p>
+                                    <div className="pt-1.5 border-t border-slate-100 text-blue-700 flex gap-2.5 items-start">
+                                      {(kycSession.dlDetails.photo_url ||
+                                        kycSession.verifiedDetails?.photo_url) && (
+                                        <img
+                                          src={
+                                            kycSession.dlDetails.photo_url ||
+                                            kycSession.verifiedDetails?.photo_url
+                                          }
+                                          alt="Driver Photo"
+                                          className="w-12 h-14 object-cover rounded border border-blue-300 shrink-0"
+                                        />
                                       )}
+                                      <div className="space-y-0.5 min-w-0">
+                                        <p className="font-bold">
+                                          Driving Licence Verified: {kycSession.dlDetails.dl_number || "Fetched"} ✓
+                                        </p>
+                                        {kycSession.dlDetails.issue_date && (
+                                          <p className="text-[10px] text-slate-600">
+                                            Issue Date: {kycSession.dlDetails.issue_date}
+                                            {kycSession.dlDetails.rto_name ? ` · ${kycSession.dlDetails.rto_name}` : ""}
+                                          </p>
+                                        )}
+                                      </div>
                                     </div>
                                   )}
                                   {kycSession.dlDetails?.status === "not_fetched" && (
@@ -2267,7 +2288,11 @@ export default function BookBike() {
                                 onChange={async (e) => {
                                   const file = e.target.files?.[0];
                                   if (!file) return;
-                                  setCustomerData((prev) => ({
+                                  const dlPhotoUrl = result?.dlDetails?.photo_url || null;
+    if (dlPhotoUrl) {
+      setLicensePreview((prev) => prev || dlPhotoUrl);
+    }
+    setCustomerData((prev) => ({
                                     ...prev,
                                     aadhaar_image: file,
                                   }));
@@ -2333,7 +2358,11 @@ export default function BookBike() {
                                 onChange={async (e) => {
                                   const file = e.target.files?.[0];
                                   if (!file) return;
-                                  setCustomerData((prev) => ({
+                                  const dlPhotoUrl = result?.dlDetails?.photo_url || null;
+    if (dlPhotoUrl) {
+      setLicensePreview((prev) => prev || dlPhotoUrl);
+    }
+    setCustomerData((prev) => ({
                                     ...prev,
                                     license_image: file,
                                   }));

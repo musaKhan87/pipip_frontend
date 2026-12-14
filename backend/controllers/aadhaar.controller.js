@@ -48,13 +48,16 @@ async function syncKycRecordFromSignCare(kycDoc, parsedResult, req = null) {
   if (parsedResult.status === "verified" && parsedResult.verifiedDetails) {
     const existingPhotoUrl = kycDoc.verified_details?.photo_url || null;
     const existingPdfUrl = kycDoc.verified_details?.aadhaar_pdf_url || null;
+    const existingDlPhotoUrl = kycDoc.dl_details?.photo_url || null;
     const existingDlPdfUrl = kycDoc.dl_details?.dl_pdf_url || null;
     const photoBase64 = parsedResult.aadhaarAssets?.photoBase64 || null;
     const pdfBase64 = parsedResult.aadhaarAssets?.pdfBase64 || null;
+    const dlPhotoBase64 = parsedResult.dlAssets?.photoBase64 || null;
     const dlPdfBase64 = parsedResult.dlAssets?.pdfBase64 || null;
 
     let photoUrl = existingPhotoUrl;
     let aadhaarPdfUrl = existingPdfUrl;
+    let dlPhotoUrl = existingDlPhotoUrl;
     let dlPdfUrl = existingDlPdfUrl;
     const uploadTasks = [];
 
@@ -101,6 +104,21 @@ async function syncKycRecordFromSignCare(kycDoc, parsedResult, req = null) {
       );
     }
 
+    if (!dlPhotoUrl && dlPhotoBase64 && reqDocs.includes("DRVLC")) {
+      uploadTasks.push(
+        uploadBase64ImageToCloudinary(dlPhotoBase64, {
+          folder: "pipip/aadhaar-kyc",
+          publicId: `dl_photo_${kycDoc.transaction_id || kycDoc.request_id}`,
+        })
+          .then((url) => {
+            if (url) dlPhotoUrl = url;
+          })
+          .catch((err) => {
+            console.warn("[SignCare DL Photo Upload Warning]:", err.message);
+          })
+      );
+    }
+
     if (uploadTasks.length > 0) {
       await Promise.all(uploadTasks);
     }
@@ -126,6 +144,7 @@ async function syncKycRecordFromSignCare(kycDoc, parsedResult, req = null) {
     if (reqDocs.includes("DRVLC") && parsedResult.dlDetails?.status === "verified") {
       kycDoc.dl_details = {
         ...parsedResult.dlDetails,
+        photo_url: dlPhotoUrl || existingDlPhotoUrl || photoUrl || null,
         dl_pdf_url: dlPdfUrl || existingDlPdfUrl || null,
       };
     } else if (reqDocs.includes("DRVLC")) {
@@ -190,6 +209,9 @@ async function syncKycRecordFromSignCare(kycDoc, parsedResult, req = null) {
         kycUpdate["dl_kyc.valid_till"] = kycDoc.dl_details.valid_till;
         kycUpdate["dl_kyc.vehicle_classes"] = kycDoc.dl_details.vehicle_classes || [];
         kycUpdate["dl_kyc.rto_name"] = kycDoc.dl_details.rto_name;
+        if (kycDoc.dl_details.photo_url) {
+          kycUpdate["dl_kyc.photo_url"] = kycDoc.dl_details.photo_url;
+        }
         if (kycDoc.dl_details.dl_pdf_url) {
           kycUpdate["dl_kyc.dl_pdf_url"] = kycDoc.dl_details.dl_pdf_url;
         }
@@ -198,13 +220,16 @@ async function syncKycRecordFromSignCare(kycDoc, parsedResult, req = null) {
       }
 
       const existingCustomer = await Customer.findById(kycDoc.customer_id)
-        .select("address aadhaar_image_url")
+        .select("address aadhaar_image_url license_image_url")
         .lean();
       if (existingCustomer && !existingCustomer.address && kycDoc.verified_details.address) {
         kycUpdate.address = kycDoc.verified_details.address;
       }
       if (existingCustomer && !existingCustomer.aadhaar_image_url && kycDoc.verified_details.photo_url) {
         kycUpdate.aadhaar_image_url = kycDoc.verified_details.photo_url;
+      }
+      if (existingCustomer && !existingCustomer.license_image_url && kycDoc.dl_details?.photo_url) {
+        kycUpdate.license_image_url = kycDoc.dl_details.photo_url;
       }
     } else if (kycDoc.status === "failed" || kycDoc.status === "expired") {
       kycUpdate["aadhaar_kyc.failure_reason"] = kycDoc.failure_reason;

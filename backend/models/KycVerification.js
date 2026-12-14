@@ -101,6 +101,7 @@ const kycVerificationSchema = new mongoose.Schema(
       valid_till: { type: String, default: null },
       vehicle_classes: { type: [String], default: [] },
       rto_name: { type: String, default: null },
+      photo_url: { type: String, default: null },
       dl_pdf_url: { type: String, default: null },
       verified_at: { type: Date, default: null },
     },

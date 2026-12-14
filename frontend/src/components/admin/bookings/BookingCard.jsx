@@ -799,7 +799,8 @@ const BookingCard = memo(function BookingCard({
                   const aadhaarKyc = cust.aadhaar_kyc;
                   const aadhaarPhoto =
                     aadhaarKyc?.photo_url || cust.aadhaar_image_url || null;
-                  const licensePhoto = cust.license_image_url || null;
+                  const licensePhoto =
+                    cust.dl_kyc?.photo_url || cust.license_image_url || null;
                   const hasAadhaarVerified = aadhaarKyc?.status === "verified";
                   const hasPanVerified = cust.pan_kyc?.status === "verified";
                   const hasDlVerified = cust.dl_kyc?.status === "verified";

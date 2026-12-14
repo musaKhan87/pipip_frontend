@@ -367,8 +367,10 @@ export default function BookingFormModal({
         if (restoredAadhaarImg) {
           setAadhaarPreview(restoredAadhaarImg);
         }
-        if (draft.licensePreview) {
-          setLicensePreview(draft.licensePreview);
+        const restoredDlImg =
+          draft.licensePreview || draft.kycSession?.dlDetails?.photo_url || null;
+        if (restoredDlImg) {
+          setLicensePreview(restoredDlImg);
         }
       } else {
         setKycSession({
@@ -416,6 +418,10 @@ export default function BookingFormModal({
     const photoUrl = result?.verifiedDetails?.photo_url || null;
     if (photoUrl) {
       setAadhaarPreview((prev) => prev || photoUrl);
+    }
+    const dlPhotoUrl = result?.dlDetails?.photo_url || null;
+    if (dlPhotoUrl) {
+      setLicensePreview((prev) => prev || dlPhotoUrl);
     }
     setData((prev) => ({
       ...prev,
@@ -2295,77 +2301,101 @@ export default function BookingFormModal({
                 )}
 
                 {kycSession.dlDetails?.status === "verified" && (
-                  <div className="pt-2 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    <div className="sm:col-span-2 flex items-center justify-between gap-2 flex-wrap">
-                      <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400">
-                        Driving Licence Fetched ✓
-                      </span>
-                      {(kycSession.dlDetails.dl_pdf_url || kycSession.transactionId) && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            try {
-                              await openAuthenticatedPdf(
-                                `/kyc/aadhaar/dl-pdf/transaction/${encodeURIComponent(kycSession.transactionId)}`,
-                                `driving_licence_${kycSession.transactionId || "kyc"}.pdf`
-                              );
-                            } catch (e) {
-                              toast.error(e.message || "Could not open Driving Licence PDF");
+                  <div className="pt-2 border-t border-border/60 space-y-2">
+                    <div className="flex flex-col sm:flex-row gap-3 items-start">
+                      {(kycSession.dlDetails.photo_url ||
+                        (licensePreview && !licensePreview.startsWith("blob:")
+                          ? licensePreview
+                          : null) ||
+                        kycSession.verifiedDetails?.photo_url) && (
+                        <div className="shrink-0">
+                          <img
+                            src={
+                              kycSession.dlDetails.photo_url ||
+                              licensePreview ||
+                              kycSession.verifiedDetails?.photo_url
                             }
-                          }}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-                        >
-                          <ExternalLink className="w-3 h-3" />
-                          View Official DigiLocker DL PDF
-                        </button>
+                            alt="Driver Photo"
+                            className="w-16 h-20 object-cover rounded-lg border border-blue-500/30 shadow-xs bg-muted"
+                          />
+                          <p className="text-[10px] text-center text-blue-600 dark:text-blue-400 font-semibold mt-1">
+                            Licence Photo
+                          </p>
+                        </div>
                       )}
+                      <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-1.5 w-full">
+                        <div className="sm:col-span-2 flex items-center justify-between gap-2 flex-wrap">
+                          <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400">
+                            Driving Licence Fetched ✓
+                          </span>
+                          {(kycSession.dlDetails.dl_pdf_url || kycSession.transactionId) && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await openAuthenticatedPdf(
+                                    `/kyc/aadhaar/dl-pdf/transaction/${encodeURIComponent(kycSession.transactionId)}`,
+                                    `driving_licence_${kycSession.transactionId || "kyc"}.pdf`
+                                  );
+                                } catch (e) {
+                                  toast.error(e.message || "Could not open Driving Licence PDF");
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              View Official DigiLocker DL PDF
+                            </button>
+                          )}
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">DL Number:</span>{" "}
+                          <strong className="font-mono text-foreground">
+                            {kycSession.dlDetails.dl_number || "Verified"}
+                          </strong>
+                        </div>
+                        {kycSession.dlDetails.name && (
+                          <div>
+                            <span className="text-muted-foreground">Name:</span>{" "}
+                            <strong className="text-foreground">
+                              {kycSession.dlDetails.name}
+                            </strong>
+                          </div>
+                        )}
+                        {kycSession.dlDetails.issue_date && (
+                          <div>
+                            <span className="text-muted-foreground">Issue Date:</span>{" "}
+                            <strong className="text-foreground">
+                              {kycSession.dlDetails.issue_date}
+                            </strong>
+                          </div>
+                        )}
+                        {kycSession.dlDetails.valid_till && (
+                          <div>
+                            <span className="text-muted-foreground">Valid Till:</span>{" "}
+                            <strong className="text-foreground">
+                              {kycSession.dlDetails.valid_till}
+                            </strong>
+                          </div>
+                        )}
+                        {kycSession.dlDetails.rto_name && (
+                          <div className="sm:col-span-2">
+                            <span className="text-muted-foreground">Authority / RTO:</span>{" "}
+                            <strong className="text-foreground">
+                              {kycSession.dlDetails.rto_name}
+                            </strong>
+                          </div>
+                        )}
+                        {kycSession.dlDetails.vehicle_classes?.length > 0 && (
+                          <div className="sm:col-span-2">
+                            <span className="text-muted-foreground">Classes:</span>{" "}
+                            <strong className="text-foreground">
+                              {kycSession.dlDetails.vehicle_classes.join(", ")}
+                            </strong>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    <div>
-                      <span className="text-muted-foreground">DL Number:</span>{" "}
-                      <strong className="font-mono text-foreground">
-                        {kycSession.dlDetails.dl_number || "Verified"}
-                      </strong>
-                    </div>
-                    {kycSession.dlDetails.name && (
-                      <div>
-                        <span className="text-muted-foreground">Name:</span>{" "}
-                        <strong className="text-foreground">
-                          {kycSession.dlDetails.name}
-                        </strong>
-                      </div>
-                    )}
-                    {kycSession.dlDetails.issue_date && (
-                      <div>
-                        <span className="text-muted-foreground">Issue Date:</span>{" "}
-                        <strong className="text-foreground">
-                          {kycSession.dlDetails.issue_date}
-                        </strong>
-                      </div>
-                    )}
-                    {kycSession.dlDetails.valid_till && (
-                      <div>
-                        <span className="text-muted-foreground">Valid Till:</span>{" "}
-                        <strong className="text-foreground">
-                          {kycSession.dlDetails.valid_till}
-                        </strong>
-                      </div>
-                    )}
-                    {kycSession.dlDetails.rto_name && (
-                      <div className="sm:col-span-2">
-                        <span className="text-muted-foreground">Authority / RTO:</span>{" "}
-                        <strong className="text-foreground">
-                          {kycSession.dlDetails.rto_name}
-                        </strong>
-                      </div>
-                    )}
-                    {kycSession.dlDetails.vehicle_classes?.length > 0 && (
-                      <div className="sm:col-span-2">
-                        <span className="text-muted-foreground">Classes:</span>{" "}
-                        <strong className="text-foreground">
-                          {kycSession.dlDetails.vehicle_classes.join(", ")}
-                        </strong>
-                      </div>
-                    )}
                   </div>
                 )}
                 {kycSession.dlDetails?.status === "not_fetched" && (

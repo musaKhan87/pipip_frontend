@@ -142,6 +142,68 @@ function firstNonEmpty(...vals) {
   return null;
 }
 
+/**
+ * Extracts a portrait JPEG image (e.g. driver passport photo) embedded inside a
+ * DigiLocker PDF's /DCTDecode image XObjects. Excludes square QR seals, wide banners,
+ * and narrow tall emblems by checking portrait aspect ratio (0.62 <= w/h <= 0.92).
+ */
+function extractPortraitJpegBase64FromPdf(pdfBase64) {
+  if (!pdfBase64 || typeof pdfBase64 !== "string") return null;
+  try {
+    const clean = pdfBase64.replace(/^data:application\/pdf;base64,/i, "");
+    const buf = Buffer.from(clean, "base64");
+    const latin = buf.toString("latin1");
+    const objRegex = /(\d+)\s+0\s+obj\b([\s\S]*?)endobj/g;
+    const candidates = [];
+    let m;
+
+    while ((m = objRegex.exec(latin)) !== null) {
+      const body = m[2];
+      if (!/\/Subtype\s*\/Image\b/.test(body) || !/\/Filter\s*\/DCTDecode\b/.test(body)) {
+        continue;
+      }
+      const w = parseInt(body.match(/\/Width\s+(\d+)/)?.[1] || "0", 10);
+      const h = parseInt(body.match(/\/Height\s+(\d+)/)?.[1] || "0", 10);
+      if (w < 80 || h < 100) continue;
+      const ratio = w / h;
+      if (ratio < 0.62 || ratio > 0.92) continue;
+
+      const streamMarkerIdx = body.indexOf("stream");
+      const endStreamIdx = body.lastIndexOf("endstream");
+      if (streamMarkerIdx === -1 || endStreamIdx <= streamMarkerIdx) continue;
+
+      let startOffset = streamMarkerIdx + 6;
+      if (body[startOffset] === "\r" && body[startOffset + 1] === "\n") {
+        startOffset += 2;
+      } else if (body[startOffset] === "\n" || body[startOffset] === "\r") {
+        startOffset += 1;
+      }
+
+      let imgBuf = Buffer.from(body.slice(startOffset, endStreamIdx), "latin1");
+      // Trim trailing stream newline before endstream
+      while (
+        imgBuf.length > 2 &&
+        (imgBuf[imgBuf.length - 1] === 0x0a || imgBuf[imgBuf.length - 1] === 0x0d)
+      ) {
+        imgBuf = imgBuf.subarray(0, imgBuf.length - 1);
+      }
+
+      if (imgBuf.length > 500 && imgBuf[0] === 0xff && imgBuf[1] === 0xd8) {
+        candidates.push({
+          score: Math.abs(ratio - 0.75),
+          base64: imgBuf.toString("base64"),
+        });
+      }
+    }
+
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => a.score - b.score);
+    return candidates[0].base64;
+  } catch {
+    return null;
+  }
+}
+
 function extractCompleteAddress(detailsObj = {}, dataXml = null) {
   const nestedAddr =
     (typeof detailsObj?.address === "object" && detailsObj.address !== null
@@ -709,6 +771,14 @@ function parseDigilockerResponse(rawPayload) {
       dlDoc?.DataPdf,
       dlDoc?.pdf
     );
+    const dlPhotoBase64 = firstNonEmpty(
+      dDet?.photo,
+      dDet?.Photo,
+      dDet?.image,
+      dlDoc?.photo,
+      extractXmlTagText(dXml, "Pht"),
+      extractPortraitJpegBase64FromPdf(dlPdfBase64)
+    );
 
     if (dlNum || dlName || dlPdfBase64 || dlStatusFetched) {
       dlDetails = {
@@ -723,8 +793,14 @@ function parseDigilockerResponse(rawPayload) {
         vehicle_classes: dlClasses,
         rto_name: dlRto,
         verified_at: new Date(),
+        _photoBase64: dlPhotoBase64 || null,
       };
     }
+  }
+
+  const dlPhotoBase64 = dlDetails?._photoBase64 || null;
+  if (dlDetails && "_photoBase64" in dlDetails) {
+    delete dlDetails._photoBase64;
   }
 
   const hasVerifiedIdentity = Boolean(parsedName || parsedUid || detailsObj || dataXml || panDetails || dlDetails);
@@ -785,6 +861,7 @@ function parseDigilockerResponse(rawPayload) {
         pdfBase64: pdfBase64 || null,
       },
       dlAssets: {
+        photoBase64: dlPhotoBase64 || null,
         pdfBase64: dlPdfBase64 || null,
       },
       panAssets: {

@@ -106,10 +106,14 @@ exports.createCustomer = async (req, res) => {
           valid_till: kycDoc.dl_details.valid_till,
           vehicle_classes: kycDoc.dl_details.vehicle_classes || [],
           rto_name: kycDoc.dl_details.rto_name,
+          photo_url: kycDoc.dl_details.photo_url || null,
           dl_pdf_url: kycDoc.dl_details.dl_pdf_url || null,
           transaction_id: kycDoc.transaction_id,
           verified_at: kycDoc.dl_details.verified_at || kycDoc.verified_at || new Date(),
         };
+        if (!customerPayload.license_image_url && kycDoc.dl_details.photo_url) {
+          customerPayload.license_image_url = kycDoc.dl_details.photo_url;
+        }
       }
       if (!customerPayload.address && kycDoc.verified_details.address) {
         customerPayload.address = kycDoc.verified_details.address;

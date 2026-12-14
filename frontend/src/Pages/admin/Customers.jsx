@@ -1074,7 +1074,21 @@ export default function Customers() {
                             Verified ✓
                           </Badge>
                         </div>
-                        <div className="grid grid-cols-2 gap-1.5">
+                        <div className="flex flex-col sm:flex-row gap-3 items-start">
+                          {(viewingCustomer.dl_kyc.photo_url ||
+                            viewingCustomer.license_image_url ||
+                            viewingCustomer.aadhaar_kyc?.photo_url) && (
+                            <img
+                              src={
+                                viewingCustomer.dl_kyc.photo_url ||
+                                viewingCustomer.license_image_url ||
+                                viewingCustomer.aadhaar_kyc?.photo_url
+                              }
+                              alt="Driver Photo"
+                              className="w-16 h-20 object-cover rounded-lg border border-blue-500/30 shrink-0 bg-muted"
+                            />
+                          )}
+                          <div className="flex-1 grid grid-cols-2 gap-1.5 w-full">
                           <div className="col-span-2">
                             <span className="text-muted-foreground">DL Number:</span>{" "}
                             <span className="font-mono font-semibold">
@@ -1153,6 +1167,7 @@ export default function Customers() {
                             </div>
                           )}
                         </div>
+                        </div>
                       </div>
                     )}
 
@@ -1174,14 +1189,88 @@ export default function Customers() {
                       <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                         Primary Verification IDs
                       </p>
-                      <DocumentImageViewer
-                        url={viewingCustomer.aadhaar_image_url}
-                        label="Aadhaar Card"
-                      />
-                      <DocumentImageViewer
-                        url={viewingCustomer.license_image_url}
-                        label="Driving License"
-                      />
+
+                      {(viewingCustomer.aadhaar_kyc?.aadhaar_pdf_url ||
+                        viewingCustomer.aadhaar_kyc?.transaction_id) ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await openAuthenticatedPdf(
+                                `/kyc/aadhaar/pdf/customer/${encodeURIComponent(viewingCustomer._id)}`,
+                                `aadhaar_${viewingCustomer._id.slice(-8)}.pdf`
+                              );
+                            } catch (e) {
+                              toast.error(e.message || "Could not open Aadhaar PDF");
+                            }
+                          }}
+                          className="w-full flex items-center justify-between p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 hover:bg-emerald-500/10 transition-colors text-left cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                              <FileCheck2 className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400 truncate">
+                                Aadhaar Card (DigiLocker PDF)
+                              </p>
+                              <p className="text-[10px] text-muted-foreground font-mono truncate">
+                                {viewingCustomer.aadhaar_kyc?.masked_aadhaar || "Verified Official PDF"}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
+                            <Eye className="w-4 h-4" />
+                            <span>View PDF</span>
+                          </div>
+                        </button>
+                      ) : (
+                        <DocumentImageViewer
+                          url={viewingCustomer.aadhaar_image_url}
+                          label="Aadhaar Card"
+                        />
+                      )}
+
+                      {(viewingCustomer.dl_kyc?.dl_pdf_url ||
+                        viewingCustomer.dl_kyc?.status === "verified") ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await openAuthenticatedPdf(
+                                `/kyc/aadhaar/dl-pdf/customer/${encodeURIComponent(viewingCustomer._id)}`,
+                                `driving_licence_${viewingCustomer._id.slice(-8)}.pdf`
+                              );
+                            } catch (e) {
+                              toast.error(e.message || "Could not open Driving Licence PDF");
+                            }
+                          }}
+                          className="w-full flex items-center justify-between p-3 rounded-xl border border-blue-500/30 bg-blue-500/5 hover:bg-blue-500/10 transition-colors text-left cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-8 h-8 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                              <FileCheck2 className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-blue-700 dark:text-blue-400 truncate">
+                                Driving Licence (DigiLocker PDF)
+                              </p>
+                              <p className="text-[10px] text-muted-foreground font-mono truncate">
+                                {viewingCustomer.dl_kyc?.dl_number || "Verified Official PDF"}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0 text-blue-600 dark:text-blue-400 text-xs font-semibold">
+                            <Eye className="w-4 h-4" />
+                            <span>View PDF</span>
+                          </div>
+                        </button>
+                      ) : (
+                        <DocumentImageViewer
+                          url={viewingCustomer.license_image_url}
+                          label="Driving License"
+                        />
+                      )}
                     </div>
 
                     {viewingCustomer.extra_documents?.length > 0 && (
@@ -1253,7 +1342,11 @@ export default function Customers() {
                     )}
 
                     {!viewingCustomer.aadhaar_image_url &&
+                      !viewingCustomer.aadhaar_kyc?.aadhaar_pdf_url &&
+                      !viewingCustomer.aadhaar_kyc?.transaction_id &&
                       !viewingCustomer.license_image_url &&
+                      !viewingCustomer.dl_kyc?.dl_pdf_url &&
+                      viewingCustomer.dl_kyc?.status !== "verified" &&
                       (!viewingCustomer.extra_documents ||
                         viewingCustomer.extra_documents.length === 0) &&
                       (!viewingCustomer.signed_agreements ||
