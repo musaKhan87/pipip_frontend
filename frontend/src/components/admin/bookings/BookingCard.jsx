@@ -1185,11 +1185,33 @@ const BookingCard = memo(function BookingCard({
                     Deposit Return Screenshot
                   </span>
                   {returnScreenshot ? (
-                    <img
-                      src={returnScreenshot}
+                    <AuthenticatedImage
+                      endpointPath={
+                        booking._id
+                          ? `/bookings/${encodeURIComponent(booking._id)}/screenshot?field=${
+                              booking.deposit_return_screenshot
+                                ? "deposit_return_screenshot"
+                                : "payment_screenshot"
+                            }`
+                          : null
+                      }
+                      fallbackSrc={returnScreenshot}
                       alt="Deposit Return Screenshot"
                       className="w-20 h-20 object-cover rounded mt-1 cursor-pointer hover:scale-105 transition border border-border/70"
-                      onClick={() => onPreviewImage(returnScreenshot)}
+                      onClick={() =>
+                        onPreviewImage(
+                          booking._id
+                            ? {
+                                endpointPath: `/bookings/${encodeURIComponent(booking._id)}/screenshot?field=${
+                                  booking.deposit_return_screenshot
+                                    ? "deposit_return_screenshot"
+                                    : "payment_screenshot"
+                                }`,
+                                alt: "Deposit Return Screenshot",
+                              }
+                            : returnScreenshot
+                        )
+                      }
                     />
                   ) : (
                     <p className="text-xs text-muted-foreground mt-1">

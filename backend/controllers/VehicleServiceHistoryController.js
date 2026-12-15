@@ -1,6 +1,8 @@
 const VehicleServiceHistory = require("../models/VehicleServiceHistory");
 const Bike = require("../models/Bike");
-const { getAreaScope } = require("../middleware/auth");
+const { getAreaScope, getUserAreaIds } = require("../middleware/auth");
+const { logAudit, getClientIp } = require("../utils/auditLogger");
+const { stripCloudinarySignature, streamCloudinaryAsset } = require("../utils/cloudinaryPdf");
 
 // CREATE new vehicle service history entry
 exports.createServiceRecord = async (req, res) => {
@@ -21,9 +23,9 @@ exports.createServiceRecord = async (req, res) => {
     // Determine final bill link (uploaded file path or raw URL link)
     let finalBillLink = bill_link || "";
     if (req.file) {
-      finalBillLink = req.file.path;
+      finalBillLink = stripCloudinarySignature(req.file.path);
     } else if (req.files?.bill_link?.[0]) {
-      finalBillLink = req.files.bill_link[0].path;
+      finalBillLink = stripCloudinarySignature(req.files.bill_link[0].path);
     }
 
     const serviceAmountNum = Number(service_amount);
@@ -81,6 +83,49 @@ exports.createServiceRecord = async (req, res) => {
   }
 };
 
+exports.streamServiceBill = async (req, res) => {
+  try {
+    const record = await VehicleServiceHistory.findById(req.params.id).lean();
+    if (!record) {
+      return res.status(404).json({ message: "Service record not found" });
+    }
+
+    if (req.user?.role === "staff" || req.user?.role === "manager") {
+      const userAreaIds = getUserAreaIds(req.user) || [];
+      if (record.area_id && !userAreaIds.includes(String(record.area_id))) {
+        return res.status(403).json({ message: "Access denied for this service record" });
+      }
+    }
+
+    if (!record.bill_link) {
+      return res.status(404).json({ message: "Service bill not found" });
+    }
+
+    await logAudit({
+      action: "PRIVATE_DOCUMENT_VIEWED",
+      severity: "info",
+      performed_by: req.user?._id || req.user?.id || null,
+      user_email: req.user?.email || null,
+      ip_address: getClientIp(req),
+      user_agent: req.headers?.["user-agent"] || "",
+      target_id: String(record._id),
+      details: { doc_type: "service_bill" },
+    });
+
+    return await streamCloudinaryAsset({
+      assetUrl: record.bill_link,
+      docPrefix: `service_bill_${String(record._id).slice(-8)}`,
+      res,
+      label: "Service bill",
+    });
+  } catch (error) {
+    console.error("[Stream Service Bill Error]:", error.message);
+    return res.status(error.statusCode || 500).json({
+      message: error.message || "Failed to load service bill",
+    });
+  }
+};
+
 // GET all vehicle service records (with optional search/bike filter & area scoping)
 exports.getServiceRecords = async (req, res) => {
   try {
@@ -129,6 +174,49 @@ exports.getServiceRecords = async (req, res) => {
   }
 };
 
+exports.streamServiceBill = async (req, res) => {
+  try {
+    const record = await VehicleServiceHistory.findById(req.params.id).lean();
+    if (!record) {
+      return res.status(404).json({ message: "Service record not found" });
+    }
+
+    if (req.user?.role === "staff" || req.user?.role === "manager") {
+      const userAreaIds = getUserAreaIds(req.user) || [];
+      if (record.area_id && !userAreaIds.includes(String(record.area_id))) {
+        return res.status(403).json({ message: "Access denied for this service record" });
+      }
+    }
+
+    if (!record.bill_link) {
+      return res.status(404).json({ message: "Service bill not found" });
+    }
+
+    await logAudit({
+      action: "PRIVATE_DOCUMENT_VIEWED",
+      severity: "info",
+      performed_by: req.user?._id || req.user?.id || null,
+      user_email: req.user?.email || null,
+      ip_address: getClientIp(req),
+      user_agent: req.headers?.["user-agent"] || "",
+      target_id: String(record._id),
+      details: { doc_type: "service_bill" },
+    });
+
+    return await streamCloudinaryAsset({
+      assetUrl: record.bill_link,
+      docPrefix: `service_bill_${String(record._id).slice(-8)}`,
+      res,
+      label: "Service bill",
+    });
+  } catch (error) {
+    console.error("[Stream Service Bill Error]:", error.message);
+    return res.status(error.statusCode || 500).json({
+      message: error.message || "Failed to load service bill",
+    });
+  }
+};
+
 // GET specific bike service history timeline & summary
 exports.getBikeServiceTimeline = async (req, res) => {
   try {
@@ -154,6 +242,49 @@ exports.getBikeServiceTimeline = async (req, res) => {
   }
 };
 
+exports.streamServiceBill = async (req, res) => {
+  try {
+    const record = await VehicleServiceHistory.findById(req.params.id).lean();
+    if (!record) {
+      return res.status(404).json({ message: "Service record not found" });
+    }
+
+    if (req.user?.role === "staff" || req.user?.role === "manager") {
+      const userAreaIds = getUserAreaIds(req.user) || [];
+      if (record.area_id && !userAreaIds.includes(String(record.area_id))) {
+        return res.status(403).json({ message: "Access denied for this service record" });
+      }
+    }
+
+    if (!record.bill_link) {
+      return res.status(404).json({ message: "Service bill not found" });
+    }
+
+    await logAudit({
+      action: "PRIVATE_DOCUMENT_VIEWED",
+      severity: "info",
+      performed_by: req.user?._id || req.user?.id || null,
+      user_email: req.user?.email || null,
+      ip_address: getClientIp(req),
+      user_agent: req.headers?.["user-agent"] || "",
+      target_id: String(record._id),
+      details: { doc_type: "service_bill" },
+    });
+
+    return await streamCloudinaryAsset({
+      assetUrl: record.bill_link,
+      docPrefix: `service_bill_${String(record._id).slice(-8)}`,
+      res,
+      label: "Service bill",
+    });
+  } catch (error) {
+    console.error("[Stream Service Bill Error]:", error.message);
+    return res.status(error.statusCode || 500).json({
+      message: error.message || "Failed to load service bill",
+    });
+  }
+};
+
 // UPDATE a service record
 exports.updateServiceRecord = async (req, res) => {
   try {
@@ -168,7 +299,7 @@ exports.updateServiceRecord = async (req, res) => {
 
     let finalBillLink = record.bill_link;
     if (req.file) {
-      finalBillLink = req.file.path;
+      finalBillLink = stripCloudinarySignature(req.file.path);
     } else if (bill_link !== undefined) {
       finalBillLink = bill_link;
     }
@@ -209,6 +340,49 @@ exports.updateServiceRecord = async (req, res) => {
   }
 };
 
+exports.streamServiceBill = async (req, res) => {
+  try {
+    const record = await VehicleServiceHistory.findById(req.params.id).lean();
+    if (!record) {
+      return res.status(404).json({ message: "Service record not found" });
+    }
+
+    if (req.user?.role === "staff" || req.user?.role === "manager") {
+      const userAreaIds = getUserAreaIds(req.user) || [];
+      if (record.area_id && !userAreaIds.includes(String(record.area_id))) {
+        return res.status(403).json({ message: "Access denied for this service record" });
+      }
+    }
+
+    if (!record.bill_link) {
+      return res.status(404).json({ message: "Service bill not found" });
+    }
+
+    await logAudit({
+      action: "PRIVATE_DOCUMENT_VIEWED",
+      severity: "info",
+      performed_by: req.user?._id || req.user?.id || null,
+      user_email: req.user?.email || null,
+      ip_address: getClientIp(req),
+      user_agent: req.headers?.["user-agent"] || "",
+      target_id: String(record._id),
+      details: { doc_type: "service_bill" },
+    });
+
+    return await streamCloudinaryAsset({
+      assetUrl: record.bill_link,
+      docPrefix: `service_bill_${String(record._id).slice(-8)}`,
+      res,
+      label: "Service bill",
+    });
+  } catch (error) {
+    console.error("[Stream Service Bill Error]:", error.message);
+    return res.status(error.statusCode || 500).json({
+      message: error.message || "Failed to load service bill",
+    });
+  }
+};
+
 // DELETE a service record
 exports.deleteServiceRecord = async (req, res) => {
   try {
@@ -238,5 +412,48 @@ exports.deleteServiceRecord = async (req, res) => {
     res.json({ message: "Vehicle service record deleted successfully" });
   } catch (error) {
     res.status(500).json({ message: error.message });
+  }
+};
+
+exports.streamServiceBill = async (req, res) => {
+  try {
+    const record = await VehicleServiceHistory.findById(req.params.id).lean();
+    if (!record) {
+      return res.status(404).json({ message: "Service record not found" });
+    }
+
+    if (req.user?.role === "staff" || req.user?.role === "manager") {
+      const userAreaIds = getUserAreaIds(req.user) || [];
+      if (record.area_id && !userAreaIds.includes(String(record.area_id))) {
+        return res.status(403).json({ message: "Access denied for this service record" });
+      }
+    }
+
+    if (!record.bill_link) {
+      return res.status(404).json({ message: "Service bill not found" });
+    }
+
+    await logAudit({
+      action: "PRIVATE_DOCUMENT_VIEWED",
+      severity: "info",
+      performed_by: req.user?._id || req.user?.id || null,
+      user_email: req.user?.email || null,
+      ip_address: getClientIp(req),
+      user_agent: req.headers?.["user-agent"] || "",
+      target_id: String(record._id),
+      details: { doc_type: "service_bill" },
+    });
+
+    return await streamCloudinaryAsset({
+      assetUrl: record.bill_link,
+      docPrefix: `service_bill_${String(record._id).slice(-8)}`,
+      res,
+      label: "Service bill",
+    });
+  } catch (error) {
+    console.error("[Stream Service Bill Error]:", error.message);
+    return res.status(error.statusCode || 500).json({
+      message: error.message || "Failed to load service bill",
+    });
   }
 };

@@ -5,9 +5,11 @@ const {
   getExpenseById,
   updateExpense,
   markExpensePaid,
+  streamExpenseProof,
 } = require("../controllers/Expensecontroller");
 const { protect } = require("../middleware/auth");
 const upload = require("../middleware/upload");
+const expenseUpload = upload.uploadAuthenticatedExpense || upload;
 
 const router = express.Router();
 
@@ -17,7 +19,7 @@ router.use(protect);
 // POST create expense (with optional attachments)
 router.post(
   "/",
-  upload.fields([
+  expenseUpload.fields([
     { name: "invoice_proof", maxCount: 5 },
     { name: "payment_proof", maxCount: 1 },
   ]),
@@ -27,7 +29,7 @@ router.post(
 // PUT update expense (with optional attachments)
 router.put(
   "/:id",
-  upload.fields([
+  expenseUpload.fields([
     { name: "invoice_proof", maxCount: 5 },
     { name: "payment_proof", maxCount: 1 },
   ]),
@@ -39,6 +41,9 @@ router.patch("/:id/pay", markExpensePaid);
 
 // GET all expenses (filtered by user role and search query)
 router.get("/", getExpenses);
+
+// GET single expense proof image/PDF safely
+router.get("/:id/proof", streamExpenseProof);
 
 // GET single expense by id
 router.get("/:id", getExpenseById);

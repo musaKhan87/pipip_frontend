@@ -2,6 +2,8 @@ const mongoose = require("mongoose");
 const Expense = require("../models/Expense");
 const User = require("../models/User");
 const { getUserAreaIds, getAreaScope } = require("../middleware/auth");
+const { logAudit, getClientIp } = require("../utils/auditLogger");
+const { stripCloudinarySignature, streamCloudinaryAsset } = require("../utils/cloudinaryPdf");
 
 // CREATE a new expense
 exports.createExpense = async (req, res) => {
@@ -21,10 +23,10 @@ exports.createExpense = async (req, res) => {
     // Handle uploaded files
     let invoiceProofs = [];
     if (req.files?.invoice_proof) {
-      invoiceProofs = req.files.invoice_proof.map((file) => file.path);
+      invoiceProofs = req.files.invoice_proof.map((file) => stripCloudinarySignature(file.path));
     }
 
-    const paymentProof = req.files?.payment_proof?.[0]?.path || null;
+    const paymentProof = stripCloudinarySignature(req.files?.payment_proof?.[0]?.path) || null;
 
     if (invoiceProofs.length === 0 || !paymentProof) {
       return res.status(400).json({
@@ -74,6 +76,59 @@ exports.createExpense = async (req, res) => {
     res.status(201).json(expense);
   } catch (error) {
     res.status(500).json({ message: error.message });
+  }
+};
+
+exports.streamExpenseProof = async (req, res) => {
+  try {
+    const expense = await Expense.findById(req.params.id).lean();
+    if (!expense) {
+      return res.status(404).json({ message: "Expense not found" });
+    }
+
+    if (req.user?.role === "staff" || req.user?.role === "manager") {
+      const userAreaIds = getUserAreaIds(req.user) || [];
+      if (expense.area_id && !userAreaIds.includes(String(expense.area_id))) {
+        return res.status(403).json({ message: "Access denied for this expense" });
+      }
+    }
+
+    const field = req.query.field === "payment" ? "payment" : "invoice";
+    let assetUrl = null;
+    if (field === "payment") {
+      assetUrl = expense.payment_proof || null;
+    } else {
+      const idx = parseInt(req.query.index, 10) || 0;
+      assetUrl = expense.invoice_proofs?.[idx] || null;
+    }
+
+    if (!assetUrl) {
+      return res.status(404).json({ message: "Expense proof not found" });
+    }
+
+    await logAudit({
+      action: "PRIVATE_DOCUMENT_VIEWED",
+      severity: "info",
+      performed_by: req.user?._id || req.user?.id || null,
+      user_email: req.user?.email || null,
+      ip_address: getClientIp(req),
+      user_agent: req.headers?.["user-agent"] || "",
+      target_id: String(expense._id),
+      target_name: expense.expense_name || null,
+      details: { doc_type: field === "payment" ? "expense_payment_proof" : "expense_invoice_proof" },
+    });
+
+    return await streamCloudinaryAsset({
+      assetUrl,
+      docPrefix: `expense_${String(expense._id).slice(-8)}_${field}`,
+      res,
+      label: "Expense proof",
+    });
+  } catch (error) {
+    console.error("[Stream Expense Proof Error]:", error.message);
+    return res.status(error.statusCode || 500).json({
+      message: error.message || "Failed to load expense proof",
+    });
   }
 };
 
@@ -160,6 +215,59 @@ exports.getExpenses = async (req, res) => {
   }
 };
 
+exports.streamExpenseProof = async (req, res) => {
+  try {
+    const expense = await Expense.findById(req.params.id).lean();
+    if (!expense) {
+      return res.status(404).json({ message: "Expense not found" });
+    }
+
+    if (req.user?.role === "staff" || req.user?.role === "manager") {
+      const userAreaIds = getUserAreaIds(req.user) || [];
+      if (expense.area_id && !userAreaIds.includes(String(expense.area_id))) {
+        return res.status(403).json({ message: "Access denied for this expense" });
+      }
+    }
+
+    const field = req.query.field === "payment" ? "payment" : "invoice";
+    let assetUrl = null;
+    if (field === "payment") {
+      assetUrl = expense.payment_proof || null;
+    } else {
+      const idx = parseInt(req.query.index, 10) || 0;
+      assetUrl = expense.invoice_proofs?.[idx] || null;
+    }
+
+    if (!assetUrl) {
+      return res.status(404).json({ message: "Expense proof not found" });
+    }
+
+    await logAudit({
+      action: "PRIVATE_DOCUMENT_VIEWED",
+      severity: "info",
+      performed_by: req.user?._id || req.user?.id || null,
+      user_email: req.user?.email || null,
+      ip_address: getClientIp(req),
+      user_agent: req.headers?.["user-agent"] || "",
+      target_id: String(expense._id),
+      target_name: expense.expense_name || null,
+      details: { doc_type: field === "payment" ? "expense_payment_proof" : "expense_invoice_proof" },
+    });
+
+    return await streamCloudinaryAsset({
+      assetUrl,
+      docPrefix: `expense_${String(expense._id).slice(-8)}_${field}`,
+      res,
+      label: "Expense proof",
+    });
+  } catch (error) {
+    console.error("[Stream Expense Proof Error]:", error.message);
+    return res.status(error.statusCode || 500).json({
+      message: error.message || "Failed to load expense proof",
+    });
+  }
+};
+
 // GET single expense detail
 exports.getExpenseById = async (req, res) => {
   try {
@@ -188,6 +296,59 @@ exports.getExpenseById = async (req, res) => {
     res.json(expense);
   } catch (error) {
     res.status(500).json({ message: error.message });
+  }
+};
+
+exports.streamExpenseProof = async (req, res) => {
+  try {
+    const expense = await Expense.findById(req.params.id).lean();
+    if (!expense) {
+      return res.status(404).json({ message: "Expense not found" });
+    }
+
+    if (req.user?.role === "staff" || req.user?.role === "manager") {
+      const userAreaIds = getUserAreaIds(req.user) || [];
+      if (expense.area_id && !userAreaIds.includes(String(expense.area_id))) {
+        return res.status(403).json({ message: "Access denied for this expense" });
+      }
+    }
+
+    const field = req.query.field === "payment" ? "payment" : "invoice";
+    let assetUrl = null;
+    if (field === "payment") {
+      assetUrl = expense.payment_proof || null;
+    } else {
+      const idx = parseInt(req.query.index, 10) || 0;
+      assetUrl = expense.invoice_proofs?.[idx] || null;
+    }
+
+    if (!assetUrl) {
+      return res.status(404).json({ message: "Expense proof not found" });
+    }
+
+    await logAudit({
+      action: "PRIVATE_DOCUMENT_VIEWED",
+      severity: "info",
+      performed_by: req.user?._id || req.user?.id || null,
+      user_email: req.user?.email || null,
+      ip_address: getClientIp(req),
+      user_agent: req.headers?.["user-agent"] || "",
+      target_id: String(expense._id),
+      target_name: expense.expense_name || null,
+      details: { doc_type: field === "payment" ? "expense_payment_proof" : "expense_invoice_proof" },
+    });
+
+    return await streamCloudinaryAsset({
+      assetUrl,
+      docPrefix: `expense_${String(expense._id).slice(-8)}_${field}`,
+      res,
+      label: "Expense proof",
+    });
+  } catch (error) {
+    console.error("[Stream Expense Proof Error]:", error.message);
+    return res.status(error.statusCode || 500).json({
+      message: error.message || "Failed to load expense proof",
+    });
   }
 };
 
@@ -269,14 +430,14 @@ exports.updateExpense = async (req, res) => {
     }
 
     if (req.files?.invoice_proof) {
-      const newInvoicePaths = req.files.invoice_proof.map((file) => file.path);
+      const newInvoicePaths = req.files.invoice_proof.map((file) => stripCloudinarySignature(file.path));
       finalInvoices = [...finalInvoices, ...newInvoicePaths];
     }
     updateData.invoice_proofs = finalInvoices.slice(0, 5);
 
     // 2. Process payment proof
     if (req.files?.payment_proof) {
-      updateData.payment_proof = req.files.payment_proof[0].path;
+      updateData.payment_proof = stripCloudinarySignature(req.files.payment_proof[0].path);
     }
 
     const hasInvoice = updateData.invoice_proofs && updateData.invoice_proofs.length > 0;
@@ -299,6 +460,59 @@ exports.updateExpense = async (req, res) => {
     res.json(updatedExpense);
   } catch (error) {
     res.status(500).json({ message: error.message });
+  }
+};
+
+exports.streamExpenseProof = async (req, res) => {
+  try {
+    const expense = await Expense.findById(req.params.id).lean();
+    if (!expense) {
+      return res.status(404).json({ message: "Expense not found" });
+    }
+
+    if (req.user?.role === "staff" || req.user?.role === "manager") {
+      const userAreaIds = getUserAreaIds(req.user) || [];
+      if (expense.area_id && !userAreaIds.includes(String(expense.area_id))) {
+        return res.status(403).json({ message: "Access denied for this expense" });
+      }
+    }
+
+    const field = req.query.field === "payment" ? "payment" : "invoice";
+    let assetUrl = null;
+    if (field === "payment") {
+      assetUrl = expense.payment_proof || null;
+    } else {
+      const idx = parseInt(req.query.index, 10) || 0;
+      assetUrl = expense.invoice_proofs?.[idx] || null;
+    }
+
+    if (!assetUrl) {
+      return res.status(404).json({ message: "Expense proof not found" });
+    }
+
+    await logAudit({
+      action: "PRIVATE_DOCUMENT_VIEWED",
+      severity: "info",
+      performed_by: req.user?._id || req.user?.id || null,
+      user_email: req.user?.email || null,
+      ip_address: getClientIp(req),
+      user_agent: req.headers?.["user-agent"] || "",
+      target_id: String(expense._id),
+      target_name: expense.expense_name || null,
+      details: { doc_type: field === "payment" ? "expense_payment_proof" : "expense_invoice_proof" },
+    });
+
+    return await streamCloudinaryAsset({
+      assetUrl,
+      docPrefix: `expense_${String(expense._id).slice(-8)}_${field}`,
+      res,
+      label: "Expense proof",
+    });
+  } catch (error) {
+    console.error("[Stream Expense Proof Error]:", error.message);
+    return res.status(error.statusCode || 500).json({
+      message: error.message || "Failed to load expense proof",
+    });
   }
 };
 
@@ -348,5 +562,58 @@ exports.markExpensePaid = async (req, res) => {
     res.json(updated);
   } catch (error) {
     res.status(500).json({ message: error.message });
+  }
+};
+
+exports.streamExpenseProof = async (req, res) => {
+  try {
+    const expense = await Expense.findById(req.params.id).lean();
+    if (!expense) {
+      return res.status(404).json({ message: "Expense not found" });
+    }
+
+    if (req.user?.role === "staff" || req.user?.role === "manager") {
+      const userAreaIds = getUserAreaIds(req.user) || [];
+      if (expense.area_id && !userAreaIds.includes(String(expense.area_id))) {
+        return res.status(403).json({ message: "Access denied for this expense" });
+      }
+    }
+
+    const field = req.query.field === "payment" ? "payment" : "invoice";
+    let assetUrl = null;
+    if (field === "payment") {
+      assetUrl = expense.payment_proof || null;
+    } else {
+      const idx = parseInt(req.query.index, 10) || 0;
+      assetUrl = expense.invoice_proofs?.[idx] || null;
+    }
+
+    if (!assetUrl) {
+      return res.status(404).json({ message: "Expense proof not found" });
+    }
+
+    await logAudit({
+      action: "PRIVATE_DOCUMENT_VIEWED",
+      severity: "info",
+      performed_by: req.user?._id || req.user?.id || null,
+      user_email: req.user?.email || null,
+      ip_address: getClientIp(req),
+      user_agent: req.headers?.["user-agent"] || "",
+      target_id: String(expense._id),
+      target_name: expense.expense_name || null,
+      details: { doc_type: field === "payment" ? "expense_payment_proof" : "expense_invoice_proof" },
+    });
+
+    return await streamCloudinaryAsset({
+      assetUrl,
+      docPrefix: `expense_${String(expense._id).slice(-8)}_${field}`,
+      res,
+      label: "Expense proof",
+    });
+  } catch (error) {
+    console.error("[Stream Expense Proof Error]:", error.message);
+    return res.status(error.statusCode || 500).json({
+      message: error.message || "Failed to load expense proof",
+    });
   }
 };

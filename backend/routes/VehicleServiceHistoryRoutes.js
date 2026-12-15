@@ -5,9 +5,11 @@ const {
   getBikeServiceTimeline,
   updateServiceRecord,
   deleteServiceRecord,
+  streamServiceBill,
 } = require("../controllers/VehicleServiceHistoryController");
 const { protect } = require("../middleware/auth");
 const upload = require("../middleware/upload");
+const serviceUpload = upload.uploadAuthenticatedService || upload;
 
 const router = express.Router();
 
@@ -16,7 +18,7 @@ router.use(protect);
 
 router.post(
   "/",
-  upload.single("bill_file"),
+  serviceUpload.single("bill_file"),
   createServiceRecord
 );
 
@@ -24,9 +26,11 @@ router.get("/", getServiceRecords);
 
 router.get("/bike/:bikeId", getBikeServiceTimeline);
 
+router.get("/:id/bill", streamServiceBill);
+
 router.put(
   "/:id",
-  upload.single("bill_file"),
+  serviceUpload.single("bill_file"),
   updateServiceRecord
 );
 

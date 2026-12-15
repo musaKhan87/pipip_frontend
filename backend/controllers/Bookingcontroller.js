@@ -224,6 +224,7 @@ const KycVerification = require("../models/KycVerification");
 const { sendOrderAlerts } = require("./notificationController");
 const { getUserAreaIds, getAreaScope } = require("../middleware/auth");
 const { logAudit, getClientIp } = require("../utils/auditLogger");
+const { stripCloudinarySignature, streamCloudinaryAsset } = require("../utils/cloudinaryPdf");
 const {
   NEW_FLOW_CUTOFF,
   isNewFlowBooking,
@@ -1685,10 +1686,11 @@ exports.updateBooking = async (req, res) => {
     const depositReturnFile = req.files?.deposit_return_screenshot?.[0];
     const legacyPaymentFile = req.files?.payment_screenshot?.[0] || req.file;
     if (depositReturnFile) {
-      updateData.deposit_return_screenshot = depositReturnFile.path;
+      updateData.deposit_return_screenshot = stripCloudinarySignature(depositReturnFile.path);
     } else if (legacyPaymentFile) {
-      updateData.deposit_return_screenshot = legacyPaymentFile.path;
-      updateData.payment_screenshot = legacyPaymentFile.path;
+      const strippedPath = stripCloudinarySignature(legacyPaymentFile.path);
+      updateData.deposit_return_screenshot = strippedPath;
+      updateData.payment_screenshot = strippedPath;
     }
 
     const oldBikeId = booking.bike_id ? booking.bike_id.toString() : null;
@@ -2424,5 +2426,56 @@ exports.recordBookingPayment = async (req, res) => {
   } catch (err) {
     console.error("Record Booking Payment Error:", err);
     res.status(500).json({ message: err.message || "Failed to record payment" });
+  }
+};
+
+exports.streamBookingScreenshot = async (req, res) => {
+  try {
+    const booking = await Booking.findById(req.params.id)
+      .populate("bike_id", "area_id")
+      .populate("cluster_id", "area_id")
+      .lean();
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
+
+    if (req.user?.role === "staff" || req.user?.role === "manager") {
+      const userAreaIds = getUserAreaIds(req.user) || [];
+      const bookingAreaId = booking.bike_id?.area_id || booking.cluster_id?.area_id || null;
+      if (bookingAreaId && !userAreaIds.includes(String(bookingAreaId))) {
+        return res.status(403).json({ message: "Access denied for this booking" });
+      }
+    }
+
+    const field = req.query.field === "payment_screenshot" ? "payment_screenshot" : "deposit_return_screenshot";
+    const assetUrl =
+      booking[field] || booking.deposit_return_screenshot || booking.payment_screenshot || null;
+    if (!assetUrl) {
+      return res.status(404).json({ message: "Booking screenshot not found" });
+    }
+
+    await logAudit({
+      action: "PRIVATE_DOCUMENT_VIEWED",
+      severity: "info",
+      performed_by: req.user?._id || req.user?.id || null,
+      user_email: req.user?.email || null,
+      ip_address: getClientIp(req),
+      user_agent: req.headers?.["user-agent"] || "",
+      target_id: String(booking._id),
+      target_name: booking.customer_name || null,
+      details: { doc_type: field },
+    });
+
+    return await streamCloudinaryAsset({
+      assetUrl,
+      docPrefix: `booking_${String(booking._id).slice(-8)}_${field}`,
+      res,
+      label: "Booking screenshot",
+    });
+  } catch (err) {
+    console.error("[Stream Booking Screenshot Error]:", err.message);
+    return res.status(err.statusCode || 500).json({
+      message: err.message || "Failed to load booking screenshot",
+    });
   }
 };

@@ -31,6 +31,7 @@ const auditLogSchema = new mongoose.Schema(
         "ESIGN_FAILED",
         "ESIGN_RESENT",
         "ESIGN_DOCUMENT_VIEWED",
+        "PRIVATE_DOCUMENT_VIEWED",
       ],
       index: true,
     },

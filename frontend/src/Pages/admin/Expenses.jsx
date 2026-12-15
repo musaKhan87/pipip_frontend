@@ -48,6 +48,7 @@ import {
 import { Label } from "../../components/ui/label";
 import { useAuth } from "../../lib/AuthProvider";
 import { useArea } from "../../lib/AreaContext";
+import { openAuthenticatedAsset } from "../../hooks/useSignCare";
 import { useExpenses, useCreateExpense, useUpdateExpense, useMarkExpensePaid } from "../../hooks/useExpenses";
 import {
   useDailyAccounts,
@@ -717,6 +718,23 @@ export default function Expenses() {
   const createVehicleService = useCreateVehicleService();
   const updateVehicleService = useUpdateVehicleService();
   const deleteVehicleService = useDeleteVehicleService();
+
+  const handleOpenServiceBill = async (record) => {
+    const link = record?.bill_link || "";
+    if (!link) return;
+    if (link.includes("res.cloudinary.com")) {
+      try {
+        await openAuthenticatedAsset(
+          `/vehicle-services/${encodeURIComponent(record._id)}/bill`,
+          `service_bill_${String(record._id).slice(-6)}`
+        );
+      } catch (e) {
+        toast.error(e.message || "Failed to load service bill");
+      }
+    } else {
+      window.open(link, "_blank", "noopener,noreferrer");
+    }
+  };
 
   // Searchable Bike selection state
   const [selectedBikeId, setSelectedBikeId] = useState("");
@@ -1715,17 +1733,25 @@ export default function Expenses() {
                         <div className="space-y-1.5">
                           <span className="text-xs text-muted-foreground block">Invoice & Proof Attachments</span>
                           <div className="flex flex-wrap gap-2">
-                            {selectedExpense.invoice_proofs.map((proof, idx) => (
-                              <a
+                            {selectedExpense.invoice_proofs.map((_, idx) => (
+                              <button
                                 key={idx}
-                                href={proof}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="flex items-center gap-1.5 bg-primary/5 hover:bg-primary/10 border border-primary/20 text-primary px-3 py-1.5 rounded-xl text-xs transition"
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await openAuthenticatedAsset(
+                                      `/expenses/${encodeURIComponent(selectedExpense._id)}/proof?field=invoice&index=${idx}`,
+                                      `invoice_proof_${idx + 1}`
+                                    );
+                                  } catch (e) {
+                                    toast.error(e.message || "Failed to load invoice proof");
+                                  }
+                                }}
+                                className="flex items-center gap-1.5 bg-primary/5 hover:bg-primary/10 border border-primary/20 text-primary px-3 py-1.5 rounded-xl text-xs transition cursor-pointer"
                               >
                                 <Paperclip className="w-3.5 h-3.5 shrink-0" />
                                 <span>Invoice Proof #{idx + 1}</span>
-                              </a>
+                              </button>
                             ))}
                           </div>
                         </div>
@@ -1734,15 +1760,23 @@ export default function Expenses() {
                       {selectedExpense.payment_proof && (
                         <div className="space-y-1.5">
                           <span className="text-xs text-muted-foreground block">Payment Screenshot</span>
-                          <a
-                            href={selectedExpense.payment_proof}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="flex items-center gap-1.5 bg-primary/5 hover:bg-primary/10 border border-primary/20 text-primary px-3 py-1.5 rounded-xl text-xs w-fit transition"
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await openAuthenticatedAsset(
+                                  `/expenses/${encodeURIComponent(selectedExpense._id)}/proof?field=payment`,
+                                  "payment_proof"
+                                );
+                              } catch (e) {
+                                toast.error(e.message || "Failed to load payment proof");
+                              }
+                            }}
+                            className="flex items-center gap-1.5 bg-primary/5 hover:bg-primary/10 border border-primary/20 text-primary px-3 py-1.5 rounded-xl text-xs w-fit transition cursor-pointer"
                           >
                             <Paperclip className="w-3.5 h-3.5 shrink-0" />
                             <span>View Payment Proof</span>
-                          </a>
+                          </button>
                         </div>
                       )}
                     </div>
@@ -3036,14 +3070,13 @@ export default function Expenses() {
                           {/* Footer: Proof Link & Full History Trigger */}
                           <div className="flex items-center justify-between pt-1 gap-2">
                             {rec.bill_link ? (
-                              <a
-                                href={rec.bill_link}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-xs text-primary font-semibold hover:underline bg-primary/10 px-2.5 py-1.5 rounded-xl border border-primary/20"
+                              <button
+                                type="button"
+                                onClick={() => handleOpenServiceBill(rec)}
+                                className="inline-flex items-center gap-1 text-xs text-primary font-semibold hover:underline bg-primary/10 px-2.5 py-1.5 rounded-xl border border-primary/20 cursor-pointer"
                               >
                                 <Paperclip className="w-3.5 h-3.5" /> Proof
-                              </a>
+                              </button>
                             ) : (
                               <span className="text-xs text-muted-foreground">No proof attached</span>
                             )}
@@ -3118,14 +3151,13 @@ export default function Expenses() {
                               </td>
                               <td className="py-3.5 px-4">
                                 {rec.bill_link ? (
-                                  <a
-                                    href={rec.bill_link}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1.5 text-xs text-primary font-semibold hover:underline bg-primary/10 px-2.5 py-1 rounded-lg border border-primary/20"
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenServiceBill(rec)}
+                                    className="inline-flex items-center gap-1.5 text-xs text-primary font-semibold hover:underline bg-primary/10 px-2.5 py-1 rounded-lg border border-primary/20 cursor-pointer"
                                   >
                                     <Paperclip className="w-3.5 h-3.5" /> View Proof
-                                  </a>
+                                  </button>
                                 ) : (
                                   <span className="text-xs text-muted-foreground">—</span>
                                 )}
@@ -3256,14 +3288,13 @@ export default function Expenses() {
                                       Amount Paid: {formatCurrency(log.service_amount)}
                                     </p>
                                     {log.bill_link && (
-                                      <a
-                                        href={log.bill_link}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-xs text-primary font-semibold hover:underline flex items-center gap-1"
+                                      <button
+                                        type="button"
+                                        onClick={() => handleOpenServiceBill(log)}
+                                        className="text-xs text-primary font-semibold hover:underline flex items-center gap-1 cursor-pointer"
                                       >
                                         <Paperclip className="w-3.5 h-3.5" /> View Proof / Bill
-                                      </a>
+                                      </button>
                                     )}
                                   </div>
 

@@ -186,6 +186,53 @@ async function fetchPdfBufferFromCloudinaryUrl(url) {
   return buffer;
 }
 
+function detectAssetContentType(assetUrl, buffer) {
+  if (buffer && buffer.length >= 4) {
+    if (buffer[0] === 0x25 && buffer[1] === 0x50 && buffer[2] === 0x44 && buffer[3] === 0x46) {
+      return "application/pdf";
+    }
+    if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) {
+      return "image/png";
+    }
+    if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+      return "image/jpeg";
+    }
+    if (
+      buffer.length >= 12 &&
+      buffer.toString("ascii", 0, 4) === "RIFF" &&
+      buffer.toString("ascii", 8, 12) === "WEBP"
+    ) {
+      return "image/webp";
+    }
+  }
+  const cleanUrl = String(assetUrl || "").split("?")[0].toLowerCase();
+  if (cleanUrl.endsWith(".pdf")) return "application/pdf";
+  if (cleanUrl.endsWith(".png")) return "image/png";
+  if (cleanUrl.endsWith(".webp")) return "image/webp";
+  return "image/jpeg";
+}
+
+function extensionForMime(contentType) {
+  if (contentType === "application/pdf") return "pdf";
+  if (contentType === "image/png") return "png";
+  if (contentType === "image/webp") return "webp";
+  return "jpg";
+}
+
+async function streamCloudinaryAsset({ assetUrl, docPrefix = "document", res, label = "Document" }) {
+  if (!assetUrl) {
+    return res.status(404).json({ message: `${label} not found` });
+  }
+  const { buffer } = await fetchAssetBufferFromCloudinaryUrl(assetUrl);
+  const contentType = detectAssetContentType(assetUrl, buffer);
+  const ext = extensionForMime(contentType);
+  const safePrefix = String(docPrefix || "document").replace(/[^a-zA-Z0-9_-]/g, "");
+  res.setHeader("Content-Type", contentType);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("Content-Disposition", `inline; filename="${safePrefix}.${ext}"`);
+  return res.send(buffer);
+}
+
 module.exports = {
   stripCloudinarySignature,
   uploadSignedPdfToCloudinary,
@@ -194,4 +241,6 @@ module.exports = {
   uploadBase64ImageToCloudinary,
   fetchAssetBufferFromCloudinaryUrl,
   fetchPdfBufferFromCloudinaryUrl,
+  detectAssetContentType,
+  streamCloudinaryAsset,
 };

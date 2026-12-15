@@ -11,6 +11,7 @@ const {
   extendBooking,
   assignBikeToBooking,
   recordBookingPayment,
+  streamBookingScreenshot,
 } = require("../controllers/Bookingcontroller");
 const { protect, adminOnly, authorizeRoles } = require("../middleware/auth");
 const upload = require("../middleware/upload");
@@ -22,14 +23,16 @@ const router = express.Router();
 router.post("/", bookingCreationLimiter, verifyTurnstile, createBooking);
 
 // Protected Routes (Admin / Staff / Manager)
-router.post("/admin", protect, upload.any(), adminCreateBooking);
+const bookingUpload = upload.uploadAuthenticatedBooking || upload;
+router.post("/admin", protect, bookingUpload.any(), adminCreateBooking);
 router.get("/", protect, getAllBookings);
 router.get("/:id/chain", protect, getBookingChain);
+router.get("/:id/screenshot", protect, streamBookingScreenshot);
 router.get("/:id", protect, getBookingById);
 router.put(
   "/:id",
   protect,
-  upload.fields([
+  bookingUpload.fields([
     { name: "deposit_return_screenshot", maxCount: 1 },
     { name: "payment_screenshot", maxCount: 1 },
   ]),
