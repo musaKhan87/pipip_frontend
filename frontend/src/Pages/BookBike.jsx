@@ -432,11 +432,7 @@ export default function BookBike() {
     const draft = loadOnlineBookingDraft(bikeId);
     if (draft) {
       if (draft.customerData) {
-        const dlPhotoUrl = result?.dlDetails?.photo_url || null;
-    if (dlPhotoUrl) {
-      setLicensePreview((prev) => prev || dlPhotoUrl);
-    }
-    setCustomerData((prev) => ({
+        setCustomerData((prev) => ({
           ...prev,
           ...draft.customerData,
           aadhaar_image: null,
@@ -456,7 +452,9 @@ export default function BookBike() {
       if (typeof draft.usingAadhaarFlow === "boolean") {
         setUsingAadhaarFlow(draft.usingAadhaarFlow);
       }
-      if (draft.licensePreview) setLicensePreview(draft.licensePreview);
+      const restoredDlImg =
+        draft.licensePreview || draft.kycSession?.dlDetails?.photo_url || null;
+      if (restoredDlImg) setLicensePreview(restoredDlImg);
       const restoredAadhaarImg =
         draft.aadhaarPreview || draft.kycSession?.verifiedDetails?.photo_url || null;
       if (restoredAadhaarImg) setAadhaarPreview(restoredAadhaarImg);
@@ -2288,11 +2286,7 @@ export default function BookBike() {
                                 onChange={async (e) => {
                                   const file = e.target.files?.[0];
                                   if (!file) return;
-                                  const dlPhotoUrl = result?.dlDetails?.photo_url || null;
-    if (dlPhotoUrl) {
-      setLicensePreview((prev) => prev || dlPhotoUrl);
-    }
-    setCustomerData((prev) => ({
+                                  setCustomerData((prev) => ({
                                     ...prev,
                                     aadhaar_image: file,
                                   }));
@@ -2358,11 +2352,7 @@ export default function BookBike() {
                                 onChange={async (e) => {
                                   const file = e.target.files?.[0];
                                   if (!file) return;
-                                  const dlPhotoUrl = result?.dlDetails?.photo_url || null;
-    if (dlPhotoUrl) {
-      setLicensePreview((prev) => prev || dlPhotoUrl);
-    }
-    setCustomerData((prev) => ({
+                                  setCustomerData((prev) => ({
                                     ...prev,
                                     license_image: file,
                                   }));
