@@ -10,9 +10,12 @@ const {
   streamAadhaarPdfByCustomer,
   streamDlPdfByTransaction,
   streamDlPdfByCustomer,
+  streamAadhaarPhotoByTransaction,
+  streamAadhaarPhotoByCustomer,
   initiatePublicAadhaarKyc,
   checkPublicAadhaarSession,
   checkPublicAadhaarByRequestId,
+  streamPublicAadhaarPhoto,
 } = require("../controllers/aadhaar.controller");
 const { protect, authorizeRoles } = require("../middleware/auth");
 const { customerCreationLimiter } = require("../middleware/rateLimiter");
@@ -29,6 +32,7 @@ router.post("/webhook", handleAadhaarWebhook);
 router.post("/public/initiate", customerCreationLimiter, initiatePublicAadhaarKyc);
 router.get("/public/session/:transactionId", checkPublicAadhaarSession);
 router.get("/public/request/:requestId", checkPublicAadhaarByRequestId);
+router.get("/public/photo/:transactionId", streamPublicAadhaarPhoto);
 
 // Admin / Manager / Staff Protected Routes
 router.post(
@@ -92,6 +96,20 @@ router.get(
   protect,
   authorizeRoles("super_admin", "admin", "manager", "staff"),
   streamDlPdfByCustomer
+);
+
+router.get(
+  "/photo/transaction/:transactionId",
+  protect,
+  authorizeRoles("super_admin", "admin", "manager", "staff"),
+  streamAadhaarPhotoByTransaction
+);
+
+router.get(
+  "/photo/customer/:customerId",
+  protect,
+  authorizeRoles("super_admin", "admin", "manager", "staff"),
+  streamAadhaarPhotoByCustomer
 );
 
 module.exports = router;

@@ -121,16 +121,21 @@ export async function resendEsignInvitation(bookingId) {
 }
 
 /**
- * Fetches a protected PDF stream from our backend (which safely pulls from Cloudinary's
- * signed download API or SignCare fallback) and opens it in Chrome's PDF viewer.
+ * Fetches a protected asset (PDF or KYC image) from our backend proxy
+ * (which logs audit access and streams signed Cloudinary or SignCare bytes)
+ * and opens it cleanly in a new tab.
  */
-export async function openAuthenticatedPdf(endpointPath, filename = "document.pdf") {
+export async function openAuthenticatedAsset(
+  endpointPath,
+  filename = "document",
+  defaultMimeType = "application/octet-stream"
+) {
   const tab = window.open("", "_blank");
   if (tab) {
     try {
       tab.document.title = `Loading ${filename}...`;
       tab.document.body.innerHTML =
-        '<p style="font-family:system-ui,sans-serif;padding:24px;color:#555;">Loading PDF document...</p>';
+        '<p style="font-family:system-ui,sans-serif;padding:24px;color:#555;">Loading document...</p>';
     } catch {
       // ignore cross-context errors
     }
@@ -140,8 +145,10 @@ export async function openAuthenticatedPdf(endpointPath, filename = "document.pd
     const response = await axios.get(`${API_BASE_URL}${endpointPath}`, {
       responseType: "blob",
     });
-    const pdfBlob = new Blob([response.data], { type: "application/pdf" });
-    const blobUrl = URL.createObjectURL(pdfBlob);
+    const contentType =
+      response.headers?.["content-type"] || response.data?.type || defaultMimeType;
+    const blob = new Blob([response.data], { type: contentType });
+    const blobUrl = URL.createObjectURL(blob);
 
     if (tab && !tab.closed) {
       tab.location.replace(blobUrl);
@@ -159,7 +166,7 @@ export async function openAuthenticatedPdf(endpointPath, filename = "document.pd
     if (tab && !tab.closed) {
       tab.close();
     }
-    let message = "Failed to load PDF document";
+    let message = "Failed to load document";
     try {
       if (err?.response?.data instanceof Blob) {
         const text = await err.response.data.text();
@@ -173,4 +180,8 @@ export async function openAuthenticatedPdf(endpointPath, filename = "document.pd
     }
     throw new Error(message);
   }
+}
+
+export async function openAuthenticatedPdf(endpointPath, filename = "document.pdf") {
+  return openAuthenticatedAsset(endpointPath, filename, "application/pdf");
 }

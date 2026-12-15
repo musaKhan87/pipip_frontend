@@ -1,4 +1,5 @@
 const jwt = require("jsonwebtoken");
+const { stripCloudinarySignature } = require("../utils/cloudinaryPdf");
 const Booking = require("../models/Booking");
 const Customer = require("../models/Customer");
 const Bike = require("../models/Bike");
@@ -9,13 +10,13 @@ const { getAreaScope, getUserAreaIds } = require("../middleware/auth");
 
 exports.createCustomer = async (req, res) => {
   try {
-    const aadhaarImage = req.files?.aadhaar_image?.[0]?.path || null;
-    const licenseImage = req.files?.license_image?.[0]?.path || null;
+    const aadhaarImage = stripCloudinarySignature(req.files?.aadhaar_image?.[0]?.path) || null;
+    const licenseImage = stripCloudinarySignature(req.files?.license_image?.[0]?.path) || null;
 
     // Handle the 5 extra documents
     let extraDocs = [];
     if (req.files?.extra_documents) {
-      extraDocs = req.files.extra_documents.map(file => file.path);
+      extraDocs = req.files.extra_documents.map(file => stripCloudinarySignature(file.path));
     }
 
     const requireAadhaarKyc =
@@ -330,10 +331,10 @@ exports.updateCustomer = async (req, res) => {
 
     // Handle File Updates
     if (req.files?.aadhaar_image) {
-      updateData.aadhaar_image_url = req.files.aadhaar_image[0].path;
+      updateData.aadhaar_image_url = stripCloudinarySignature(req.files.aadhaar_image[0].path);
     }
     if (req.files?.license_image) {
-      updateData.license_image_url = req.files.license_image[0].path;
+      updateData.license_image_url = stripCloudinarySignature(req.files.license_image[0].path);
     }
 
     // Sync Extra Documents
@@ -345,7 +346,7 @@ exports.updateCustomer = async (req, res) => {
     }
 
     if (req.files?.extra_documents) {
-      const newPaths = req.files.extra_documents.map((f) => f.path);
+      const newPaths = req.files.extra_documents.map((f) => stripCloudinarySignature(f.path));
       finalDocs = [...finalDocs, ...newPaths];
     }
     updateData.extra_documents = finalDocs.slice(0, 5);

@@ -2,8 +2,20 @@ const axios = require("axios");
 const cloudinary = require("../config/cloudinary");
 
 /**
- * Uploads a Base64-encoded PDF buffer to Cloudinary under the specified folder.
- * Uses resource_type "raw" with explicit .pdf suffix so browsers/admins can view and download directly.
+ * Strips any Cloudinary delivery signature segment (/s--...--/) so DB records
+ * never persist pre-signed CDN links for authenticated KYC/eSign assets.
+ */
+function stripCloudinarySignature(url) {
+  if (!url || typeof url !== "string") return url;
+  return url.replace(
+    /(res\.cloudinary\.com\/[^/]+\/(?:raw|image)\/authenticated)\/s--[^/]+--\//i,
+    "$1/"
+  );
+}
+
+/**
+ * Uploads a Base64-encoded PDF buffer to Cloudinary under the specified folder
+ * with type: "authenticated" so direct CDN requests require an authenticated proxy.
  */
 function uploadPdfBufferToCloudinary(pdfBase64, { folder, publicId }) {
   return new Promise((resolve, reject) => {
@@ -18,12 +30,13 @@ function uploadPdfBufferToCloudinary(pdfBase64, { folder, publicId }) {
       {
         folder,
         resource_type: "raw",
+        type: "authenticated",
         public_id: `${publicId}.pdf`,
         overwrite: true,
       },
       (error, result) => {
         if (error) return reject(error);
-        resolve(result?.secure_url || result?.url);
+        resolve(stripCloudinarySignature(result?.secure_url || result?.url));
       }
     );
 
@@ -66,9 +79,13 @@ function uploadDlPdfToCloudinary(pdfBase64, { transactionId }) {
 }
 
 /**
- * Uploads a Base64-encoded image buffer (e.g. DigiLocker Aadhaar photo) to Cloudinary.
+ * Uploads a Base64-encoded image buffer (e.g. DigiLocker Aadhaar/DL photo) to Cloudinary.
+ * Defaults to type: "authenticated" so direct CDN URLs return 401 without a signature.
  */
-function uploadBase64ImageToCloudinary(imageBase64, { folder = "pipip/aadhaar-kyc", publicId }) {
+function uploadBase64ImageToCloudinary(
+  imageBase64,
+  { folder = "pipip/aadhaar-kyc", publicId, deliveryType = "authenticated" }
+) {
   return new Promise((resolve, reject) => {
     if (!imageBase64) {
       return reject(new Error("Image content is empty"));
@@ -81,13 +98,14 @@ function uploadBase64ImageToCloudinary(imageBase64, { folder = "pipip/aadhaar-ky
       {
         folder,
         resource_type: "image",
+        type: deliveryType,
         public_id: publicId,
         format: "jpg",
         overwrite: true,
       },
       (error, result) => {
         if (error) return reject(error);
-        resolve(result?.secure_url || result?.url);
+        resolve(stripCloudinarySignature(result?.secure_url || result?.url));
       }
     );
 
@@ -96,35 +114,60 @@ function uploadBase64ImageToCloudinary(imageBase64, { folder = "pipip/aadhaar-ky
 }
 
 /**
- * Extracts Cloudinary resource_type, cloud_name, and public_id from a delivery URL
- * and downloads the raw PDF bytes via Cloudinary's signed private_download_url
- * (works even when unauthenticated CDN PDF delivery is disabled in Cloudinary security settings).
+ * Extracts Cloudinary resource_type, delivery type (upload | authenticated), cloud_name,
+ * and public_id from a delivery URL and downloads the asset bytes via Cloudinary's signed
+ * private_download_url. Handles both legacy public ("upload") and new ("authenticated") assets.
  */
-async function fetchPdfBufferFromCloudinaryUrl(url) {
+async function fetchAssetBufferFromCloudinaryUrl(url) {
   if (!url || typeof url !== "string") {
-    throw new Error("PDF URL is missing");
+    throw new Error("Asset URL is missing");
   }
 
   const parsedMatch = url.match(
-    /https?:\/\/res\.cloudinary\.com\/([^/]+)\/(raw|image)\/upload\/(?:v\d+\/)?(.+)$/i
+    /https?:\/\/res\.cloudinary\.com\/([^/]+)\/(raw|image)\/(upload|authenticated)\/(?:s--[^/]+--\/)?(?:v\d+\/)?(.+)$/i
   );
 
   if (parsedMatch) {
-    const [, urlCloudName, resourceType, rawPublicId] = parsedMatch;
+    const [, urlCloudName, resourceType, deliveryTypeRaw, rawPublicId] = parsedMatch;
+    const deliveryType = deliveryTypeRaw.toLowerCase();
     const configuredCloudName = process.env.CLOUDINARY_CLOUD_NAME;
-    const cleanPublicId = decodeURIComponent(rawPublicId.split("?")[0]);
+    const cleanPath = decodeURIComponent(rawPublicId.split("?")[0]);
 
     if (urlCloudName && configuredCloudName && urlCloudName === configuredCloudName) {
+      if (resourceType.toLowerCase() === "raw") {
+        const signedDownloadUrl = cloudinary.utils.private_download_url(
+          cleanPath,
+          undefined,
+          { resource_type: "raw", type: deliveryType }
+        );
+        const response = await axios.get(signedDownloadUrl, {
+          responseType: "arraybuffer",
+          timeout: 15000,
+        });
+        return {
+          buffer: Buffer.from(response.data),
+          contentType: "application/pdf",
+        };
+      }
+
+      const extMatch = cleanPath.match(/\.([a-zA-Z0-9]+)$/);
+      const format = extMatch ? extMatch[1].toLowerCase() : "jpg";
+      const publicIdWithoutExt = extMatch
+        ? cleanPath.slice(0, -(extMatch[0].length))
+        : cleanPath;
       const signedDownloadUrl = cloudinary.utils.private_download_url(
-        cleanPublicId,
-        resourceType === "raw" ? undefined : "pdf",
-        { resource_type: resourceType, type: "upload" }
+        publicIdWithoutExt,
+        format,
+        { resource_type: "image", type: deliveryType }
       );
       const response = await axios.get(signedDownloadUrl, {
         responseType: "arraybuffer",
         timeout: 15000,
       });
-      return Buffer.from(response.data);
+      return {
+        buffer: Buffer.from(response.data),
+        contentType: response.headers?.["content-type"] || `image/${format === "jpg" ? "jpeg" : format}`,
+      };
     }
   }
 
@@ -132,13 +175,23 @@ async function fetchPdfBufferFromCloudinaryUrl(url) {
     responseType: "arraybuffer",
     timeout: 15000,
   });
-  return Buffer.from(fallbackResponse.data);
+  return {
+    buffer: Buffer.from(fallbackResponse.data),
+    contentType: fallbackResponse.headers?.["content-type"] || "application/octet-stream",
+  };
+}
+
+async function fetchPdfBufferFromCloudinaryUrl(url) {
+  const { buffer } = await fetchAssetBufferFromCloudinaryUrl(url);
+  return buffer;
 }
 
 module.exports = {
+  stripCloudinarySignature,
   uploadSignedPdfToCloudinary,
   uploadAadhaarPdfToCloudinary,
   uploadDlPdfToCloudinary,
   uploadBase64ImageToCloudinary,
+  fetchAssetBufferFromCloudinaryUrl,
   fetchPdfBufferFromCloudinaryUrl,
 };

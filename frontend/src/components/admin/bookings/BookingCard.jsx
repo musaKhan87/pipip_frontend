@@ -2,6 +2,7 @@ import { memo } from "react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { openAuthenticatedPdf } from "../../../hooks/useSignCare";
+import AuthenticatedImage from "../../common/AuthenticatedImage";
 import {
   Phone,
   Calendar,
@@ -864,12 +865,26 @@ const BookingCard = memo(function BookingCard({
                           {aadhaarPhoto && (
                             <button
                               type="button"
-                              onClick={() => onPreviewImage(aadhaarPhoto)}
+                              onClick={() =>
+                                onPreviewImage(
+                                  cust._id
+                                    ? {
+                                        endpointPath: `/kyc/aadhaar/photo/customer/${encodeURIComponent(cust._id)}?doc=aadhaar`,
+                                        alt: "Aadhaar",
+                                      }
+                                    : aadhaarPhoto
+                                )
+                              }
                               className="group relative rounded-lg overflow-hidden border border-emerald-500/30 bg-background cursor-pointer"
                               title="Click to enlarge Aadhaar image"
                             >
-                              <img
-                                src={aadhaarPhoto}
+                              <AuthenticatedImage
+                                endpointPath={
+                                  cust._id
+                                    ? `/kyc/aadhaar/photo/customer/${encodeURIComponent(cust._id)}?doc=aadhaar`
+                                    : null
+                                }
+                                fallbackSrc={aadhaarPhoto}
                                 alt="Aadhaar"
                                 className="w-16 h-20 object-cover group-hover:scale-105 transition-transform"
                               />
@@ -881,12 +896,26 @@ const BookingCard = memo(function BookingCard({
                           {licensePhoto && (
                             <button
                               type="button"
-                              onClick={() => onPreviewImage(licensePhoto)}
+                              onClick={() =>
+                                onPreviewImage(
+                                  cust._id
+                                    ? {
+                                        endpointPath: `/kyc/aadhaar/photo/customer/${encodeURIComponent(cust._id)}?doc=dl`,
+                                        alt: "License",
+                                      }
+                                    : licensePhoto
+                                )
+                              }
                               className="group relative rounded-lg overflow-hidden border border-border bg-background cursor-pointer"
                               title="Click to enlarge License image"
                             >
-                              <img
-                                src={licensePhoto}
+                              <AuthenticatedImage
+                                endpointPath={
+                                  cust._id
+                                    ? `/kyc/aadhaar/photo/customer/${encodeURIComponent(cust._id)}?doc=dl`
+                                    : null
+                                }
+                                fallbackSrc={licensePhoto}
                                 alt="License"
                                 className="w-16 h-20 object-cover group-hover:scale-105 transition-transform"
                               />

@@ -617,10 +617,25 @@ exports.streamSignedAgreementPdf = async (req, res) => {
     const pdfUrl =
       booking.esign?.signed_document_url || esignDoc?.signed_document_url || null;
 
+    const docId = booking.esign?.document_id || esignDoc?.document_id;
+    const refId = booking.esign?.reference_id || esignDoc?.reference_id;
+
     if (pdfUrl) {
       try {
         const buf = await fetchPdfBufferFromCloudinaryUrl(pdfUrl);
+        await logAudit({
+          action: "ESIGN_DOCUMENT_VIEWED",
+          severity: "info",
+          performed_by: req.user?._id || req.user?.id || null,
+          user_email: req.user?.email || null,
+          ip_address: getClientIp(req),
+          user_agent: req.headers?.["user-agent"] || "",
+          target_id: String(booking._id),
+          target_name: booking.customer_name || null,
+          details: { document_id: docId || null, reference_id: refId || null, source: "cloudinary" },
+        });
         res.setHeader("Content-Type", "application/pdf");
+        res.setHeader("Cache-Control", "private, no-store");
         res.setHeader(
           "Content-Disposition",
           `inline; filename="Pipip_Agreement_${String(booking._id).slice(-8)}.pdf"`
@@ -631,8 +646,6 @@ exports.streamSignedAgreementPdf = async (req, res) => {
       }
     }
 
-    const docId = booking.esign?.document_id || esignDoc?.document_id;
-    const refId = booking.esign?.reference_id || esignDoc?.reference_id;
     if (docId && refId) {
       const statusResult = await signcareService.getEsignStatus({
         documentId: docId,
@@ -640,7 +653,19 @@ exports.streamSignedAgreementPdf = async (req, res) => {
       });
       if (statusResult?.signedPdfBase64) {
         const buf = Buffer.from(statusResult.signedPdfBase64, "base64");
+        await logAudit({
+          action: "ESIGN_DOCUMENT_VIEWED",
+          severity: "info",
+          performed_by: req.user?._id || req.user?.id || null,
+          user_email: req.user?.email || null,
+          ip_address: getClientIp(req),
+          user_agent: req.headers?.["user-agent"] || "",
+          target_id: String(booking._id),
+          target_name: booking.customer_name || null,
+          details: { document_id: docId, reference_id: refId, source: "signcare" },
+        });
         res.setHeader("Content-Type", "application/pdf");
+        res.setHeader("Cache-Control", "private, no-store");
         res.setHeader(
           "Content-Disposition",
           `inline; filename="Pipip_Agreement_${String(booking._id).slice(-8)}.pdf"`

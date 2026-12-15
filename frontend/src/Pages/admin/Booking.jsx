@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import AuthenticatedImage from "../../components/common/AuthenticatedImage";
 import { Card, CardContent } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { LoadingButton } from "../../components/ui/loading-button";
@@ -1155,11 +1156,19 @@ export default function Bookings() {
               className="fixed inset-0 bg-black/80 flex items-center justify-center z-50"
               onClick={() => setPreviewImage(null)}
             >
-              <img
-                src={previewImage}
-                alt="Preview"
-                className="max-h-[90vh] max-w-[90vw] rounded-lg shadow-lg"
-              />
+              {typeof previewImage === "object" && previewImage?.endpointPath ? (
+                <AuthenticatedImage
+                  endpointPath={previewImage.endpointPath}
+                  alt={previewImage.alt || "Preview"}
+                  className="max-h-[90vh] max-w-[90vw] rounded-lg shadow-lg"
+                />
+              ) : (
+                <img
+                  src={previewImage}
+                  alt="Preview"
+                  className="max-h-[90vh] max-w-[90vw] rounded-lg shadow-lg"
+                />
+              )}
             </div>
           )}
 

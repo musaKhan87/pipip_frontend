@@ -7,6 +7,7 @@ const {
   getCustomerBookings,
 } = require("../controllers/Customercontroller");
 const upload = require("../middleware/upload");
+const kycUpload = upload.uploadAuthenticatedKyc || upload;
 const { protect, adminOnly, authorizeRoles } = require("../middleware/auth");
 const { customerCreationLimiter } = require("../middleware/rateLimiter");
 const router = express.Router();
@@ -15,7 +16,7 @@ const router = express.Router();
 router.post(
   "/",
   customerCreationLimiter,
-  upload.fields([
+  kycUpload.fields([
     { name: "aadhaar_image", maxCount: 1 },
     { name: "license_image", maxCount: 1 },
     { name: "extra_documents", maxCount: 5 },
@@ -44,7 +45,7 @@ router.put(
   "/:id",
   protect,
   authorizeRoles("super_admin", "admin", "manager", "staff"),
-  upload.fields([
+  kycUpload.fields([
     { name: "aadhaar_image", maxCount: 1 },
     { name: "license_image", maxCount: 1 },
     { name: "extra_documents", maxCount: 5 },

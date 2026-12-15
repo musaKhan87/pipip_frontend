@@ -42,8 +42,10 @@ import {
 import {
   getCustomerAadhaarStatus,
   initiateAadhaarKyc,
+  openAuthenticatedAsset,
   openAuthenticatedPdf,
 } from "../../hooks/useSignCare";
+import AuthenticatedImage from "../../components/common/AuthenticatedImage";
 import { Badge } from "../../components/ui/badge";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -99,10 +101,10 @@ function CustomerBookingsPanel({ customerId }) {
   );
 }
 
-function DocumentImageViewer({ url, label }) {
+function DocumentImageViewer({ url, endpointPath = null, label }) {
   const [isOpen, setIsOpen] = useState(false);
 
-  if (!url) {
+  if (!url && !endpointPath) {
     return (
       <div className="flex items-center gap-2 p-2.5 bg-muted/40 rounded-xl text-muted-foreground text-xs">
         <FileImage className="w-4 h-4 opacity-50 shrink-0" />
@@ -121,20 +123,34 @@ function DocumentImageViewer({ url, label }) {
         </div>
       </DialogTrigger>
       <DialogContent className="w-[95vw] max-w-2xl bg-card border-border rounded-2xl p-4">
-        <DialogHeader>
+        <DialogHeader className="flex flex-row items-center justify-between gap-2 pr-6">
           <DialogTitle className="text-foreground text-base font-bold">{label}</DialogTitle>
+          {endpointPath && (
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await openAuthenticatedAsset(endpointPath, label);
+                } catch (e) {
+                  toast.error(e.message || `Could not open ${label}`);
+                }
+              }}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              Open / Download
+            </button>
+          )}
         </DialogHeader>
         <div className="mt-2 flex items-center justify-center bg-muted/30 rounded-xl p-2 max-h-[70vh] overflow-hidden">
-          <img
-            src={url}
-            alt={label}
-            loading="lazy"
-            decoding="async"
-            className="w-full h-auto max-h-[65vh] object-contain rounded-lg"
-            onError={(e) => {
-              e.target.src = "/placeholder.svg";
-            }}
-          />
+          {isOpen && (
+            <AuthenticatedImage
+              endpointPath={endpointPath}
+              fallbackSrc={url}
+              alt={label}
+              className="w-full h-auto max-h-[65vh] object-contain rounded-lg"
+            />
+          )}
         </div>
       </DialogContent>
     </Dialog>
@@ -788,11 +804,8 @@ export default function Customers() {
                           <div className="flex flex-col sm:flex-row gap-3 items-start">
                             {(viewingCustomer.aadhaar_kyc.photo_url ||
                               viewingCustomer.aadhaar_image_url) && (
-                              <img
-                                src={
-                                  viewingCustomer.aadhaar_kyc.photo_url ||
-                                  viewingCustomer.aadhaar_image_url
-                                }
+                              <AuthenticatedImage
+                                endpointPath={`/kyc/aadhaar/photo/customer/${encodeURIComponent(viewingCustomer._id)}?doc=aadhaar`}
                                 alt="Aadhaar Photo"
                                 className="w-16 h-20 object-cover rounded-lg border border-emerald-500/30 shrink-0 bg-muted"
                               />
@@ -1078,12 +1091,8 @@ export default function Customers() {
                           {(viewingCustomer.dl_kyc.photo_url ||
                             viewingCustomer.license_image_url ||
                             viewingCustomer.aadhaar_kyc?.photo_url) && (
-                            <img
-                              src={
-                                viewingCustomer.dl_kyc.photo_url ||
-                                viewingCustomer.license_image_url ||
-                                viewingCustomer.aadhaar_kyc?.photo_url
-                              }
+                            <AuthenticatedImage
+                              endpointPath={`/kyc/aadhaar/photo/customer/${encodeURIComponent(viewingCustomer._id)}?doc=dl`}
                               alt="Driver Photo"
                               className="w-16 h-20 object-cover rounded-lg border border-blue-500/30 shrink-0 bg-muted"
                             />
@@ -1227,6 +1236,11 @@ export default function Customers() {
                       ) : (
                         <DocumentImageViewer
                           url={viewingCustomer.aadhaar_image_url}
+                          endpointPath={
+                            viewingCustomer.aadhaar_image_url
+                              ? `/kyc/aadhaar/photo/customer/${encodeURIComponent(viewingCustomer._id)}?doc=aadhaar_upload`
+                              : null
+                          }
                           label="Aadhaar Card"
                         />
                       )}
@@ -1268,6 +1282,11 @@ export default function Customers() {
                       ) : (
                         <DocumentImageViewer
                           url={viewingCustomer.license_image_url}
+                          endpointPath={
+                            viewingCustomer.license_image_url
+                              ? `/kyc/aadhaar/photo/customer/${encodeURIComponent(viewingCustomer._id)}?doc=license_upload`
+                              : null
+                          }
                           label="Driving License"
                         />
                       )}
@@ -1283,6 +1302,11 @@ export default function Customers() {
                             <DocumentImageViewer
                               key={index}
                               url={url}
+                              endpointPath={
+                                url
+                                  ? `/kyc/aadhaar/photo/customer/${encodeURIComponent(viewingCustomer._id)}?doc=extra&index=${index}`
+                                  : null
+                              }
                               label={`Document ${index + 1}`}
                             />
                           ))}

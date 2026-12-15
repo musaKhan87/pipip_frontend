@@ -35,6 +35,7 @@ import {
   checkPublicAadhaarSession,
   initiatePublicAadhaarKyc,
 } from "../hooks/useSignCare";
+import AuthenticatedImage from "../components/common/AuthenticatedImage";
 import {
   compressImageFile,
   dataUrlToFile,
@@ -2181,11 +2182,13 @@ export default function BookBike() {
                                   <div className="flex gap-2.5 items-start">
                                     {(kycSession.verifiedDetails.photo_url ||
                                       aadhaarPreview) && (
-                                      <img
-                                        src={
-                                          kycSession.verifiedDetails.photo_url ||
-                                          aadhaarPreview
+                                      <AuthenticatedImage
+                                        endpointPath={
+                                          kycSession.transactionId && kycSession.requestId
+                                            ? `/kyc/aadhaar/public/photo/${encodeURIComponent(kycSession.transactionId)}?request_id=${encodeURIComponent(kycSession.requestId)}&doc=aadhaar`
+                                            : null
                                         }
+                                        fallbackSrc={aadhaarPreview}
                                         alt="Aadhaar Photo"
                                         className="w-14 h-16 object-cover rounded-md border border-emerald-300 shrink-0"
                                       />
@@ -2239,11 +2242,13 @@ export default function BookBike() {
                                     <div className="pt-1.5 border-t border-slate-100 text-blue-700 flex gap-2.5 items-start">
                                       {(kycSession.dlDetails.photo_url ||
                                         kycSession.verifiedDetails?.photo_url) && (
-                                        <img
-                                          src={
-                                            kycSession.dlDetails.photo_url ||
-                                            kycSession.verifiedDetails?.photo_url
+                                        <AuthenticatedImage
+                                          endpointPath={
+                                            kycSession.transactionId && kycSession.requestId
+                                              ? `/kyc/aadhaar/public/photo/${encodeURIComponent(kycSession.transactionId)}?request_id=${encodeURIComponent(kycSession.requestId)}&doc=dl`
+                                              : null
                                           }
+                                          fallbackSrc={licensePreview}
                                           alt="Driver Photo"
                                           className="w-12 h-14 object-cover rounded border border-blue-300 shrink-0"
                                         />
@@ -2300,8 +2305,13 @@ export default function BookBike() {
                               {customerData.aadhaar_image || aadhaarPreview ? (
                                 <>
                                   {aadhaarPreview ? (
-                                    <img
-                                      src={aadhaarPreview}
+                                    <AuthenticatedImage
+                                      endpointPath={
+                                        kycSession.transactionId && kycSession.requestId
+                                          ? `/kyc/aadhaar/public/photo/${encodeURIComponent(kycSession.transactionId)}?request_id=${encodeURIComponent(kycSession.requestId)}&doc=aadhaar`
+                                          : null
+                                      }
+                                      fallbackSrc={aadhaarPreview}
                                       alt="Aadhaar"
                                       className="w-8 h-9 object-cover rounded border border-emerald-300 shrink-0"
                                     />
@@ -2366,8 +2376,13 @@ export default function BookBike() {
                               {customerData.license_image || licensePreview ? (
                                 <>
                                   {licensePreview ? (
-                                    <img
-                                      src={licensePreview}
+                                    <AuthenticatedImage
+                                      endpointPath={
+                                        kycSession.transactionId && kycSession.requestId
+                                          ? `/kyc/aadhaar/public/photo/${encodeURIComponent(kycSession.transactionId)}?request_id=${encodeURIComponent(kycSession.requestId)}&doc=dl`
+                                          : null
+                                      }
+                                      fallbackSrc={licensePreview}
                                       alt="License"
                                       className="w-8 h-9 object-cover rounded border border-emerald-300 shrink-0"
                                     />

@@ -8,6 +8,7 @@ const {
   uploadBase64ImageToCloudinary,
   uploadAadhaarPdfToCloudinary,
   uploadDlPdfToCloudinary,
+  fetchAssetBufferFromCloudinaryUrl,
   fetchPdfBufferFromCloudinaryUrl,
 } = require("../utils/cloudinaryPdf");
 
@@ -694,12 +695,69 @@ exports.handleAadhaarWebhook = async (req, res) => {
   }
 };
 
-async function resolveAndSendKycPdf({ pdfUrl, transactionId, docPrefix = "aadhaar", assetKey = "aadhaarAssets", label = "Aadhaar PDF", res }) {
-  const safeId = String(transactionId || "kyc").replace(/[^a-zA-Z0-9_-]/g, "");
+async function recordKycAccessAudit(req, { targetId, targetName = null, details = {} }) {
+  await logAudit({
+    action: "KYC_DOCUMENT_VIEWED",
+    severity: "info",
+    performed_by: req?.user?._id || req?.user?.id || null,
+    user_email: req?.user?.email || null,
+    ip_address: getClientIp(req),
+    user_agent: req?.headers?.["user-agent"] || "",
+    target_id: targetId ? String(targetId) : null,
+    target_name: targetName || null,
+    details,
+  });
+}
+
+function detectAssetContentType(assetUrl, buffer) {
+  if (buffer && buffer.length >= 4) {
+    if (buffer[0] === 0x25 && buffer[1] === 0x50 && buffer[2] === 0x44 && buffer[3] === 0x46) {
+      return "application/pdf";
+    }
+    if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) {
+      return "image/png";
+    }
+    if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+      return "image/jpeg";
+    }
+    if (
+      buffer.length >= 12 &&
+      buffer.toString("ascii", 0, 4) === "RIFF" &&
+      buffer.toString("ascii", 8, 12) === "WEBP"
+    ) {
+      return "image/webp";
+    }
+  }
+  const cleanUrl = String(assetUrl || "").split("?")[0].toLowerCase();
+  if (cleanUrl.endsWith(".pdf")) return "application/pdf";
+  if (cleanUrl.endsWith(".png")) return "image/png";
+  if (cleanUrl.endsWith(".webp")) return "image/webp";
+  return "image/jpeg";
+}
+
+async function resolveAndSendKycPdf({
+  pdfUrl,
+  transactionId,
+  docPrefix = "aadhaar",
+  assetKey = "aadhaarAssets",
+  label = "Aadhaar PDF",
+  docType = "kyc_pdf",
+  targetId = null,
+  targetName = null,
+  req,
+  res,
+}) {
+  const safeId = String(transactionId || targetId || "kyc").replace(/[^a-zA-Z0-9_-]/g, "");
   if (pdfUrl) {
     try {
       const buf = await fetchPdfBufferFromCloudinaryUrl(pdfUrl);
+      await recordKycAccessAudit(req, {
+        targetId: targetId || transactionId,
+        targetName,
+        details: { doc_type: docType, transaction_id: transactionId || null, source: "cloudinary" },
+      });
       res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Cache-Control", "private, no-store");
       res.setHeader(
         "Content-Disposition",
         `inline; filename="${docPrefix}_${safeId}.pdf"`
@@ -715,7 +773,13 @@ async function resolveAndSendKycPdf({ pdfUrl, transactionId, docPrefix = "aadhaa
     const pdfBase64 = parsed?.[assetKey]?.pdfBase64;
     if (pdfBase64) {
       const buf = Buffer.from(pdfBase64, "base64");
+      await recordKycAccessAudit(req, {
+        targetId: targetId || transactionId,
+        targetName,
+        details: { doc_type: docType, transaction_id: transactionId, source: "signcare" },
+      });
       res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Cache-Control", "private, no-store");
       res.setHeader(
         "Content-Disposition",
         `inline; filename="${docPrefix}_${safeId}.pdf"`
@@ -725,6 +789,75 @@ async function resolveAndSendKycPdf({ pdfUrl, transactionId, docPrefix = "aadhaa
   }
 
   return res.status(404).json({ message: `${label} is not available for this record` });
+}
+
+async function resolveAndSendKycPhoto({
+  assetUrl,
+  transactionId = null,
+  docPrefix = "kyc_photo",
+  assetKey = null,
+  label = "KYC Photo",
+  docType = "kyc_photo",
+  targetId = null,
+  targetName = null,
+  req,
+  res,
+}) {
+  const safeId = String(transactionId || targetId || "kyc").replace(/[^a-zA-Z0-9_-]/g, "");
+  let buf = null;
+  let source = null;
+
+  if (assetUrl) {
+    try {
+      if (String(assetUrl).startsWith("data:")) {
+        const commaIdx = assetUrl.indexOf(",");
+        if (commaIdx !== -1) {
+          buf = Buffer.from(assetUrl.slice(commaIdx + 1), "base64");
+          source = "data_uri";
+        }
+      } else {
+        const fetched = await fetchAssetBufferFromCloudinaryUrl(assetUrl);
+        buf = fetched?.buffer || null;
+        source = "cloudinary";
+      }
+    } catch (cldErr) {
+      console.warn(`[${label} Cloudinary Fetch Fallback]:`, cldErr.message);
+    }
+  }
+
+  if (!buf && transactionId && assetKey) {
+    const parsed = await signcareService.getDigilockerDetails(transactionId);
+    const photoBase64 = parsed?.[assetKey]?.photoBase64;
+    if (photoBase64) {
+      buf = Buffer.from(photoBase64, "base64");
+      source = "signcare";
+    }
+  }
+
+  if (!buf) {
+    return res.status(404).json({ message: `${label} is not available for this record` });
+  }
+
+  const contentType = detectAssetContentType(assetUrl, buf);
+  const ext =
+    contentType === "application/pdf"
+      ? "pdf"
+      : contentType === "image/png"
+      ? "png"
+      : contentType === "image/webp"
+      ? "webp"
+      : "jpg";
+
+  await recordKycAccessAudit(req, {
+    targetId: targetId || transactionId,
+    targetName,
+    details: { doc_type: docType, transaction_id: transactionId || null, source },
+  });
+
+  res.setHeader("Content-Type", contentType);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("Content-Disposition", `inline; filename="${docPrefix}_${safeId}.${ext}"`);
+  return res.send(buf);
 }
 
 /**
@@ -746,6 +879,10 @@ exports.streamAadhaarPdfByTransaction = async (req, res) => {
       docPrefix: "aadhaar",
       assetKey: "aadhaarAssets",
       label: "Aadhaar PDF",
+      docType: "aadhaar_pdf",
+      targetId: kycDoc.customer_id || kycDoc._id,
+      targetName: kycDoc.verified_details?.name || null,
+      req,
       res,
     });
   } catch (error) {
@@ -762,7 +899,7 @@ exports.streamAadhaarPdfByTransaction = async (req, res) => {
 exports.streamAadhaarPdfByCustomer = async (req, res) => {
   try {
     const customer = await Customer.findById(req.params.customerId)
-      .select("aadhaar_kyc")
+      .select("name aadhaar_kyc")
       .lean();
     if (!customer) {
       return res.status(404).json({ message: "Customer not found" });
@@ -779,6 +916,10 @@ exports.streamAadhaarPdfByCustomer = async (req, res) => {
       docPrefix: "aadhaar",
       assetKey: "aadhaarAssets",
       label: "Aadhaar PDF",
+      docType: "aadhaar_pdf",
+      targetId: customer._id,
+      targetName: customer.name || null,
+      req,
       res,
     });
   } catch (error) {
@@ -808,6 +949,10 @@ exports.streamDlPdfByTransaction = async (req, res) => {
       docPrefix: "driving_licence",
       assetKey: "dlAssets",
       label: "Driving Licence PDF",
+      docType: "dl_pdf",
+      targetId: kycDoc.customer_id || kycDoc._id,
+      targetName: kycDoc.dl_details?.name || kycDoc.verified_details?.name || null,
+      req,
       res,
     });
   } catch (error) {
@@ -824,7 +969,7 @@ exports.streamDlPdfByTransaction = async (req, res) => {
 exports.streamDlPdfByCustomer = async (req, res) => {
   try {
     const customer = await Customer.findById(req.params.customerId)
-      .select("aadhaar_kyc dl_kyc")
+      .select("name aadhaar_kyc dl_kyc")
       .lean();
     if (!customer) {
       return res.status(404).json({ message: "Customer not found" });
@@ -841,12 +986,134 @@ exports.streamDlPdfByCustomer = async (req, res) => {
       docPrefix: "driving_licence",
       assetKey: "dlAssets",
       label: "Driving Licence PDF",
+      docType: "dl_pdf",
+      targetId: customer._id,
+      targetName: customer.name || null,
+      req,
       res,
     });
   } catch (error) {
     console.error("[Stream Customer DL PDF Error]:", error.message);
     return res.status(error.statusCode || 500).json({
       message: error.message || "Failed to load Driving Licence PDF",
+    });
+  }
+};
+
+/**
+ * GET /api/kyc/aadhaar/photo/transaction/:transactionId?doc=aadhaar|dl
+ */
+exports.streamAadhaarPhotoByTransaction = async (req, res) => {
+  try {
+    const { transactionId } = req.params;
+    if (!transactionId) {
+      return res.status(400).json({ message: "transactionId is required" });
+    }
+    const kycDoc = await KycVerification.findOne({ transaction_id: transactionId }).lean();
+    if (!kycDoc) {
+      return res.status(404).json({ message: "KYC verification session not found" });
+    }
+    const doc = String(req.query.doc || "aadhaar").toLowerCase();
+    const isDl = doc === "dl";
+    return await resolveAndSendKycPhoto({
+      assetUrl: isDl
+        ? kycDoc.dl_details?.photo_url || kycDoc.verified_details?.photo_url
+        : kycDoc.verified_details?.photo_url,
+      transactionId,
+      docPrefix: isDl ? "dl_photo" : "aadhaar_photo",
+      assetKey: isDl ? "dlAssets" : "aadhaarAssets",
+      label: isDl ? "Driving Licence Photo" : "Aadhaar Photo",
+      docType: isDl ? "dl_photo" : "aadhaar_photo",
+      targetId: kycDoc.customer_id || kycDoc._id,
+      targetName: kycDoc.verified_details?.name || kycDoc.dl_details?.name || null,
+      req,
+      res,
+    });
+  } catch (error) {
+    console.error("[Stream KYC Photo By Transaction Error]:", error.message);
+    return res.status(error.statusCode || 500).json({
+      message: error.message || "Failed to load KYC photo",
+    });
+  }
+};
+
+/**
+ * GET /api/kyc/aadhaar/photo/customer/:customerId?doc=aadhaar|dl|aadhaar_upload|license_upload|extra&index=0
+ */
+exports.streamAadhaarPhotoByCustomer = async (req, res) => {
+  try {
+    const customer = await Customer.findById(req.params.customerId)
+      .select("name aadhaar_kyc dl_kyc aadhaar_image_url license_image_url extra_documents")
+      .lean();
+    if (!customer) {
+      return res.status(404).json({ message: "Customer not found" });
+    }
+
+    const doc = String(req.query.doc || "aadhaar").toLowerCase();
+    let assetUrl = null;
+    let txnId = null;
+    let assetKey = null;
+    let docPrefix = "kyc_document";
+    let label = "KYC Document";
+    let docType = doc;
+
+    if (doc === "dl") {
+      txnId = customer.dl_kyc?.transaction_id || customer.aadhaar_kyc?.transaction_id || null;
+      assetUrl = customer.dl_kyc?.photo_url || customer.license_image_url || null;
+      if (!assetUrl && txnId) {
+        const kycDoc = await KycVerification.findOne({ transaction_id: txnId }).lean();
+        assetUrl = kycDoc?.dl_details?.photo_url || kycDoc?.verified_details?.photo_url || null;
+      }
+      assetKey = "dlAssets";
+      docPrefix = "dl_photo";
+      label = "Driving Licence Photo";
+      docType = "dl_photo";
+    } else if (doc === "aadhaar_upload") {
+      assetUrl = customer.aadhaar_image_url || customer.aadhaar_kyc?.photo_url || null;
+      docPrefix = "aadhaar_upload";
+      label = "Aadhaar Document";
+    } else if (doc === "license_upload") {
+      assetUrl = customer.license_image_url || customer.dl_kyc?.photo_url || null;
+      docPrefix = "license_upload";
+      label = "Driving Licence Document";
+    } else if (doc === "extra") {
+      const idx = parseInt(req.query.index, 10);
+      if (Number.isNaN(idx) || idx < 0) {
+        return res.status(400).json({ message: "Valid extra document index is required" });
+      }
+      assetUrl = customer.extra_documents?.[idx] || null;
+      docPrefix = `extra_doc_${idx + 1}`;
+      label = `Additional Document ${idx + 1}`;
+      docType = `extra_document_${idx}`;
+    } else {
+      txnId = customer.aadhaar_kyc?.transaction_id || null;
+      assetUrl = customer.aadhaar_kyc?.photo_url || customer.aadhaar_image_url || null;
+      if (!assetUrl && txnId) {
+        const kycDoc = await KycVerification.findOne({ transaction_id: txnId }).lean();
+        assetUrl = kycDoc?.verified_details?.photo_url || null;
+      }
+      assetKey = "aadhaarAssets";
+      docPrefix = "aadhaar_photo";
+      label = "Aadhaar Photo";
+      docType = "aadhaar_photo";
+    }
+
+    return await resolveAndSendKycPhoto({
+      assetUrl,
+      transactionId: txnId,
+      docPrefix,
+      assetKey,
+      label,
+      docType,
+      targetId: customer._id,
+      targetName: customer.name || null,
+      req,
+      res,
+    });
+  } catch (error) {
+    console.error("[Stream Customer KYC Photo Error]:", error.message);
+    return res.status(error.statusCode || 500).json({
+      message: error.message || "Failed to load KYC document",
     });
   }
 };
@@ -1058,6 +1325,53 @@ exports.checkPublicAadhaarByRequestId = async (req, res) => {
     res.status(error.statusCode || 500).json({
       success: false,
       message: error.message || "Failed to check DigiLocker verification status",
+    });
+  }
+};
+
+/**
+ * GET /api/kyc/aadhaar/public/photo/:transactionId?request_id=...&doc=aadhaar|dl
+ * Streams KYC photo for an unconsumed public online booking checkout session.
+ */
+exports.streamPublicAadhaarPhoto = async (req, res) => {
+  try {
+    const { transactionId } = req.params;
+    const requestId = req.query.request_id || req.query.requestId || "";
+    if (!transactionId || !requestId) {
+      return res.status(400).json({ message: "transactionId and request_id are required" });
+    }
+
+    const kycDoc = await KycVerification.findOne({
+      transaction_id: transactionId,
+      request_id: requestId,
+    }).lean();
+    if (!kycDoc) {
+      return res.status(404).json({ message: "KYC verification session not found" });
+    }
+    if (kycDoc.consumed_by_customer) {
+      return res.status(403).json({ message: "KYC session photo access expired" });
+    }
+
+    const doc = String(req.query.doc || "aadhaar").toLowerCase();
+    const isDl = doc === "dl";
+    return await resolveAndSendKycPhoto({
+      assetUrl: isDl
+        ? kycDoc.dl_details?.photo_url || kycDoc.verified_details?.photo_url
+        : kycDoc.verified_details?.photo_url,
+      transactionId,
+      docPrefix: isDl ? "dl_photo" : "aadhaar_photo",
+      assetKey: isDl ? "dlAssets" : "aadhaarAssets",
+      label: isDl ? "Driving Licence Photo" : "Aadhaar Photo",
+      docType: isDl ? "public_dl_photo" : "public_aadhaar_photo",
+      targetId: kycDoc._id,
+      targetName: kycDoc.verified_details?.name || kycDoc.dl_details?.name || null,
+      req,
+      res,
+    });
+  } catch (error) {
+    console.error("[Stream Public KYC Photo Error]:", error.message);
+    return res.status(error.statusCode || 500).json({
+      message: error.message || "Failed to load KYC photo",
     });
   }
 };

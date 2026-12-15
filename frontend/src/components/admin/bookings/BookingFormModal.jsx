@@ -43,6 +43,7 @@ import {
   initiateAadhaarKyc,
   openAuthenticatedPdf,
 } from "../../../hooks/useSignCare";
+import AuthenticatedImage from "../../common/AuthenticatedImage";
 
 const OFFLINE_DRAFT_KEY = "pipip_offline_booking_draft";
 
@@ -2190,8 +2191,13 @@ export default function BookingFormModal({
                 <div className="flex flex-col sm:flex-row gap-3 items-start">
                   {(kycSession.verifiedDetails.photo_url || aadhaarPreview) && (
                     <div className="shrink-0">
-                      <img
-                        src={kycSession.verifiedDetails.photo_url || aadhaarPreview}
+                      <AuthenticatedImage
+                        endpointPath={
+                          kycSession.transactionId
+                            ? `/kyc/aadhaar/photo/transaction/${encodeURIComponent(kycSession.transactionId)}?doc=aadhaar`
+                            : null
+                        }
+                        fallbackSrc={aadhaarPreview}
                         alt="Aadhaar Photo"
                         className="w-20 h-24 object-cover rounded-lg border border-emerald-500/30 shadow-xs bg-muted"
                       />
@@ -2309,12 +2315,13 @@ export default function BookingFormModal({
                           : null) ||
                         kycSession.verifiedDetails?.photo_url) && (
                         <div className="shrink-0">
-                          <img
-                            src={
-                              kycSession.dlDetails.photo_url ||
-                              licensePreview ||
-                              kycSession.verifiedDetails?.photo_url
+                          <AuthenticatedImage
+                            endpointPath={
+                              kycSession.transactionId
+                                ? `/kyc/aadhaar/photo/transaction/${encodeURIComponent(kycSession.transactionId)}?doc=dl`
+                                : null
                             }
+                            fallbackSrc={licensePreview}
                             alt="Driver Photo"
                             className="w-16 h-20 object-cover rounded-lg border border-blue-500/30 shadow-xs bg-muted"
                           />
@@ -2430,8 +2437,13 @@ export default function BookingFormModal({
               >
                 {aadhaarPreview ? (
                   <div>
-                    <img
-                      src={aadhaarPreview}
+                    <AuthenticatedImage
+                      endpointPath={
+                        kycSession.transactionId
+                          ? `/kyc/aadhaar/photo/transaction/${encodeURIComponent(kycSession.transactionId)}?doc=aadhaar`
+                          : null
+                      }
+                      fallbackSrc={aadhaarPreview}
                       alt="Aadhaar"
                       className="max-h-20 mx-auto rounded-lg"
                     />
@@ -2484,8 +2496,13 @@ export default function BookingFormModal({
               >
                 {licensePreview ? (
                   <div>
-                    <img
-                      src={licensePreview}
+                    <AuthenticatedImage
+                      endpointPath={
+                        kycSession.transactionId
+                          ? `/kyc/aadhaar/photo/transaction/${encodeURIComponent(kycSession.transactionId)}?doc=dl`
+                          : null
+                      }
+                      fallbackSrc={licensePreview}
                       alt="License"
                       className="max-h-20 mx-auto rounded-lg"
                     />
