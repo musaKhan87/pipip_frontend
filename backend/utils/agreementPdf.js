@@ -2,18 +2,18 @@ const fs = require("fs");
 const path = require("path");
 const { PDFDocument, StandardFonts, rgb } = require("pdf-lib");
 
-const TEMPLATE_FILENAME = "Pipip Rental Agreement - V2 General Terms.pdf";
+const TEMPLATE_FILENAME = "Pipip Rental Agreement - V1 Booking Specific.pdf";
 
 // SignCare eSign signature box coordinates (top-left origin in PDF points on Page 3)
-// Positioned directly inside the "CUSTOMER / RIDER" cell of the signature table.
+// Positioned directly inside the "CUSTOMER / RIDER" cell above Name / Mobile / Date & Time.
 const AGREEMENT_SIGNATURE_PLACEMENT = {
   pageNumber: 3,
   pdfCoordinates: [
     {
       x1: 303,
-      y1: 248,
+      y1: 330,
       x2: 215,
-      y2: 50,
+      y2: 48,
     },
   ],
 };
@@ -60,7 +60,21 @@ function formatIstDateTime(dateInput) {
   );
 }
 
-function wrapText(text, font, fontSize, maxWidth, maxLines = 4) {
+function formatIstDate(dateInput) {
+  if (!dateInput) return "N/A";
+  const d = new Date(dateInput);
+  if (isNaN(d.getTime())) return "N/A";
+  return toWinAnsiSafe(
+    new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    }).format(d)
+  );
+}
+
+function wrapText(text, font, fontSize, maxWidth, maxLines = 2) {
   const clean = toWinAnsiSafe(text) || "N/A";
   const words = clean.split(" ");
   const lines = [];
@@ -75,7 +89,6 @@ function wrapText(text, font, fontSize, maxWidth, maxLines = 4) {
       if (font.widthOfTextAtSize(word, fontSize) <= maxWidth) {
         current = word;
       } else {
-        // Hard-split oversized single token
         let part = "";
         for (const ch of word) {
           if (font.widthOfTextAtSize(part + ch, fontSize) <= maxWidth) {
@@ -104,38 +117,86 @@ function wrapText(text, font, fontSize, maxWidth, maxLines = 4) {
   return lines;
 }
 
-function drawField(page, { label, value, x, yTop, maxWidth, fontBold, fontRegular, maxLines = 2 }) {
-  const COLORS = {
-    label: rgb(0.39, 0.45, 0.55), // #64748b
-    value: rgb(0.06, 0.09, 0.16), // #0f172a
-  };
-  page.drawText(toWinAnsiSafe(label).toUpperCase(), {
-    x,
-    y: yTop,
-    size: 7,
-    font: fontBold,
-    color: COLORS.label,
-  });
-  const lines = wrapText(value, fontRegular, 8.8, maxWidth, maxLines);
-  let cursorY = yTop - 10.5;
-  for (const line of lines) {
-    page.drawText(line, {
-      x,
-      y: cursorY,
-      size: 8.8,
-      font: fontBold,
-      color: COLORS.value,
-    });
-    cursorY -= 10.5;
+/**
+ * Masks the template placeholder inside a Page 1 table value cell and draws
+ * the formatted runtime value cleanly inside the cell bounds.
+ */
+function fillTableCell(
+  page,
+  {
+    maskX,
+    maskY,
+    maskW,
+    maskH,
+    textX,
+    baselineY,
+    value,
+    font,
+    preferredSize = 9,
+    minSize = 7.4,
+    allowTwoLines = false,
+    color = rgb(0.15, 0.17, 0.2),
   }
-  return yTop - cursorY + 4;
+) {
+  page.drawRectangle({
+    x: maskX,
+    y: maskY,
+    width: maskW,
+    height: maskH,
+    color: rgb(1, 1, 1),
+  });
+
+  const clean = toWinAnsiSafe(value) || "N/A";
+  const maxWidth = maskX + maskW - textX - 2;
+
+  let size = preferredSize;
+  while (size > minSize && font.widthOfTextAtSize(clean, size) > maxWidth) {
+    size -= 0.4;
+  }
+
+  if (font.widthOfTextAtSize(clean, size) <= maxWidth || !allowTwoLines) {
+    const clipped = allowTwoLines ? clean : wrapText(clean, font, size, maxWidth, 1)[0];
+    page.drawText(clipped, {
+      x: textX,
+      y: baselineY,
+      size,
+      font,
+      color,
+    });
+    return;
+  }
+
+  const lines = wrapText(clean, font, minSize, maxWidth, 2);
+  if (lines.length === 1) {
+    page.drawText(lines[0], {
+      x: textX,
+      y: baselineY,
+      size: minSize,
+      font,
+      color,
+    });
+  } else {
+    page.drawText(lines[0], {
+      x: textX,
+      y: maskY + maskH - 8.2,
+      size: minSize,
+      font,
+      color,
+    });
+    page.drawText(lines[1], {
+      x: textX,
+      y: maskY + 2.6,
+      size: minSize,
+      font,
+      color,
+    });
+  }
 }
 
 /**
- * Loads the official 3-page Pipip Rental Agreement template PDF from disk,
- * clears the placeholder inside the Customer / Rider signature box so SignCare's
- * eSign stamp lands cleanly inside it, and stamps verified customer, KYC, vehicle,
- * schedule, and handover details onto Page 3.
+ * Loads the official 3-page "Pipip Rental Agreement - V1 Booking Specific.pdf" template,
+ * populates every placeholder in Page 1's BOOKING DETAILS table and Page 3's CUSTOMER / RIDER block,
+ * and clears the "[ Customer Aadhaar eSign ]" placeholder so SignCare places the eSign cleanly.
  */
 async function generateRentalAgreementPdf({ booking, customer, bike, cluster }) {
   const templatePath = resolveTemplatePath();
@@ -143,52 +204,44 @@ async function generateRentalAgreementPdf({ booking, customer, bike, cluster }) 
   const pdfDoc = await PDFDocument.load(templateBytes);
 
   const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
   const pages = pdfDoc.getPages();
+  const page1 = pages[0];
   const sigPageIdx = Math.min(AGREEMENT_SIGNATURE_PLACEMENT.pageNumber - 1, pages.length - 1);
-  const targetPage = pages[sigPageIdx];
-
-  // Clear the gray "[ Customer Aadhaar eSign ]" placeholder text inside the CUSTOMER / RIDER cell
-  // so SignCare's electronic signature renders cleanly at the exact coordinates without overlap.
-  targetPage.drawRectangle({
-    x: 300,
-    y: 547,
-    width: 220,
-    height: 22,
-    color: rgb(0.9804, 0.9804, 0.9804),
-  });
+  const page3 = pages[sigPageIdx];
 
   const bookingIdStr = String(booking?._id || "N/A");
+  const agreementDateStr = formatIstDate(new Date());
+
   const customerName =
     customer?.aadhaar_kyc?.verified_name ||
     customer?.name ||
     booking?.customer_name ||
     "Customer";
   const customerPhone = customer?.phone || booking?.contact_number || "N/A";
-  const customerEmail = customer?.email || booking?.customer_email || "N/A";
-  const customerAddress =
-    customer?.aadhaar_kyc?.verified_address ||
+
+  const addrParts = customer?.aadhaar_kyc?.address_parts;
+  const compactVerifiedCity = addrParts
+    ? [
+        addrParts.locality || addrParts.vtc || addrParts.subdist,
+        addrParts.district || addrParts.state,
+        addrParts.pincode,
+      ]
+        .filter(Boolean)
+        .join(", ")
+    : "";
+  const customerCityOrAddress =
+    compactVerifiedCity ||
     customer?.address ||
+    customer?.aadhaar_kyc?.verified_address ||
     booking?.customer_location ||
-    "N/A";
+    "Mumbai, Maharashtra";
 
-  const kycStatus =
-    customer?.aadhaar_kyc?.status === "verified"
-      ? `Verified (${customer.aadhaar_kyc.masked_aadhaar || "DigiLocker"})`
-      : customer?.id_proof_type || customer?.id_proof_number
-      ? `${customer.id_proof_type || "ID"} (${customer.id_proof_number || "Verified at Hub"})`
-      : "Verified at Hub";
-
-  const dobGenderParts = [
-    customer?.aadhaar_kyc?.verified_dob ? `DOB: ${customer.aadhaar_kyc.verified_dob}` : null,
-    customer?.aadhaar_kyc?.verified_gender ? `Gender: ${customer.aadhaar_kyc.verified_gender}` : null,
-  ].filter(Boolean);
-  const dobGenderStr = dobGenderParts.length > 0 ? dobGenderParts.join(" | ") : "As per KYC";
-
-  const dlStatus =
+  const dlNumber =
     customer?.dl_kyc?.status === "verified" && customer?.dl_kyc?.dl_number
-      ? `${customer.dl_kyc.dl_number}${customer.dl_kyc.valid_till ? ` (Valid: ${customer.dl_kyc.valid_till})` : ""}`
+      ? customer.dl_kyc.dl_number
+      : customer?.id_proof_type && String(customer.id_proof_type).toLowerCase().includes("licen") && customer?.id_proof_number
+      ? customer.id_proof_number
       : "Verified at Hub";
 
   const vehicleModel =
@@ -198,328 +251,266 @@ async function generateRentalAgreementPdf({ booking, customer, bike, cluster }) 
       .replace(/^undefined\s*/i, "")
       .trim();
   const plate = bike?.number_plate || "Assigned at Hub";
-  const hubArea =
+
+  const pickupHub =
     bike?.area_id?.name ||
     cluster?.area_id?.name ||
     cluster?.name ||
     "Pipip Mumbai Hub";
 
-  const kmInStr =
+  const pickupFuel =
+    booking?.fuel_out_liters !== undefined && booking?.fuel_out_liters !== null
+      ? `${booking.fuel_out_liters} L`
+      : "Recorded";
+  const pickupKm =
     booking?.km_in !== undefined && booking?.km_in !== null
       ? `${booking.km_in} km`
-      : "Recorded at handover";
-  const fuelOutStr =
-    booking?.fuel_out_liters !== undefined && booking?.fuel_out_liters !== null
-      ? `${booking.fuel_out_liters} Liters`
-      : "Recorded at handover";
+      : "Recorded";
 
-  const totalRent = `INR ${Number(booking?.total_amount || 0).toLocaleString("en-IN")}`;
-  const depositAmt = `INR ${Number(booking?.deposit_amount || 0).toLocaleString("en-IN")}`;
-  const paidAmt = `INR ${Number(booking?.paid_amount || 0).toLocaleString("en-IN")}`;
+  const startDt = formatIstDateTime(booking?.start_datetime);
+  const endDt = formatIstDateTime(booking?.end_datetime);
 
-  const NAVY = rgb(0.102, 0.2275, 0.3608); // exact header navy from template
-  const TEAL = rgb(0.078, 0.722, 0.651); // #14b8a6
-  const GOLD = rgb(0.851, 0.467, 0.024); // #d97706
-  const BORDER = rgb(0.796, 0.835, 0.882); // #cbd5e1
-  const CARD_BG = rgb(0.9804, 0.9804, 0.9804); // exact cell bg from template
-  const HDR_BG = rgb(0.945, 0.961, 0.976); // #f1f5f9
+  const rentAmount = Number(booking?.total_amount || 0).toLocaleString("en-IN");
+  const depositAmount = Number(booking?.deposit_amount || 0).toLocaleString("en-IN");
+  const hourlyLateFee =
+    Number(bike?.price_per_hour) > 0
+      ? Number(bike.price_per_hour).toLocaleString("en-IN")
+      : Number(bike?.price_per_day) > 0
+      ? Math.max(50, Math.round(Number(bike.price_per_day) / 8)).toLocaleString("en-IN")
+      : "100";
 
-  const leftX = 59.95;
-  const fullW = 475.3;
+  // Page 1 Table Column Geometry:
+  // Col 1 Value box: x = 156..296, Col 2 Value box: x = 394..534
+  const C1_MASK_X = 156.5;
+  const C1_MASK_W = 139.5;
+  const C1_TEXT_X = 160.1;
 
-  // Section Banner directly under the signature table (table ends at y = 510.04)
-  const bannerY = 474;
-  const bannerH = 22;
-  targetPage.drawRectangle({
-    x: leftX,
-    y: bannerY,
-    width: fullW,
-    height: bannerH,
-    color: NAVY,
-  });
-  targetPage.drawText("BOOKING RECORD & VERIFIED CUSTOMER DETAILS", {
-    x: leftX + 10,
-    y: bannerY + 7.5,
-    size: 9,
-    font: fontBold,
-    color: rgb(1, 1, 1),
-  });
-  const refLabel = toWinAnsiSafe(`Booking Ref: #${bookingIdStr}`);
-  const refWidth = fontRegular.widthOfTextAtSize(refLabel, 8);
-  targetPage.drawText(refLabel, {
-    x: leftX + fullW - refWidth - 10,
-    y: bannerY + 7.5,
-    size: 8,
+  const C2_MASK_X = 394.0;
+  const C2_MASK_W = 139.5;
+  const C2_TEXT_X = 397.75;
+
+  // Row 1 (y: 519.54..538.19): Booking ID | Agreement Date
+  fillTableCell(page1, {
+    maskX: C1_MASK_X,
+    maskY: 520.5,
+    maskW: C1_MASK_W,
+    maskH: 16.5,
+    textX: C1_TEXT_X,
+    baselineY: 525.19,
+    value: bookingIdStr,
     font: fontRegular,
-    color: rgb(0.85, 0.92, 0.96),
+    preferredSize: 8.6,
+  });
+  fillTableCell(page1, {
+    maskX: C2_MASK_X,
+    maskY: 520.5,
+    maskW: C2_MASK_W,
+    maskH: 16.5,
+    textX: C2_TEXT_X,
+    baselineY: 525.19,
+    value: agreementDateStr,
+    font: fontRegular,
   });
 
-  // Card 1: Rider / Customer & KYC Details
-  const addrLinesCount = wrapText(customerAddress, fontBold, 8.8, fullW - 24, 3).length;
-  const card1H = 117 + addrLinesCount * 10.5;
-  const card1Bottom = bannerY - 8 - card1H;
-
-  targetPage.drawRectangle({
-    x: leftX,
-    y: card1Bottom,
-    width: fullW,
-    height: card1H,
-    color: CARD_BG,
-    borderColor: BORDER,
-    borderWidth: 0.75,
-  });
-  targetPage.drawRectangle({
-    x: leftX,
-    y: card1Bottom + card1H - 19,
-    width: fullW,
-    height: 19,
-    color: HDR_BG,
-    borderColor: BORDER,
-    borderWidth: 0.5,
-  });
-  targetPage.drawRectangle({
-    x: leftX,
-    y: card1Bottom,
-    width: 3,
-    height: card1H,
-    color: TEAL,
-  });
-  targetPage.drawText("1. RIDER / CUSTOMER & KYC DETAILS", {
-    x: leftX + 10,
-    y: card1Bottom + card1H - 13,
-    size: 8.2,
-    font: fontBold,
-    color: NAVY,
-  });
-
-  const col1X = leftX + 12;
-  const col2X = leftX + 245;
-  const colW1 = 222;
-  const colW2 = 218;
-  let rowY = card1Bottom + card1H - 33;
-
-  drawField(targetPage, {
-    label: "Full Legal Name",
+  // Row 2 (y: 500.84..519.49): Customer Name | Mobile Number
+  fillTableCell(page1, {
+    maskX: C1_MASK_X,
+    maskY: 501.8,
+    maskW: C1_MASK_W,
+    maskH: 16.5,
+    textX: C1_TEXT_X,
+    baselineY: 506.49,
     value: customerName,
-    x: col1X,
-    yTop: rowY,
-    maxWidth: colW1,
-    fontBold,
-    fontRegular: fontBold,
-    maxLines: 1,
+    font: fontRegular,
+    allowTwoLines: true,
   });
-  drawField(targetPage, {
-    label: "Mobile Number",
+  fillTableCell(page1, {
+    maskX: C2_MASK_X,
+    maskY: 501.8,
+    maskW: C2_MASK_W,
+    maskH: 16.5,
+    textX: C2_TEXT_X,
+    baselineY: 506.49,
     value: customerPhone,
-    x: col2X,
-    yTop: rowY,
-    maxWidth: colW2,
-    fontBold,
-    fontRegular: fontBold,
-    maxLines: 1,
+    font: fontRegular,
   });
 
-  rowY -= 27;
-  drawField(targetPage, {
-    label: "Email Address",
-    value: customerEmail,
-    x: col1X,
-    yTop: rowY,
-    maxWidth: colW1,
-    fontBold,
-    fontRegular: fontBold,
-    maxLines: 1,
+  // Row 3 (y: 482.14..500.79): Address / City | Driving Licence No.
+  fillTableCell(page1, {
+    maskX: C1_MASK_X,
+    maskY: 483.1,
+    maskW: C1_MASK_W,
+    maskH: 16.5,
+    textX: C1_TEXT_X,
+    baselineY: 487.79,
+    value: customerCityOrAddress,
+    font: fontRegular,
+    preferredSize: 8.5,
+    minSize: 7.0,
+    allowTwoLines: true,
   });
-  drawField(targetPage, {
-    label: "Aadhaar KYC",
-    value: kycStatus,
-    x: col2X,
-    yTop: rowY,
-    maxWidth: colW2,
-    fontBold,
-    fontRegular: fontBold,
-    maxLines: 1,
-  });
-
-  rowY -= 27;
-  drawField(targetPage, {
-    label: "DOB / Gender (KYC)",
-    value: dobGenderStr,
-    x: col1X,
-    yTop: rowY,
-    maxWidth: colW1,
-    fontBold,
-    fontRegular: fontBold,
-    maxLines: 1,
-  });
-  drawField(targetPage, {
-    label: "Driving Licence",
-    value: dlStatus,
-    x: col2X,
-    yTop: rowY,
-    maxWidth: colW2,
-    fontBold,
-    fontRegular: fontBold,
-    maxLines: 1,
+  fillTableCell(page1, {
+    maskX: C2_MASK_X,
+    maskY: 483.1,
+    maskW: C2_MASK_W,
+    maskH: 16.5,
+    textX: C2_TEXT_X,
+    baselineY: 487.79,
+    value: dlNumber,
+    font: fontRegular,
   });
 
-  rowY -= 27;
-  drawField(targetPage, {
-    label: "Verified / Residential Address",
-    value: customerAddress,
-    x: col1X,
-    yTop: rowY,
-    maxWidth: fullW - 24,
-    fontBold,
-    fontRegular: fontBold,
-    maxLines: 3,
-  });
-
-  // Card 2: Vehicle, Rental Schedule & Handover Details
-  const card2H = 160;
-  const card2Bottom = card1Bottom - 10 - card2H;
-
-  targetPage.drawRectangle({
-    x: leftX,
-    y: card2Bottom,
-    width: fullW,
-    height: card2H,
-    color: CARD_BG,
-    borderColor: BORDER,
-    borderWidth: 0.75,
-  });
-  targetPage.drawRectangle({
-    x: leftX,
-    y: card2Bottom + card2H - 19,
-    width: fullW,
-    height: 19,
-    color: HDR_BG,
-    borderColor: BORDER,
-    borderWidth: 0.5,
-  });
-  targetPage.drawRectangle({
-    x: leftX,
-    y: card2Bottom,
-    width: 3,
-    height: card2H,
-    color: GOLD,
-  });
-  targetPage.drawText("2. VEHICLE, SCHEDULE & HANDOVER RECORD", {
-    x: leftX + 10,
-    y: card2Bottom + card2H - 13,
-    size: 8.2,
-    font: fontBold,
-    color: NAVY,
-  });
-
-  let c2RowY = card2Bottom + card2H - 33;
-  drawField(targetPage, {
-    label: "Vehicle Model",
+  // Row 4 (y: 463.44..482.09): Vehicle | Vehicle Reg. No.
+  fillTableCell(page1, {
+    maskX: C1_MASK_X,
+    maskY: 464.4,
+    maskW: C1_MASK_W,
+    maskH: 16.5,
+    textX: C1_TEXT_X,
+    baselineY: 469.09,
     value: vehicleModel,
-    x: col1X,
-    yTop: c2RowY,
-    maxWidth: colW1,
-    fontBold,
-    fontRegular: fontBold,
-    maxLines: 1,
+    font: fontRegular,
+    allowTwoLines: true,
   });
-  drawField(targetPage, {
-    label: "Registration Number",
+  fillTableCell(page1, {
+    maskX: C2_MASK_X,
+    maskY: 464.4,
+    maskW: C2_MASK_W,
+    maskH: 16.5,
+    textX: C2_TEXT_X,
+    baselineY: 469.09,
     value: plate,
-    x: col2X,
-    yTop: c2RowY,
-    maxWidth: colW2,
-    fontBold,
-    fontRegular: fontBold,
-    maxLines: 1,
+    font: fontRegular,
   });
 
-  c2RowY -= 27;
-  drawField(targetPage, {
-    label: "Pickup Date & Time (IST)",
-    value: formatIstDateTime(booking?.start_datetime),
-    x: col1X,
-    yTop: c2RowY,
-    maxWidth: colW1,
-    fontBold,
-    fontRegular: fontBold,
-    maxLines: 1,
+  // Row 5 (y: 444.74..463.39): Pickup Hub | Pickup Fuel / Km
+  fillTableCell(page1, {
+    maskX: C1_MASK_X,
+    maskY: 445.7,
+    maskW: C1_MASK_W,
+    maskH: 16.5,
+    textX: C1_TEXT_X,
+    baselineY: 450.39,
+    value: pickupHub,
+    font: fontRegular,
+    allowTwoLines: true,
   });
-  drawField(targetPage, {
-    label: "Scheduled Return (IST)",
-    value: formatIstDateTime(booking?.end_datetime),
-    x: col2X,
-    yTop: c2RowY,
-    maxWidth: colW2,
-    fontBold,
-    fontRegular: fontBold,
-    maxLines: 1,
-  });
-
-  c2RowY -= 27;
-  drawField(targetPage, {
-    label: "Hub / Branch & Tariff Plan",
-    value: `${hubArea} (${(booking?.rental_type || "daily").toUpperCase()})`,
-    x: col1X,
-    yTop: c2RowY,
-    maxWidth: colW1,
-    fontBold,
-    fontRegular: fontBold,
-    maxLines: 1,
-  });
-  drawField(targetPage, {
-    label: "Agreement Generated (IST)",
-    value: formatIstDateTime(new Date()),
-    x: col2X,
-    yTop: c2RowY,
-    maxWidth: colW2,
-    fontBold,
-    fontRegular: fontBold,
-    maxLines: 1,
+  fillTableCell(page1, {
+    maskX: C2_MASK_X,
+    maskY: 445.7,
+    maskW: C2_MASK_W,
+    maskH: 16.5,
+    textX: C2_TEXT_X,
+    baselineY: 450.39,
+    value: `${pickupFuel} / ${pickupKm}`,
+    font: fontRegular,
   });
 
-  c2RowY -= 27;
-  drawField(targetPage, {
-    label: "Handover Odometer (KM In)",
-    value: kmInStr,
-    x: col1X,
-    yTop: c2RowY,
-    maxWidth: colW1,
-    fontBold,
-    fontRegular: fontBold,
-    maxLines: 1,
+  // Row 6 (y: 426.04..444.69): Rental Start | Rental End
+  fillTableCell(page1, {
+    maskX: C1_MASK_X,
+    maskY: 427.0,
+    maskW: C1_MASK_W,
+    maskH: 16.5,
+    textX: C1_TEXT_X,
+    baselineY: 431.69,
+    value: startDt,
+    font: fontRegular,
+    preferredSize: 8.8,
   });
-  drawField(targetPage, {
-    label: "Handover Fuel Level",
-    value: fuelOutStr,
-    x: col2X,
-    yTop: c2RowY,
-    maxWidth: colW2,
-    fontBold,
-    fontRegular: fontBold,
-    maxLines: 1,
+  fillTableCell(page1, {
+    maskX: C2_MASK_X,
+    maskY: 427.0,
+    maskW: C2_MASK_W,
+    maskH: 16.5,
+    textX: C2_TEXT_X,
+    baselineY: 431.69,
+    value: endDt,
+    font: fontRegular,
+    preferredSize: 8.8,
   });
 
-  c2RowY -= 27;
-  drawField(targetPage, {
-    label: "Rental Tariff",
-    value: totalRent,
-    x: col1X,
-    yTop: c2RowY,
-    maxWidth: colW1,
-    fontBold,
-    fontRegular: fontBold,
-    maxLines: 1,
+  // Row 7 (y: 407.34..425.99): Rent ₹{{rent_amount}} | Security Deposit ₹{{deposit_amount}}
+  // Preserve the template's pre-printed vector "₹" at x=160.1 / 397.75 and mask only after x=165.8 / 403.5
+  fillTableCell(page1, {
+    maskX: 165.8,
+    maskY: 408.3,
+    maskW: 130.0,
+    maskH: 16.5,
+    textX: 166.8,
+    baselineY: 412.99,
+    value: rentAmount,
+    font: fontRegular,
+    preferredSize: 9.5,
   });
-  drawField(targetPage, {
-    label: "Security Deposit / Paid",
-    value: `Deposit: ${depositAmt} | Paid: ${paidAmt}`,
-    x: col2X,
-    yTop: c2RowY,
-    maxWidth: colW2,
-    fontBold,
-    fontRegular: fontBold,
-    maxLines: 1,
+  fillTableCell(page1, {
+    maskX: 403.5,
+    maskY: 408.3,
+    maskW: 130.0,
+    maskH: 16.5,
+    textX: 404.5,
+    baselineY: 412.99,
+    value: depositAmount,
+    font: fontRegular,
+    preferredSize: 9.5,
+  });
+
+  // Row 8 (y: 387.44..407.29): Late Fee ₹{{late_fee_per_hour}} per hour
+  fillTableCell(page1, {
+    maskX: 165.8,
+    maskY: 389.0,
+    maskW: 130.0,
+    maskH: 17.0,
+    textX: 166.8,
+    baselineY: 394.29,
+    value: `${hourlyLateFee} per hour`,
+    font: fontRegular,
+    preferredSize: 9.2,
+  });
+
+  // Page 3: CUSTOMER / RIDER signature cell (exact background rgb(0.9804, 0.9804, 0.9804))
+  const CELL_GRAY = rgb(0.9804, 0.9804, 0.9804);
+  const TEXT_DARK = rgb(0.2667, 0.2667, 0.2667);
+
+  // Clear "[ Customer Aadhaar eSign ]" placeholder cleanly
+  page3.drawRectangle({
+    x: 300,
+    y: 465,
+    width: 225,
+    height: 22,
+    color: CELL_GRAY,
+  });
+
+  // Replace {{customer_name}} beside "Name:" (x = 332.45, y = 451.09)
+  page3.drawRectangle({
+    x: 331.5,
+    y: 447.8,
+    width: 200,
+    height: 12.5,
+    color: CELL_GRAY,
+  });
+  page3.drawText(wrapText(customerName, fontRegular, 9.5, 195, 1)[0], {
+    x: 332.8,
+    y: 451.09,
+    size: 9.5,
+    font: fontRegular,
+    color: TEXT_DARK,
+  });
+
+  // Replace {{customer_mobile}} beside "Mobile:" (x = 337.2, y = 438.89)
+  page3.drawRectangle({
+    x: 336.5,
+    y: 435.5,
+    width: 195,
+    height: 12.5,
+    color: CELL_GRAY,
+  });
+  page3.drawText(wrapText(customerPhone, fontRegular, 9.5, 190, 1)[0], {
+    x: 337.6,
+    y: 438.89,
+    size: 9.5,
+    font: fontRegular,
+    color: TEXT_DARK,
   });
 
   const outBytes = await pdfDoc.save();
