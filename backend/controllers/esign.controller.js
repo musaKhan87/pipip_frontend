@@ -2,10 +2,14 @@ const crypto = require("crypto");
 const Booking = require("../models/Booking");
 const Customer = require("../models/Customer");
 const Bike = require("../models/Bike");
+const Cluster = require("../models/Cluster");
 const EsignRecord = require("../models/EsignRecord");
 const { getUserAreaIds } = require("../middleware/auth");
 const signcareService = require("../services/signcare.service");
-const { generateRentalAgreementPdf } = require("../utils/agreementPdf");
+const {
+  generateRentalAgreementPdf,
+  AGREEMENT_SIGNATURE_PLACEMENT,
+} = require("../utils/agreementPdf");
 const {
   uploadSignedPdfToCloudinary,
   fetchPdfBufferFromCloudinaryUrl,
@@ -287,9 +291,15 @@ exports.initiateEsign = async (req, res) => {
       return res.status(404).json({ message: "Customer record not found for this booking" });
     }
 
-    const bike = booking.bike_id ? await Bike.findById(booking.bike_id).lean() : null;
+    const bike = booking.bike_id
+      ? await Bike.findById(booking.bike_id).populate("area_id", "name city").lean()
+      : null;
+    const cluster =
+      !bike && booking.cluster_id
+        ? await Cluster.findById(booking.cluster_id).populate("area_id", "name city").lean()
+        : null;
 
-    const pdfBuffer = await generateRentalAgreementPdf({ booking, customer, bike });
+    const pdfBuffer = await generateRentalAgreementPdf({ booking, customer, bike, cluster });
     const pdfBase64 = pdfBuffer.toString("base64");
 
     const shortToken = crypto.randomBytes(4).toString("hex");
@@ -319,6 +329,7 @@ exports.initiateEsign = async (req, res) => {
       userReferenceId: `CUST_${String(customer._id).slice(-12)}`,
       responseUrl: resolvedWebhookUrl,
       returnUrl: defaultReturnUrl,
+      pageCoordinates: [AGREEMENT_SIGNATURE_PLACEMENT],
     });
 
     const esignDoc = await EsignRecord.create({

@@ -962,6 +962,7 @@ async function createEsignRequest({
   userReferenceId,
   responseUrl,
   returnUrl,
+  pageCoordinates = null,
 }) {
   const cfg = assertConfigured();
 
@@ -976,6 +977,11 @@ async function createEsignRequest({
     throw err;
   }
 
+  const placementPages =
+    Array.isArray(pageCoordinates) && pageCoordinates.length > 0
+      ? pageCoordinates
+      : null;
+
   const signerObj = {
     name: String(signerName || "Customer").trim().slice(0, 100),
     userReferenceId: sanitizeIdentifier(userReferenceId, "SIGNER"),
@@ -988,8 +994,17 @@ async function createEsignRequest({
       captureGPSLocation: true,
       capturePhoto: false,
     },
-    signAppearance: 3, // Bottom_Left
-    pageToBeSigned: 2, // LAST page
+    ...(placementPages
+      ? {
+          signAppearance: 5, // PageCoordinates
+          pageToBeSigned: 6, // SPECIFY
+          pageNumber: placementPages.map((p) => String(p.pageNumber)).join("-"),
+          pageCoordinates: placementPages,
+        }
+      : {
+          signAppearance: 3, // Bottom_Left
+          pageToBeSigned: 2, // LAST page
+        }),
   };
 
   if (cleanEmail) signerObj.emailId = cleanEmail;
