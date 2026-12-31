@@ -2,9 +2,11 @@ const crypto = require("crypto");
 const Booking = require("../models/Booking");
 const Customer = require("../models/Customer");
 const Bike = require("../models/Bike");
+const Area = require("../models/Area");
 const Cluster = require("../models/Cluster");
 const EsignRecord = require("../models/EsignRecord");
 const { getUserAreaIds } = require("../middleware/auth");
+const { resolveBookingAreaId } = require("../utils/bookingAreaHelper");
 const signcareService = require("../services/signcare.service");
 const {
   generateRentalAgreementPdf,
@@ -23,15 +25,7 @@ async function userCanAccessBooking(booking, user) {
   const userAreaIds = getUserAreaIds(user);
   if (!userAreaIds || userAreaIds.length === 0) return false;
 
-  let areaId = null;
-  if (booking.bike_id) {
-    const bike = await Bike.findById(booking.bike_id).select("area_id").lean();
-    if (bike) areaId = bike.area_id;
-  } else if (booking.cluster_id) {
-    const Cluster = require("../models/Cluster");
-    const cluster = await Cluster.findById(booking.cluster_id).select("area_id").lean();
-    if (cluster) areaId = cluster.area_id;
-  }
+  const areaId = await resolveBookingAreaId(booking);
 
   if (!areaId) return false;
   return userAreaIds.some((id) => id.toString() === areaId.toString());
@@ -298,8 +292,16 @@ exports.initiateEsign = async (req, res) => {
       !bike && booking.cluster_id
         ? await Cluster.findById(booking.cluster_id).populate("area_id", "name city").lean()
         : null;
+    const bookingArea = booking.area_id
+      ? await Area.findById(booking.area_id).select("name city").lean()
+      : null;
 
-    const pdfBuffer = await generateRentalAgreementPdf({ booking, customer, bike, cluster });
+    const pdfBuffer = await generateRentalAgreementPdf({
+      booking: bookingArea ? { ...booking.toObject(), area_id: bookingArea } : booking,
+      customer,
+      bike,
+      cluster,
+    });
     const pdfBase64 = pdfBuffer.toString("base64");
 
     const shortToken = crypto.randomBytes(4).toString("hex");

@@ -253,6 +253,7 @@ async function generateRentalAgreementPdf({ booking, customer, bike, cluster }) 
   const plate = bike?.number_plate || "Assigned at Hub";
 
   const pickupHub =
+    booking?.area_id?.name ||
     bike?.area_id?.name ||
     cluster?.area_id?.name ||
     cluster?.name ||

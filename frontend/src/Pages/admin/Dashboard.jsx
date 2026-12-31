@@ -184,10 +184,10 @@ export default function Dashboard() {
                           <p className="text-xs text-muted-foreground mt-0.5 truncate">
                             Customer: <span className="font-semibold text-foreground">{booking.customer_id?.name || "N/A"}</span>
                           </p>
-                          {(booking.areaName || booking.bike_id?.area_id?.name || booking.cluster_id?.area_id?.name) && (
+                          {(booking.areaName || booking.area_id?.name || booking.bike_id?.area_id?.name || booking.cluster_id?.area_id?.name) && (
                             <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
                               <MapPin className="w-3 h-3 text-primary shrink-0" />
-                              <span className="truncate">{booking.areaName || booking.bike_id?.area_id?.name || booking.cluster_id?.area_id?.name}</span>
+                              <span className="truncate">{booking.areaName || booking.area_id?.name || booking.bike_id?.area_id?.name || booking.cluster_id?.area_id?.name}</span>
                             </p>
                           )}
                         </div>
@@ -482,10 +482,10 @@ export default function Dashboard() {
                             <p className="text-xs text-muted-foreground mt-0.5 truncate">
                               Customer: <span className="font-bold text-foreground">{booking.customer_id?.name || "N/A"}</span>
                             </p>
-                            {(booking.areaName || booking.bike_id?.area_id?.name || booking.cluster_id?.area_id?.name) && (
+                            {(booking.areaName || booking.area_id?.name || booking.bike_id?.area_id?.name || booking.cluster_id?.area_id?.name) && (
                               <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
                                 <MapPin className="w-3 h-3 text-blue-600 shrink-0" />
-                                <span className="truncate">{booking.areaName || booking.bike_id?.area_id?.name || booking.cluster_id?.area_id?.name}</span>
+                                <span className="truncate">{booking.areaName || booking.area_id?.name || booking.bike_id?.area_id?.name || booking.cluster_id?.area_id?.name}</span>
                               </p>
                             )}
                           </div>

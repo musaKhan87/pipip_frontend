@@ -10,6 +10,7 @@ const Expense = require("../models/Expense");
 const User = require("../models/User");
 const mongoose = require("mongoose");
 const { getUserAreaIds, getAreaScope } = require("../middleware/auth");
+const { buildBookingAreaCondition } = require("../utils/bookingAreaHelper");
 const {
   format,
   startOfDay,
@@ -80,18 +81,10 @@ exports.getBookingStats = async (req, res) => {
     let expenseFilter = {};
 
     if (scope && scope.length > 0) {
-      const areaBikes = await Bike.find({ area_id: { $in: scope } }).select("_id").lean();
-      const areaBikeIds = areaBikes.map((b) => b._id);
-
-      const areaClusters = await Cluster.find({ area_id: { $in: scope } }).select("_id").lean();
-      const areaClusterIds = areaClusters.map((c) => c._id);
-
-      conditions.push({
-        $or: [
-          { bike_id: { $in: areaBikeIds } },
-          { cluster_id: { $in: areaClusterIds } }
-        ]
-      });
+      const areaCond = await buildBookingAreaCondition(scope);
+      if (areaCond) {
+        conditions.push(areaCond);
+      }
 
       bikeFilter.area_id = { $in: scope };
 
@@ -228,9 +221,10 @@ exports.getBikeRevenueReport = async (req, res) => {
 
     const scope = getAreaScope(req);
     if (scope && scope.length > 0) {
-      const areaBikes = await Bike.find({ area_id: { $in: scope } }).select("_id").lean();
-      const areaBikeIds = areaBikes.map((b) => b._id);
-      conditions.push({ bike_id: { $in: areaBikeIds } });
+      const areaCond = await buildBookingAreaCondition(scope);
+      if (areaCond) {
+        conditions.push(areaCond);
+      }
     }
 
     const matchQuery = conditions.length === 1 ? conditions[0] : { $and: conditions };
@@ -347,18 +341,10 @@ exports.getDailyRevenueReport = async (req, res) => {
 
     const scope = getAreaScope(req);
     if (scope && scope.length > 0) {
-      const areaBikes = await Bike.find({ area_id: { $in: scope } }).select("_id").lean();
-      const areaBikeIds = areaBikes.map((b) => b._id);
-
-      const areaClusters = await Cluster.find({ area_id: { $in: scope } }).select("_id").lean();
-      const areaClusterIds = areaClusters.map((c) => c._id);
-
-      conditions.push({
-        $or: [
-          { bike_id: { $in: areaBikeIds } },
-          { cluster_id: { $in: areaClusterIds } }
-        ]
-      });
+      const areaCond = await buildBookingAreaCondition(scope);
+      if (areaCond) {
+        conditions.push(areaCond);
+      }
     }
 
     const matchQuery = { $and: conditions };
@@ -460,25 +446,15 @@ exports.getEndingSoon = async (req, res) => {
     // Unified Area Scope Isolation (Super Admin Area Switcher + Manager/Staff Access)
     const scope = getAreaScope(req);
     if (scope && scope.length > 0) {
-      const scopeObjectIds = scope
-        .filter((id) => mongoose.Types.ObjectId.isValid(id))
-        .map((id) => new mongoose.Types.ObjectId(id));
-      const scopeFilter = { $in: [...scope, ...scopeObjectIds] };
-
-      const areaBikes = await Bike.find({ area_id: scopeFilter }).select("_id").lean();
-      const areaBikeIds = areaBikes.map((b) => b._id);
-
-      const areaClusters = await Cluster.find({ area_id: scopeFilter }).select("_id").lean();
-      const areaClusterIds = areaClusters.map((c) => c._id);
-
-      query.$or = [
-        { bike_id: { $in: areaBikeIds } },
-        { cluster_id: { $in: areaClusterIds } }
-      ];
+      const areaCond = await buildBookingAreaCondition(scope);
+      if (areaCond) {
+        query.$or = areaCond.$or;
+      }
     }
 
     // Find active bookings ending soon with populated area details
     const bookings = await Booking.find(query)
+      .populate("area_id", "name city")
       .populate({
         path: "bike_id",
         select: "model number_plate image_url area_id",
@@ -507,6 +483,7 @@ exports.getEndingSoon = async (req, res) => {
       const remainingDays = Math.ceil(remainingMinutes / (60 * 24));
 
       const areaObj =
+        booking.area_id ||
         booking.bike_id?.area_id ||
         booking.cluster_id?.area_id ||
         null;
@@ -543,15 +520,26 @@ exports.getRecentlyExpired = async (req, res) => {
 
     const scope = getAreaScope(req);
     if (scope && scope.length > 0) {
-      const areaBikes = await Bike.find({ area_id: { $in: scope } }).select("_id").lean();
-      const areaBikeIds = areaBikes.map((b) => b._id);
-      query.bike_id = { $in: areaBikeIds };
+      const areaCond = await buildBookingAreaCondition(scope);
+      if (areaCond) {
+        query.$or = areaCond.$or;
+      }
     }
 
     const expired = await Booking.find(query)
-    .populate('bike_id', 'model number_plate')
-    .populate('customer_id', 'name phone')
-    .sort({ end_datetime: -1 });
+      .populate("area_id", "name city")
+      .populate({
+        path: "bike_id",
+        select: "model number_plate area_id",
+        populate: { path: "area_id", select: "name city" },
+      })
+      .populate({
+        path: "cluster_id",
+        select: "name area_id",
+        populate: { path: "area_id", select: "name city" },
+      })
+      .populate("customer_id", "name phone")
+      .sort({ end_datetime: -1 });
 
     res.json(expired);
   } catch (error) {

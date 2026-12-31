@@ -226,6 +226,11 @@ const { getUserAreaIds, getAreaScope } = require("../middleware/auth");
 const { logAudit, getClientIp } = require("../utils/auditLogger");
 const { stripCloudinarySignature, streamCloudinaryAsset } = require("../utils/cloudinaryPdf");
 const {
+  normalizeAreaId,
+  buildBookingAreaCondition,
+  resolveBookingAreaId,
+} = require("../utils/bookingAreaHelper");
+const {
   NEW_FLOW_CUTOFF,
   isNewFlowBooking,
   getBookingFinancials,
@@ -251,14 +256,7 @@ const checkBookingAreaAccess = async (booking, user) => {
   const userAreaIds = getUserAreaIds(user);
   if (!userAreaIds || userAreaIds.length === 0) return false;
 
-  let areaId = null;
-  if (booking.bike_id) {
-    const bike = await Bike.findById(booking.bike_id);
-    if (bike) areaId = bike.area_id;
-  } else if (booking.cluster_id) {
-    const cluster = await Cluster.findById(booking.cluster_id);
-    if (cluster) areaId = cluster.area_id;
-  }
+  const areaId = await resolveBookingAreaId(booking);
   if (!areaId) return false;
   return userAreaIds.some(
     (assignedAreaId) => assignedAreaId.toString() === areaId.toString()
@@ -433,6 +431,7 @@ exports.createBooking = async (req, res) => {
       aadhaar_kyc_ref: resolvedKycRef,
       bike_id: bike_id || null,
       cluster_id: cluster_id || null,
+      area_id: normalizeAreaId(targetVehicle?.area_id) || null,
       vehicle_make_model: vehicleName,
       start_datetime: start,
       end_datetime: end,
@@ -989,6 +988,7 @@ exports.adminCreateBooking = async (req, res) => {
 
       customer_id,
       bike_id,
+      area_id: normalizeAreaId(bike?.area_id) || null,
 
       customer_name,
       contact_number,
@@ -1153,18 +1153,10 @@ exports.getAllBookings = async (req, res) => {
     const areaScope = req.user ? getAreaScope(req) : null;
 
     if (areaScope && areaScope.length > 0) {
-      const [bikesInAreas, clustersInAreas] = await Promise.all([
-        Bike.find({ area_id: { $in: areaScope } }).select("_id").lean(),
-        Cluster.find({ area_id: { $in: areaScope } }).select("_id").lean(),
-      ]);
-      const bikeIds = bikesInAreas.map((b) => b._id);
-      const clusterIds = clustersInAreas.map((c) => c._id);
-      andConditions.push({
-        $or: [
-          { bike_id: { $in: bikeIds } },
-          { cluster_id: { $in: clusterIds } },
-        ],
-      });
+      const areaCondition = await buildBookingAreaCondition(areaScope);
+      if (areaCondition) {
+        andConditions.push(areaCondition);
+      }
     } else if (req.user && req.user.role === "investor") {
       const escapeRegex = (text) => (text ? text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : "");
       const nameRegex = new RegExp(`^${escapeRegex(req.user.fullName)}$`, "i");
@@ -1299,6 +1291,7 @@ exports.getAllBookings = async (req, res) => {
 
     let query = Booking.find(filter)
       .select("-customer_license_files -customer_id_proof_files")
+      .populate("area_id", "name city")
       .populate("customer_id", isInvestor ? "" : "name phone email aadhaar_image_url license_image_url aadhaar_kyc pan_kyc dl_kyc signed_agreements")
       .populate({
         path: "bike_id",
@@ -1426,6 +1419,7 @@ exports.getBookingChain = async (req, res) => {
       ],
     })
       .select("-customer_license_files -customer_id_proof_files")
+      .populate("area_id", "name city")
       .populate("customer_id", "name phone email")
       .populate({
         path: "bike_id",
@@ -1465,6 +1459,7 @@ exports.getBookingChain = async (req, res) => {
 exports.getBookingById = async (req, res) => {
   try {
     const booking = await Booking.findById(req.params.id)
+      .populate("area_id", "name city")
       .populate("customer_id", "name phone email aadhaar_image_url license_image_url aadhaar_kyc pan_kyc dl_kyc signed_agreements")
       // .populate("bike_id", "model number_plate");
       .populate({
@@ -1681,6 +1676,7 @@ exports.updateBooking = async (req, res) => {
         delete updateData[k];
       }
     });
+    delete updateData.area_id;
 
     // ✅ IMAGE SAVE (Deposit Return Screenshot with legacy payment_screenshot fallback)
     const depositReturnFile = req.files?.deposit_return_screenshot?.[0];
@@ -1715,11 +1711,17 @@ exports.updateBooking = async (req, res) => {
     }
 
     if (newBikeId && (newBikeId !== oldBikeId || !updateData.vehicle_make_model)) {
-      const targetBike = await Bike.findById(newBikeId).select("bike_name model").lean();
+      const targetBike = await Bike.findById(newBikeId).select("bike_name model area_id").lean();
       if (targetBike) {
         updateData.vehicle_make_model = (
           targetBike.bike_name || targetBike.model || "Bike"
         ).replace(/^undefined\s*/i, "").trim();
+        if (
+          (newBikeId !== oldBikeId && (oldStatus === "pending" || oldStatus === "confirmed")) ||
+          !booking.area_id
+        ) {
+          updateData.area_id = normalizeAreaId(targetBike.area_id) || booking.area_id || null;
+        }
       }
     }
 
@@ -2141,11 +2143,14 @@ exports.extendBooking = async (req, res) => {
     const paymentMethodChoice = payment_method || booking.payment_method || "cash";
     const recordedBy = req.user?.fullName || req.user?.name || req.user?.email || "Admin";
 
+    const extensionAreaId = await resolveBookingAreaId(booking);
+
     // 1. Create brand-new child booking document
     const childBooking = new Booking({
       customer_id: booking.customer_id,
       bike_id: booking.bike_id,
       cluster_id: booking.cluster_id || null,
+      area_id: extensionAreaId || null,
       customer_name: booking.customer_name,
       contact_number: booking.contact_number,
       customer_email: booking.customer_email,
@@ -2216,6 +2221,7 @@ exports.extendBooking = async (req, res) => {
     });
 
     const populatedChild = await Booking.findById(childBooking._id)
+      .populate("area_id", "name city")
       .populate("customer_id", "name phone email")
       .populate({
         path: "bike_id",
@@ -2278,6 +2284,9 @@ exports.assignBikeToBooking = async (req, res) => {
 
     // Assign bike, confirm booking, mark bike as booked
     booking.bike_id = bike_id;
+    if (!booking.area_id && bike.area_id) {
+      booking.area_id = normalizeAreaId(bike.area_id);
+    }
     booking.vehicle_make_model = (bike.bike_name && bike.model && bike.bike_name !== bike.model ? `${bike.bike_name} ${bike.model}` : (bike.bike_name || bike.model || "Bike")).replace(/^undefined\s*/i, "").trim();
     booking.status = "confirmed";
     booking.updated_by_admin = true;
@@ -2287,6 +2296,7 @@ exports.assignBikeToBooking = async (req, res) => {
     await bike.save();
 
     const populated = await Booking.findById(booking._id)
+      .populate("area_id", "name city")
       .populate("customer_id", "name phone email")
       .populate("bike_id", "model number_plate")
       .populate("cluster_id");
@@ -2395,6 +2405,7 @@ exports.recordBookingPayment = async (req, res) => {
     }
 
     const populated = await Booking.findById(booking._id)
+      .populate("area_id", "name city")
       .populate("customer_id", "name phone email")
       .populate({
         path: "bike_id",
@@ -2441,7 +2452,7 @@ exports.streamBookingScreenshot = async (req, res) => {
 
     if (req.user?.role === "staff" || req.user?.role === "manager") {
       const userAreaIds = getUserAreaIds(req.user) || [];
-      const bookingAreaId = booking.bike_id?.area_id || booking.cluster_id?.area_id || null;
+      const bookingAreaId = await resolveBookingAreaId(booking);
       if (bookingAreaId && !userAreaIds.includes(String(bookingAreaId))) {
         return res.status(403).json({ message: "Access denied for this booking" });
       }

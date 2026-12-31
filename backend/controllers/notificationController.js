@@ -4,6 +4,7 @@ const Bike = require("../models/Bike");
 const Cluster = require("../models/Cluster");
 const Booking = require("../models/Booking");
 const { getAreaScope } = require("../middleware/auth");
+const { buildBookingAreaCondition } = require("../utils/bookingAreaHelper");
 
 // Configure VAPID standard identification keys
 if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
@@ -144,17 +145,12 @@ exports.getRecentOnlineOrders = async (req, res) => {
     ];
 
     if (scope && scope.length > 0) {
-      const areaBikes = await Bike.find({ area_id: { $in: scope } }).select("_id").lean();
-      const areaClusters = await Cluster.find({ area_id: { $in: scope } }).select("_id").lean();
-      conditions.push({
-        $or: [
-          { bike_id: { $in: areaBikes.map((b) => b._id) } },
-          { cluster_id: { $in: areaClusters.map((c) => c._id) } },
-        ],
-      });
+      const areaCond = await buildBookingAreaCondition(scope);
+      if (areaCond) conditions.push(areaCond);
     }
 
     const bookings = await Booking.find({ $and: conditions })
+      .populate("area_id", "name")
       .populate({
         path: "bike_id",
         select: "bike_name model number_plate area_id",
@@ -170,7 +166,7 @@ exports.getRecentOnlineOrders = async (req, res) => {
       .lean();
 
     const alerts = bookings.map((b) => {
-      const areaObj = b.bike_id?.area_id || b.cluster_id?.area_id || null;
+      const areaObj = b.area_id || b.bike_id?.area_id || b.cluster_id?.area_id || null;
       const areaId = areaObj?._id ? areaObj._id.toString() : areaObj ? areaObj.toString() : null;
       const areaName = areaObj?.name || "";
       const modelName = (

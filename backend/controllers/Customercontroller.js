@@ -217,6 +217,7 @@ exports.getCustomer = async (req, res) => {
       const custIds = customersWithoutArea.map((c) => c._id);
       const recentBookings = await Booking.find({ customer_id: { $in: custIds } })
         .sort({ createdAt: -1 })
+        .populate("area_id", "name city")
         .populate({
           path: "bike_id",
           select: "area_id",
@@ -233,7 +234,7 @@ exports.getCustomer = async (req, res) => {
       for (const b of recentBookings) {
         const cId = b.customer_id?.toString();
         if (cId && !custAreaMap.has(cId)) {
-          const areaObj = b.bike_id?.area_id || b.cluster_id?.area_id;
+          const areaObj = b.area_id || b.bike_id?.area_id || b.cluster_id?.area_id;
           if (areaObj) {
             custAreaMap.set(cId, areaObj);
           }

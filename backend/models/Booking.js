@@ -197,6 +197,12 @@ const bookingSchema = new mongoose.Schema(
     required: false,
   },
 
+  area_id: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Area",
+    default: null,
+  },
+
   // Customer Info (❌ removed required)
   customer_name: { type: String },
   contact_number: { type: String },
@@ -419,6 +425,8 @@ cluster_id: {
 
 bookingSchema.index({ createdAt: -1 });
 bookingSchema.index({ status: 1, createdAt: -1 });
+bookingSchema.index({ area_id: 1, start_datetime: 1, end_datetime: 1 });
+bookingSchema.index({ area_id: 1, status: 1 });
 bookingSchema.index({ bike_id: 1, status: 1, start_datetime: 1, end_datetime: 1 });
 bookingSchema.index({ cluster_id: 1, status: 1, start_datetime: 1, end_datetime: 1 });
 bookingSchema.index({ customer_id: 1, createdAt: -1 });

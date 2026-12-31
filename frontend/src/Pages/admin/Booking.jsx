@@ -188,6 +188,12 @@ export default function Bookings() {
   const getBookingAreaName = useCallback(
     (booking) => {
       if (!booking) return null;
+      if (booking.area_id?.name) return booking.area_id.name;
+      const snapAreaId =
+        typeof booking.area_id === "string" ? booking.area_id : booking.area_id?._id;
+      if (snapAreaId && areaMap.has(String(snapAreaId))) {
+        return areaMap.get(String(snapAreaId));
+      }
       if (booking.bikes?.area_id?.name) return booking.bikes.area_id.name;
       if (booking.bike_id?.area_id?.name) return booking.bike_id.area_id.name;
       if (booking.cluster_id?.area_id?.name)
@@ -776,7 +782,10 @@ export default function Bookings() {
             .replace(/^undefined\s*/i, "")
             .trim();
         const bikeAreaId = matchingBike?.area_id?._id || matchingBike?.area_id;
+        const bookingSnapAreaId = b.area_id?._id || b.area_id;
         const hubArea =
+          b.area_id?.name ||
+          (bookingSnapAreaId ? areaMap.get(String(bookingSnapAreaId)) : "") ||
           b.bikes?.area_id?.name ||
           b.bike_id?.area_id?.name ||
           b.cluster_id?.area_id?.name ||
